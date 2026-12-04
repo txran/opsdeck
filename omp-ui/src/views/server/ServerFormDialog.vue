@@ -19,59 +19,65 @@
       type="info"
       :closable="false"
       show-icon
-      title="Agent 模式的服务器不在这里新增：在目标服务器安装 Agent 并用注册码注册即可（里程碑 M2）。"
+      title="Agent 模式的服务器不在这里新增：在「服务器」页点「新增 Agent」生成注册码并安装。"
       class="tip"
     />
 
     <el-form ref="formRef" :model="form" :rules="rules" label-width="120px">
+      <el-form-item label="服务器类型" prop="serverType">
+        <el-radio-group v-model="form.serverType" :disabled="isAgentServer">
+          <el-radio value="APP">服务运行</el-radio>
+          <el-radio value="REPO">版本库</el-radio>
+        </el-radio-group>
+        <div class="help">版本库只存 jar 制品，不承载实例；全局只能有一台。</div>
+      </el-form-item>
+
       <el-form-item label="名称" prop="serverName">
         <el-input v-model="form.serverName" maxlength="64" />
       </el-form-item>
       <el-form-item label="IP" prop="hostIp">
         <el-input v-model="form.hostIp" maxlength="64" />
       </el-form-item>
-      <el-form-item label="认证方式" prop="accessType">
-        <el-radio-group v-model="form.accessType" :disabled="isEdit">
+      <el-form-item v-if="!isAgentServer" label="认证方式" prop="accessType">
+        <el-radio-group v-model="form.accessType" :disabled="isEdit" @change="onAccessTypeChange">
           <el-radio value="SSH_PASSWORD">密码</el-radio>
           <el-radio value="SSH_KEY">私钥</el-radio>
         </el-radio-group>
       </el-form-item>
-      <el-form-item label="SSH 端口" prop="sshPort">
-        <el-input-number v-model="form.sshPort" :min="1" :max="65535" controls-position="right" />
+      <el-form-item :label="portLabel" prop="accessPort">
+        <el-input-number v-model="form.accessPort" :min="1" :max="65535" controls-position="right" />
       </el-form-item>
-      <el-form-item label="SSH 用户名" prop="sshUser">
+      <el-form-item v-if="!isAgentServer" label="SSH 用户名" prop="sshUser">
         <el-input v-model="form.sshUser" maxlength="64" />
       </el-form-item>
 
-      <el-form-item v-if="form.accessType === 'SSH_PASSWORD'" label="密码" prop="authSecret">
-        <el-input v-model="form.authSecret" type="password" show-password :placeholder="secretPlaceholder" />
-      </el-form-item>
-      <template v-else>
-        <el-form-item label="私钥" prop="authSecret">
-          <el-input v-model="form.authSecret" type="textarea" :rows="5" class="mono" :placeholder="secretPlaceholder" />
+      <template v-if="!isAgentServer">
+        <el-form-item v-if="form.accessType === 'SSH_PASSWORD'" label="密码" prop="authSecret">
+          <el-input v-model="form.authSecret" type="password" show-password :placeholder="secretPlaceholder" />
         </el-form-item>
-        <el-form-item label="私钥口令" prop="keyPassphrase">
-          <el-input v-model="form.keyPassphrase" type="password" show-password :placeholder="isEdit ? '留空表示不修改' : '私钥没有口令可留空'" />
-        </el-form-item>
+        <template v-else>
+          <el-form-item label="私钥" prop="authSecret">
+            <el-input v-model="form.authSecret" type="textarea" :rows="5" class="mono" :placeholder="secretPlaceholder" />
+          </el-form-item>
+          <el-form-item label="私钥口令" prop="keyPassphrase">
+            <el-input v-model="form.keyPassphrase" type="password" show-password
+                      :placeholder="isEdit ? '留空表示不修改' : '私钥没有口令可留空'" />
+          </el-form-item>
+        </template>
       </template>
 
-      <el-form-item label="实例安装目录" prop="installRoot">
-        <el-input v-model="form.installRoot" maxlength="255" placeholder="/data/apps" class="mono" />
+      <el-form-item v-if="form.serverType === 'APP'" label="实例安装目录" prop="installRoot">
+        <el-input v-model="form.installRoot" maxlength="255" placeholder="/data/services" class="mono" />
         <div class="help">实例目录为「安装目录/服务编码/端口」，保存时平台会连接服务器检查该目录可写。</div>
       </el-form-item>
-      <el-form-item label="分组" prop="groupName">
-        <el-input v-model="form.groupName" maxlength="64" />
-      </el-form-item>
-      <el-form-item label="标签" prop="tags">
-        <el-input v-model="form.tags" maxlength="255" placeholder="多个标签用逗号分隔" />
-      </el-form-item>
-      <el-form-item label="备注" prop="remark">
-        <el-input v-model="form.remark" type="textarea" :rows="2" maxlength="500" />
+      <el-form-item v-else label="版本库存放根目录" prop="repoRoot">
+        <el-input v-model="form.repoRoot" maxlength="255" placeholder="/data/omp-repo" class="mono" />
+        <div class="help">jar 会以「服务编码/服务编码-版本号-小版本号.jar」落在该目录下。</div>
       </el-form-item>
     </el-form>
 
     <template #footer>
-      <el-button :loading="testing" @click="test">测试连接</el-button>
+      <el-button v-if="!isAgentServer" :loading="testing" @click="test">测试连接</el-button>
       <el-button @click="visible = false">取消</el-button>
       <el-button type="primary" :loading="saving" @click="save">保存</el-button>
     </template>
@@ -86,7 +92,8 @@ import { encryptSecret } from '../../utils/sm2'
 
 const props = defineProps({
   modelValue: { type: Boolean, required: true },
-  server: { type: Object, default: null }
+  server: { type: Object, default: null },
+  initialType: { type: String, default: 'APP' }
 })
 const emit = defineEmits(['update:modelValue', 'saved'])
 
@@ -95,6 +102,8 @@ const visible = computed({
   set: (value) => emit('update:modelValue', value)
 })
 const isEdit = computed(() => !!props.server)
+const isAgentServer = computed(() => props.server?.accessType === 'AGENT')
+const portLabel = computed(() => isAgentServer.value ? 'Agent 端口' : 'SSH 端口')
 
 const formRef = ref()
 const saving = ref(false)
@@ -104,15 +113,14 @@ function emptyForm() {
   return {
     serverName: '',
     hostIp: '',
+    serverType: props.initialType || 'APP',
     accessType: 'SSH_PASSWORD',
-    sshPort: 22,
+    accessPort: 22,
     sshUser: 'root',
     authSecret: '',
     keyPassphrase: '',
-    installRoot: '/data/apps',
-    groupName: '',
-    tags: '',
-    remark: ''
+    installRoot: '/data/services',
+    repoRoot: '/data/omp-repo'
   }
 }
 
@@ -121,8 +129,9 @@ const form = reactive(emptyForm())
 const rules = {
   serverName: [{ required: true, message: '请输入服务器名称', trigger: 'blur' }],
   hostIp: [{ required: true, message: '请输入 IP 或主机名', trigger: 'blur' }],
+  serverType: [{ required: true, message: '请选择服务器类型', trigger: 'change' }],
   accessType: [{ required: true, message: '请选择认证方式', trigger: 'change' }],
-  sshPort: [{ required: true, message: '请输入 SSH 端口', trigger: 'blur' }],
+  accessPort: [{ required: true, message: '请输入接入端口', trigger: 'blur' }],
   sshUser: [
     { required: true, message: '请输入 SSH 用户名', trigger: 'blur' },
     { pattern: /^[A-Za-z0-9._-]+$/, message: '只能包含字母、数字和 . _ -', trigger: 'blur' }
@@ -142,6 +151,10 @@ const rules = {
   installRoot: [
     { required: true, message: '请输入实例安装目录', trigger: 'blur' },
     { pattern: /^\/[A-Za-z0-9._/-]*$/, message: '必须是绝对路径，只能包含字母、数字和 / . - _', trigger: 'blur' }
+  ],
+  repoRoot: [
+    { required: true, message: '请输入版本库存放根目录', trigger: 'blur' },
+    { pattern: /^\/[A-Za-z0-9._/-]*$/, message: '必须是绝对路径，只能包含字母、数字和 / . - _', trigger: 'blur' }
   ]
 }
 
@@ -150,7 +163,11 @@ const secretPlaceholder = computed(() => {
   return form.accessType === 'SSH_KEY' ? '粘贴 PEM 格式私钥' : '请输入密码'
 })
 
-// 打开时用传入的服务器填充（编辑）或清空（新增）。凭证不回显，所以 authSecret 始终为空
+function onAccessTypeChange() {
+  form.accessPort = 22
+  ElMessage.info('接入端口已重置为 22，请确认')
+}
+
 watch(visible, (value) => {
   if (!value) return
   Object.assign(form, emptyForm())
@@ -158,11 +175,12 @@ watch(visible, (value) => {
     Object.assign(form, {
       serverName: props.server.serverName,
       hostIp: props.server.hostIp,
+      serverType: props.server.serverType || 'APP',
       accessType: props.server.accessType,
-      installRoot: props.server.installRoot || '/data/apps',
-      groupName: props.server.groupName || '',
-      tags: props.server.tags || '',
-      remark: props.server.remark || ''
+      accessPort: props.server.accessPort,
+      sshUser: props.server.sshUser || 'root',
+      installRoot: props.server.installRoot || '/data/services',
+      repoRoot: props.server.repoRoot || '/data/omp-repo'
     })
   }
 })
@@ -181,10 +199,9 @@ async function test() {
   try {
     const body = {
       hostIp: form.hostIp,
-      sshPort: form.sshPort,
+      accessPort: form.accessPort,
       sshUser: form.sshUser,
       accessType: form.accessType,
-      // 口令不出浏览器明文：先用平台下发的 SM2 公钥加密
       authSecret: await encryptSecret(form.authSecret)
     }
     if (form.keyPassphrase) body.keyPassphrase = await encryptSecret(form.keyPassphrase)
@@ -201,17 +218,17 @@ async function save() {
   await formRef.value.validate()
   saving.value = true
   try {
-    const body = { ...form }
-    // 凭证提交前用 SM2 公钥加密；留空的凭证不提交，后端据此判断「不修改」
-    if (body.authSecret) {
-      body.authSecret = await encryptSecret(body.authSecret)
-    } else {
-      delete body.authSecret
-    }
-    if (body.keyPassphrase) {
-      body.keyPassphrase = await encryptSecret(body.keyPassphrase)
-    } else {
-      delete body.keyPassphrase
+    const body = {
+      serverName: form.serverName,
+      hostIp: form.hostIp,
+      serverType: form.serverType,
+      accessType: form.accessType,
+      accessPort: form.accessPort,
+      sshUser: form.sshUser,
+      authSecret: form.authSecret ? await encryptSecret(form.authSecret) : undefined,
+      keyPassphrase: form.keyPassphrase ? await encryptSecret(form.keyPassphrase) : undefined,
+      installRoot: form.serverType === 'APP' ? form.installRoot : undefined,
+      repoRoot: form.serverType === 'REPO' ? form.repoRoot : undefined
     }
     if (isEdit.value) {
       await updateServer(props.server.id, body)

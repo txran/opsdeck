@@ -8,45 +8,50 @@
       <template #header>
         <div class="toolbar">
           <span class="name">{{ detail?.serverName }}</span>
+          <StatusTag v-if="detail" :map="SERVER_TYPE" :value="detail.serverType" />
           <StatusTag v-if="detail" :map="ACCESS_TYPE" :value="detail.accessType" />
           <StatusTag v-if="detail" :map="ONLINE_STATUS" :value="detail.onlineStatus" />
-          <el-tag v-if="detail && !detail.installRootConfigured" type="warning" disable-transitions>待配置实例安装目录</el-tag>
+          <el-tag v-if="isApp && detail && !detail.installRootConfigured" type="warning" disable-transitions>
+            待配置实例安装目录
+          </el-tag>
           <div class="grow" />
           <el-button v-if="detail" :icon="Edit" @click="openEdit">编辑</el-button>
         </div>
       </template>
 
       <el-descriptions :column="2" border size="small">
+        <el-descriptions-item label="类型">{{ SERVER_TYPE[detail?.serverType]?.label || detail?.serverType }}</el-descriptions-item>
         <el-descriptions-item label="IP">{{ detail?.hostIp }}</el-descriptions-item>
         <el-descriptions-item label="接入方式">{{ ACCESS_TYPE[detail?.accessType]?.label || detail?.accessType }}</el-descriptions-item>
-        <el-descriptions-item label="SSH 端口">{{ detail?.sshPort }}</el-descriptions-item>
+        <el-descriptions-item label="接入端口">{{ detail?.accessPort }}</el-descriptions-item>
         <el-descriptions-item label="SSH 用户名">{{ detail?.sshUser || '-' }}</el-descriptions-item>
         <el-descriptions-item label="凭证">
           <el-tag v-if="detail?.hasAuthSecret" type="success" disable-transitions>已设置</el-tag>
           <el-tag v-else type="info" disable-transitions>未设置</el-tag>
         </el-descriptions-item>
-        <el-descriptions-item label="实例安装目录">
+        <el-descriptions-item v-if="isApp" label="实例安装目录">
           <span class="mono">{{ detail?.installRoot || '未配置' }}</span>
+        </el-descriptions-item>
+        <el-descriptions-item v-else label="版本库存放根目录">
+          <span class="mono">{{ detail?.repoRoot || '未配置' }}</span>
+        </el-descriptions-item>
+        <el-descriptions-item v-if="isApp" label="默认 JDK">
+          {{ detail?.defaultJdkMajor ? `JDK ${detail.defaultJdkMajor}` : '未选择' }}
         </el-descriptions-item>
         <el-descriptions-item label="操作系统">{{ detail?.osName || '-' }}</el-descriptions-item>
         <el-descriptions-item label="CPU 架构">{{ detail?.cpuArch || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="规格">
-          {{ detail?.cpuCores ? `${detail.cpuCores} 核 / ${memText} / 磁盘 ${diskText}` : '-' }}
-        </el-descriptions-item>
-        <el-descriptions-item label="最后心跳">{{ detail?.lastHeartbeatTime || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="分组">{{ detail?.groupName || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="标签">{{ detail?.tags || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="备注" :span="2">{{ detail?.remark || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="CPU 核数">{{ detail?.cpuCores || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="最后探测">{{ detail?.lastHeartbeatTime || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="创建时间">{{ detail?.createTime || '-' }}</el-descriptions-item>
       </el-descriptions>
 
       <el-tabs v-model="tab" class="tabs">
-        <!-- 实例放第一位：运维打开一台服务器，先要知道它上面跑了什么 -->
-        <el-tab-pane name="instances">
+        <el-tab-pane v-if="isApp" name="instances">
           <template #label>实例（{{ instances.length }}）</template>
           <div class="toolbar">
             <span class="muted">这台服务器上部署的全部实例，可以跨服务查看和操作。</span>
           </div>
-          <InstanceTable :rows="instances" show-app @changed="loadInstances" />
+          <InstanceTable :rows="instances" show-service @changed="loadInstances" />
         </el-tab-pane>
 
         <el-tab-pane label="指标" name="metrics" lazy>
@@ -57,7 +62,7 @@
               <el-radio-button value="7d">7 天</el-radio-button>
             </el-radio-group>
             <div class="grow" />
-            <span class="muted">每 60 秒采集一次，SSH 模式由平台定时采集，Agent 模式由 Agent 随心跳上报。</span>
+            <span class="muted">平台按系统设置里的采集间隔主动拉取，1h 为原始值，24h/7d 为小时聚合。</span>
           </div>
 
           <div class="kpis">
@@ -67,27 +72,25 @@
             </div>
             <div class="kpi">
               <div class="kpi-label">内存</div>
-              <div class="kpi-value mono">{{ latest.mem != null ? latest.mem + '%' : '-' }}</div>
+              <div class="kpi-value mono">{{ usageText(latest.mem, latest.memUsedMb, latest.memTotalMb) }}</div>
             </div>
             <div class="kpi">
-              <div class="kpi-label">磁盘</div>
-              <div class="kpi-value mono">{{ latest.disk != null ? latest.disk + '%' : '-' }}</div>
+              <div class="kpi-label">磁盘（最满挂载点）</div>
+              <div class="kpi-value mono">{{ usageText(latest.disk, latest.diskUsedMb, latest.diskTotalMb) }}</div>
             </div>
           </div>
 
           <div v-show="points.length" ref="chartEl" class="chart" />
-          <el-empty v-if="!points.length" description="还没有采集到指标，等一个采集周期（约 1 分钟）再看" />
+          <el-empty v-if="!points.length" description="还没有采集到指标，等一个采集周期再看" />
         </el-tab-pane>
 
-        <el-tab-pane name="jdk" lazy>
-          <template #label>JDK（{{ jdks.length }}）</template>
+        <el-tab-pane v-if="isApp" name="jdk" lazy>
+          <template #label>JDK（{{ configuredCount }}）</template>
           <div class="toolbar">
             <el-button type="primary" :loading="scanning" @click="doScan">
               {{ scanning ? '扫描中…' : '全盘扫描' }}
             </el-button>
-            <span class="muted">
-              首次部署前先扫描，再从结果里选一个默认 JDK；扫描只读目录、不装 JDK。
-            </span>
+            <span class="muted">扫描结果按主版本 8/11/17/21 归位，每台服务器只保留一个默认 JDK。</span>
           </div>
           <el-alert
             v-if="scanState && scanState.status !== 'IDLE'"
@@ -98,38 +101,44 @@
             :title="scanText"
           />
           <el-table :data="jdks" border stripe size="small">
-            <el-table-column label="路径" min-width="360" show-overflow-tooltip>
-              <template #default="{ row }"><span class="mono">{{ row.jdkPath }}</span></template>
+            <el-table-column label="主版本" width="100">
+              <template #default="{ row }"><span class="mono">JDK {{ row.major }}</span></template>
             </el-table-column>
-            <el-table-column label="版本" width="120">
-              <template #default="{ row }"><span class="mono">{{ row.jdkVersion }}</span></template>
+            <el-table-column label="JAVA_HOME" min-width="360" show-overflow-tooltip>
+              <template #default="{ row }"><span class="mono">{{ row.javaHome || '-' }}</span></template>
             </el-table-column>
-            <el-table-column prop="majorVersion" label="主版本" width="90" />
-            <el-table-column prop="vendor" label="厂商" width="110" />
+            <el-table-column label="状态" width="100">
+              <template #default="{ row }">
+                <el-tag :type="row.configured ? 'success' : 'info'" disable-transitions>
+                  {{ row.configured ? '已配置' : '未配置' }}
+                </el-tag>
+              </template>
+            </el-table-column>
             <el-table-column label="默认" width="90">
               <template #default="{ row }">
-                <el-tag v-if="isDefault(row)" type="success" disable-transitions>默认</el-tag>
-                <el-button v-else link type="primary" @click="markDefault(row)">设为默认</el-button>
+                <el-tag v-if="row.isDefault" type="success" disable-transitions>默认</el-tag>
+                <el-button v-else-if="row.configured" link type="primary" @click="markDefault(row)">设为默认</el-button>
+                <span v-else>-</span>
               </template>
             </el-table-column>
           </el-table>
         </el-tab-pane>
 
-        <el-tab-pane v-if="detail?.accessType === 'AGENT'" label="Agent" name="agent" lazy>
+        <el-tab-pane v-if="isAgent" label="Agent" name="agent" lazy>
           <el-descriptions :column="2" border size="small">
             <el-descriptions-item label="Agent 标识">
               <span class="mono">{{ detail?.agentId || '-' }}</span>
             </el-descriptions-item>
             <el-descriptions-item label="Agent 版本">{{ detail?.agentVersion || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="最后心跳">{{ detail?.lastHeartbeatTime || '-' }}</el-descriptions-item>
+            <el-descriptions-item label="最后探测">{{ detail?.lastHeartbeatTime || '-' }}</el-descriptions-item>
             <el-descriptions-item label="已注册">{{ detail?.agentId ? '是' : '否' }}</el-descriptions-item>
           </el-descriptions>
 
           <div class="agent-block">
             <div class="block-title">安装命令</div>
             <div class="muted">
-              先点下面的按钮生成一次性注册码（24 小时内有效），再把命令贴到目标机器上执行。
-              Agent 是静态裁剪的运行时，目标机器不需要装 JDK。
+              先生成一次性注册码（24 小时内有效），再把命令贴到目标机器上执行。
+              Agent 自带裁剪运行时，目标机器不需要装 JDK。
             </div>
             <div class="toolbar">
               <el-button type="primary" :loading="codeLoading" @click="genCode">生成注册码</el-button>
@@ -138,6 +147,13 @@
             </div>
             <pre v-if="registerCode" class="code">{{ installCmd }}</pre>
             <pre v-else class="code muted-code">生成注册码后这里会出现安装命令</pre>
+            <el-alert
+              type="warning"
+              :closable="false"
+              show-icon
+              title="平台需要能访问本机的这个 Agent 端口；不通时请检查防火墙、安全组或 SELinux。"
+              class="scan-alert"
+            />
           </div>
         </el-tab-pane>
       </el-tabs>
@@ -152,7 +168,6 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Back, CopyDocument, Edit } from '@element-plus/icons-vue'
-// 按需引入，避免把整个 echarts（1MB）打进这个页面的 chunk
 import * as echarts from 'echarts/core'
 import { LineChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
@@ -162,7 +177,7 @@ echarts.use([LineChart, GridComponent, TooltipComponent, LegendComponent, Canvas
 import InstanceTable from '../instance/InstanceTable.vue'
 import StatusTag from '../../components/StatusTag.vue'
 import ServerFormDialog from './ServerFormDialog.vue'
-import { ACCESS_TYPE, ONLINE_STATUS } from '../../constants/status'
+import { ACCESS_TYPE, ONLINE_STATUS, SERVER_TYPE } from '../../constants/status'
 import {
   createRegisterCode,
   getServer,
@@ -184,13 +199,15 @@ const detail = ref(null)
 const dialog = reactive({ visible: false, server: null })
 const tab = ref('instances')
 
+const isApp = computed(() => detail.value?.serverType === 'APP')
+const isAgent = computed(() => detail.value?.accessType === 'AGENT')
+
 // ---- 实例 ----
 const instances = ref([])
 
 async function loadInstances() {
-  const rows = await listInstances({ serverId })
-  // 这台机器的实例数通常不多，直接一次取完，不做分页
-  instances.value = Array.isArray(rows) ? rows : rows?.list || []
+  if (!isApp.value) return
+  instances.value = (await listInstances({ serverId })) || []
 }
 
 // ---- 指标 ----
@@ -199,10 +216,22 @@ const points = ref([])
 const chartEl = ref(null)
 let chart = null
 
-const latest = computed(() => {
-  const last = points.value[points.value.length - 1]
-  return { cpu: last?.cpu ?? null, mem: last?.mem ?? null, disk: last?.disk ?? null }
-})
+const latest = computed(() => points.value[points.value.length - 1] || {})
+
+function usageText(percentValue, usedMb, totalMb) {
+  if (percentValue == null && usedMb == null) return '-'
+  const ratio = percentValue == null ? '' : `${percentValue}%`
+  const absolute = usedMb == null || totalMb == null
+    ? ''
+    : `（${fmtMb(usedMb)} / ${fmtMb(totalMb)}）`
+  return ratio + absolute
+}
+
+function fmtMb(mb) {
+  if (mb == null) return '-'
+  if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`
+  return `${mb} MB`
+}
 
 async function loadMetrics() {
   points.value = (await getServerMetrics(serverId, metricRange.value)) || []
@@ -213,7 +242,7 @@ async function loadMetrics() {
 function renderChart() {
   if (!chartEl.value) return
   if (!chart) chart = echarts.init(chartEl.value)
-  const labels = points.value.map((p) => (p.time || '').slice(11, 16) || (p.time || '').slice(5, 16))
+  const labels = points.value.map((p) => (p.time || '').slice(5, 16))
   chart.setOption({
     grid: { left: 48, right: 24, top: 32, bottom: 32 },
     tooltip: { trigger: 'axis' },
@@ -235,6 +264,8 @@ const scanning = ref(false)
 const scanState = ref(null)
 let scanTimer = null
 
+const configuredCount = computed(() => jdks.value.filter((j) => j.configured).length)
+
 const scanAlertType = computed(() => {
   const s = scanState.value?.status
   if (s === 'SUCCESS') return 'success'
@@ -247,19 +278,21 @@ const scanText = computed(() => {
   if (!s) return ''
   if (s.status === 'RUNNING') return '正在扫描，全盘遍历可能要几十秒…'
   if (s.status === 'SUCCESS') {
-    return `扫描完成：发现 ${s.found} 个，新增 ${s.added} 个，更新 ${s.updated} 个${s.message ? `（${s.message}）` : ''}`
+    return `扫描完成：发现 ${s.found} 个 JDK，归位 ${s.configured} 个主版本${s.message ? `（${s.message}）` : ''}`
   }
   if (s.status === 'FAIL') return `扫描失败：${s.message || '未知原因'}`
   return ''
 })
 
 async function loadJdks() {
+  if (!isApp.value) return
   jdks.value = (await listJdks(serverId)) || []
 }
 
 async function loadScanState() {
+  if (!isApp.value) return
   scanState.value = await scanJdksState(serverId)
-  scanning.value = !!scanState.value?.running
+  scanning.value = scanState.value?.status === 'RUNNING'
   if (scanning.value && !scanTimer) {
     scanTimer = setInterval(pollScan, 2000)
   }
@@ -271,7 +304,7 @@ async function loadScanState() {
 
 async function pollScan() {
   scanState.value = await scanJdksState(serverId)
-  if (!scanState.value?.running) {
+  if (scanState.value?.status !== 'RUNNING') {
     scanning.value = false
     clearInterval(scanTimer)
     scanTimer = null
@@ -292,25 +325,21 @@ async function doScan() {
   }
 }
 
-function isDefault(row) {
-  return detail.value?.defaultJdkId != null && String(detail.value.defaultJdkId) === String(row.id)
-}
-
 async function markDefault(row) {
-  await setDefaultJdk(serverId, row.id)
-  ElMessage.success(`已把 ${row.jdkVersion} 设为默认 JDK`)
-  await load()
+  await setDefaultJdk(serverId, row.major)
+  ElMessage.success(`已把 JDK ${row.major} 设为默认`)
+  await Promise.all([load(), loadJdks()])
 }
 
 // ---- Agent 安装 ----
 const registerCode = ref('')
 const codeLoading = ref(false)
-
 const platformBase = window.location.origin
 
 const installCmd = computed(() => {
   if (!registerCode.value) return ''
-  return `curl -fsSL ${platformBase}/api/agent/v1/install.sh | sh -s -- --server ${platformBase} --code ${registerCode.value}`
+  return `curl -fsSL ${platformBase}/api/agent/v1/install.sh | sh -s -- `
+    + `--server ${platformBase} --code ${registerCode.value} --port ${detail.value?.accessPort || 9781}`
 })
 
 async function genCode() {
@@ -333,20 +362,14 @@ async function copyCmd() {
 
 async function resetToken() {
   const ok = await ElMessageBox.confirm(
-    '重置后旧令牌立即失效，机器上的 Agent 必须用新令牌重新配置才能继续上报。继续？',
+    '平台会先让 Agent 落盘新令牌，成功后才更新库；Agent 离线时操作会失败。继续？',
     '重置令牌',
     { type: 'warning' }
   ).catch(() => false)
   if (!ok) return
-  const token = await resetAgentToken(serverId)
-  await ElMessageBox.alert(`新令牌（只显示这一次，请立即保存）：\n${token}`, '新令牌', {
-    confirmButtonText: '我已保存'
-  })
+  await resetAgentToken(serverId)
+  ElMessage.success('令牌已重置，Agent 已落盘新令牌')
 }
-
-// ---- 规格展示 ----
-const memText = computed(() => (detail.value?.memTotalMb ? `${(detail.value.memTotalMb / 1024).toFixed(0)}GB` : '-'))
-const diskText = computed(() => (detail.value?.diskTotalMb ? `${(detail.value.diskTotalMb / 1024).toFixed(0)}GB` : '-'))
 
 // ---- 加载 ----
 async function load() {
@@ -363,7 +386,6 @@ function openEdit() {
   dialog.visible = true
 }
 
-// 指标 tab 首次激活时容器才有尺寸，这时再画图
 watch(tab, async (val) => {
   if (val === 'metrics') {
     await nextTick()
@@ -384,7 +406,12 @@ function onResize() {
 
 onMounted(async () => {
   await load()
-  await Promise.all([loadInstances(), loadJdks(), loadScanState()])
+  if (isApp.value) {
+    tab.value = 'instances'
+    await Promise.all([loadInstances(), loadJdks(), loadScanState()])
+  } else {
+    tab.value = 'metrics'
+  }
   window.addEventListener('resize', onResize)
 })
 
@@ -396,6 +423,20 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.page {
+  padding: 16px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.grow {
+  flex: 1;
+}
+
 .name {
   font-size: 16px;
   font-weight: 600;
@@ -421,7 +462,7 @@ onBeforeUnmount(() => {
 }
 
 .kpi {
-  flex: 0 0 160px;
+  flex: 0 0 210px;
   border: 1px solid #ebeef5;
   border-radius: 4px;
   padding: 10px 14px;
@@ -433,7 +474,7 @@ onBeforeUnmount(() => {
 }
 
 .kpi-value {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 600;
   margin-top: 4px;
 }
@@ -444,7 +485,7 @@ onBeforeUnmount(() => {
 }
 
 .scan-alert {
-  margin-bottom: 12px;
+  margin-top: 8px;
 }
 
 .agent-block {
