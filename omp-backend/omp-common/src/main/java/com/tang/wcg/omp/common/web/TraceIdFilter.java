@@ -33,8 +33,9 @@ public class TraceIdFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
         } finally {
             long cost = System.currentTimeMillis() - start;
-            log.info("{} {} {} {}ms", request.getMethod(), request.getRequestURI(),
-                    response.getStatus(), cost);
+            // 业务 code 在响应体里，Filter 层拿不到；这里记录 HTTP 状态，uri 固定可 grep
+            log.info("[API] {} {} {}ms code={}", request.getMethod(), request.getRequestURI(),
+                    cost, response.getStatus());
             MDC.remove(TraceIds.MDC_KEY);
         }
     }

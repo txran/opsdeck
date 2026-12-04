@@ -77,16 +77,14 @@ omp:
     confirm-max-wait-sec: 60
     stop-grace-sec: 30
   metric:
-    collect-interval-sec: 60
-    retain-days: 7
-    aggregate-retain-days: 90
+    # 采集开关、间隔与保留天数已迁到 omp_sys_config（ADR-016），这里只保留展示阈值
     warn-percent: 85
   agent:
-    heartbeat-interval-sec: 60
-    lost-after-sec: 180
-    poll-hang-sec: 25
-    result-wait-sec: 90
+    # 注册码有效期；其余为平台调 Agent 的超时
     register-code-ttl-hours: 24
+    connect-timeout-sec: 3
+    file-transfer-timeout-sec: 20
+    process-timeout-sec: 30
   upload:
     max-file-size-mb: 500
 

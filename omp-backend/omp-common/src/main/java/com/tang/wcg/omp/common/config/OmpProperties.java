@@ -62,13 +62,7 @@ public class OmpProperties {
 
     @Data
     public static class Metric {
-        /** 指标采集间隔（秒） */
-        private int collectIntervalSec = 60;
-        /** 原始值保留天数 */
-        private int retainDays = 7;
-        /** 小时聚合保留天数 */
-        private int aggregateRetainDays = 90;
-        /** 列表与详情标红阈值（%） */
+        /** 列表与详情标红阈值（%）；采集间隔/保留天数在 omp_sys_config */
         private int warnPercent = 85;
     }
 
