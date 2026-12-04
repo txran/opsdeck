@@ -10,14 +10,6 @@
           @keyup.enter="search"
           @clear="search"
         />
-        <el-input
-          v-model="query.groupName"
-          placeholder="分组"
-          clearable
-          style="width: 140px"
-          @keyup.enter="search"
-          @clear="search"
-        />
         <el-button type="primary" @click="search">查询</el-button>
         <div class="grow" />
         <el-button type="primary" :icon="Plus" @click="formDialog.open()">新建服务</el-button>
@@ -26,12 +18,9 @@
       <el-table :data="rows" v-loading="loading" border stripe>
         <el-table-column label="服务" min-width="200">
           <template #default="{ row }">
-            <router-link :to="`/apps/${row.id}`">{{ row.appName }}</router-link>
-            <div class="sub mono">{{ row.appCode }}</div>
+            <router-link :to="`/apps/${row.id}`">{{ row.serviceName }}</router-link>
+            <div class="sub mono">{{ row.serviceCode }}</div>
           </template>
-        </el-table-column>
-        <el-table-column prop="groupName" label="分组" width="100">
-          <template #default="{ row }">{{ row.groupName || '-' }}</template>
         </el-table-column>
         <el-table-column prop="defaultPort" label="默认端口" width="90" />
         <el-table-column label="实例（运行/总）" width="130">
@@ -46,14 +35,11 @@
         <el-table-column label="版本数" width="80">
           <template #default="{ row }">{{ row.versionCount ?? 0 }}</template>
         </el-table-column>
-        <el-table-column prop="description" label="描述" min-width="200" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.description || '-' }}</template>
-        </el-table-column>
         <el-table-column prop="createTime" label="创建时间" width="160" class-name="nowrap-col" />
         <el-table-column label="操作" width="200" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="$router.push(`/apps/${row.id}`)">详情</el-button>
-            <el-button link type="primary" @click="$router.push({ path: '/deploy-tasks', query: { appId: row.id, create: '1' } })">部署</el-button>
+            <el-button link type="primary" @click="$router.push({ path: `/apps/${row.id}/deploy` })">部署</el-button>
             <el-button link type="primary" @click="formDialog.open(row)">编辑</el-button>
             <el-button link type="danger" @click="remove(row)">删除</el-button>
           </template>
@@ -83,7 +69,7 @@ import { Plus } from '@element-plus/icons-vue'
 import AppFormDialog from './AppFormDialog.vue'
 import { pageServices, removeService } from '../../api/service'
 
-const query = reactive({ pageNum: 1, pageSize: 20, keyword: '', groupName: '' })
+const query = reactive({ pageNum: 1, pageSize: 20, keyword: '' })
 const rows = ref([])
 const total = ref(0)
 const loading = ref(false)
@@ -107,7 +93,7 @@ function search() {
 
 async function remove(row) {
   const ok = await ElMessageBox.confirm(
-    `删除服务「${row.appName}」？有实例在运行或存在部署中的任务时不允许删除。`,
+    `删除服务「${row.serviceName}」？有实例在运行或存在部署中的任务时不允许删除。`,
     '删除确认',
     { type: 'warning' }
   ).catch(() => false)

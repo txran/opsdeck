@@ -10,9 +10,9 @@
       @selection-change="(val) => emit('selection-change', val)"
     >
       <el-table-column v-if="selectable" type="selection" width="46" reserve-selection />
-      <el-table-column v-if="showApp" label="服务" min-width="150">
+      <el-table-column v-if="showService" label="服务" min-width="150">
         <template #default="{ row }">
-          <router-link :to="`/apps/${row.appId}`">{{ row.appName }}</router-link>
+          <router-link :to="`/apps/${row.serviceId}`">{{ row.serviceName }}</router-link>
         </template>
       </el-table-column>
       <el-table-column label="服务器" min-width="130">
@@ -48,7 +48,7 @@
           <span v-else class="sub">-</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="250" fixed="right">
+      <el-table-column label="操作" width="300" fixed="right">
         <template #default="{ row }">
           <el-button
             v-if="row.instStatus === 'RUNNING'"
@@ -68,6 +68,7 @@
           <el-button link type="primary" @click="openLog(row)">日志</el-button>
           <el-button link type="primary" @click="openConfig(row)">配置</el-button>
           <el-button link type="warning" @click="openRollback(row)">回滚</el-button>
+          <el-button link type="primary" @click="router.push(`/instances/${row.id}`)">详情</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -93,7 +94,7 @@
       <el-form label-width="110px">
         <el-form-item label="JDK">
           <el-select v-model="configForm.jdkPath" filterable clearable placeholder="沿用服务器默认 JDK" style="width: 100%">
-            <el-option v-for="jdk in jdks" :key="jdk.id" :label="`${jdk.jdkPath}（${jdk.jdkVersion || jdk.majorVersion}）`" :value="jdk.jdkPath" />
+            <el-option v-for="jdk in configuredJdks" :key="jdk.major" :label="`JDK ${jdk.major}（${jdk.javaHome}）`" :value="jdk.javaHome" />
           </el-select>
           <div class="help">只能选该服务器上已扫描到的 JDK；改完需重启实例生效。</div>
         </el-form-item>
@@ -126,7 +127,7 @@
         title="回滚会创建一个部署任务：停旧实例 → 换 jar → 启动 → 确认存活，期间服务短暂不可用。"
       />
       <el-select v-model="rollbackVersionId" placeholder="选择要回滚到的版本" style="width: 100%">
-        <el-option v-for="v in rollbackTargets" :key="v.id" :label="`${v.versionNo}（上传于 ${v.uploadTime}）`" :value="v.id" />
+        <el-option v-for="v in rollbackTargets" :key="v.id" :label="`${v.displayVersion || v.versionNo}（上传于 ${v.uploadTime}）`" :value="v.id" />
       </el-select>
       <div v-if="!rollbackTargets.length" class="help">没有可回滚的历史版本。</div>
       <template #footer>
@@ -158,7 +159,7 @@ import { listJdks } from '../../api/server'
 
 const props = defineProps({
   rows: { type: Array, default: () => [] },
-  showApp: { type: Boolean, default: false },
+  showService: { type: Boolean, default: false },
   selectable: { type: Boolean, default: false },
   loading: { type: Boolean, default: false }
 })
@@ -178,6 +179,7 @@ const configVisible = ref(false)
 const configTarget = ref(null)
 const configForm = ref({})
 const jdks = ref([])
+const configuredJdks = ref([])
 const savingConfig = ref(false)
 
 const rollbackVisible = ref(false)
@@ -256,8 +258,10 @@ async function openConfig(row) {
   configVisible.value = true
   try {
     jdks.value = (await listJdks(row.serverId)) || []
+    configuredJdks.value = jdks.value.filter((j) => j.configured)
   } catch (e) {
     jdks.value = []
+    configuredJdks.value = []
   }
 }
 

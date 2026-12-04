@@ -15,7 +15,7 @@
       <el-col :span="6">
         <el-card class="kpi">
           <div class="kpi-label">服务</div>
-          <div class="kpi-value">{{ data.appTotal || 0 }}</div>
+          <div class="kpi-value">{{ data.serviceTotal || 0 }}</div>
           <div class="kpi-sub">
             <span class="muted">版本在服务详情页维护</span>
           </div>
@@ -52,7 +52,7 @@
       <el-table :data="data.abnormalInstances" border size="small">
         <el-table-column label="服务" min-width="160">
           <template #default="{ row }">
-            <router-link :to="`/apps/${row.appId}`">{{ row.appName }}</router-link>
+            <router-link :to="`/apps/${row.serviceId}`">{{ row.serviceName }}</router-link>
           </template>
         </el-table-column>
         <el-table-column label="服务器" min-width="140">
@@ -83,7 +83,7 @@
           </template>
         </el-table-column>
         <el-table-column label="服务" min-width="150">
-          <template #default="{ row }">{{ row.appName }}</template>
+          <template #default="{ row }">{{ row.serviceName }}</template>
         </el-table-column>
         <el-table-column label="版本" width="100">
           <template #default="{ row }"><span class="mono">{{ row.versionNo }}</span></template>

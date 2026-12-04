@@ -41,6 +41,18 @@ const routes = [
         meta: { title: '服务详情' }
       },
       {
+        path: 'apps/:id/deploy',
+        name: 'app-deploy',
+        component: () => import('../views/deploy/DeployCreateView.vue'),
+        meta: { title: '新建部署' }
+      },
+      {
+        path: 'instances/:id',
+        name: 'instance-detail',
+        component: () => import('../views/instance/InstanceDetailView.vue'),
+        meta: { title: '实例详情' }
+      },
+      {
         // 实例没有独立的一级页面，保留旧链接跳到服务页的实例视角
         path: 'instances',
         redirect: { path: '/apps', query: { view: 'instances' } }

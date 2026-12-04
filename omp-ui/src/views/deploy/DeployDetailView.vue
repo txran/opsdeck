@@ -8,7 +8,7 @@
             <StatusTag :map="DEPLOY_TASK_STATUS" :value="task.taskStatus" />
           </div>
           <div class="meta">
-            <span>{{ task.appName }}（{{ task.appCode }}）</span>
+            <span>{{ task.serviceName }}（{{ task.serviceCode }}）</span>
             <span>版本 <b class="mono">{{ task.versionNo }}</b></span>
             <span>{{ task.taskType === 'ROLLBACK' ? '回滚' : '部署' }}</span>
             <span>成功 {{ task.successCount || 0 }} / 共 {{ task.totalCount || 0 }}</span>
@@ -50,7 +50,7 @@
 
       <div class="item-foot">
         <span>{{ item.startTime || '-' }} → {{ item.endTime || '-' }}</span>
-        <el-button link type="primary" @click="$router.push(`/apps/${task.appId}`)">查看服务</el-button>
+        <el-button link type="primary" @click="$router.push(`/apps/${task.serviceId}`)">查看服务</el-button>
       </div>
     </el-card>
   </div>

@@ -2,8 +2,8 @@
   <div class="page">
     <el-card>
       <div class="toolbar">
-        <el-select v-model="query.appId" placeholder="服务" clearable filterable style="width: 200px" @change="search">
-          <el-option v-for="app in apps" :key="app.id" :label="`${app.appName}（${app.appCode}）`" :value="app.id" />
+        <el-select v-model="query.serviceId" placeholder="服务" clearable filterable style="width: 200px" @change="search">
+          <el-option v-for="app in apps" :key="app.id" :label="`${app.serviceName}（${app.serviceCode}）`" :value="app.id" />
         </el-select>
         <el-select v-model="query.status" placeholder="任务状态" clearable style="width: 140px" @change="search">
           <el-option v-for="(meta, key) in DEPLOY_TASK_STATUS" :key="key" :label="meta.label" :value="key" />
@@ -21,8 +21,8 @@
         </el-table-column>
         <el-table-column label="服务" min-width="160">
           <template #default="{ row }">
-            {{ row.appName }}
-            <div class="sub mono">{{ row.appCode }}</div>
+            {{ row.serviceName }}
+            <div class="sub mono">{{ row.serviceCode }}</div>
           </template>
         </el-table-column>
         <el-table-column label="版本" width="100">
@@ -91,7 +91,7 @@ import { usePolling } from '../../composables/usePolling'
 const route = useRoute()
 const router = useRouter()
 
-const query = reactive({ pageNum: 1, pageSize: 20, appId: null, status: '' })
+const query = reactive({ pageNum: 1, pageSize: 20, serviceId: null, status: '' })
 const rows = ref([])
 const total = ref(0)
 const apps = ref([])
@@ -109,7 +109,7 @@ function search() {
 }
 
 function openCreate() {
-  createDialog.value.open(query.appId || null)
+  createDialog.value.open(query.serviceId || null)
 }
 
 function onCreated(taskId) {
@@ -129,13 +129,13 @@ async function retry(row) {
 onMounted(async () => {
   const data = await pageServices({ pageNum: 1, pageSize: 200 })
   apps.value = data.list || []
-  if (route.query.appId) {
-    query.appId = route.query.appId
+  if (route.query.serviceId) {
+    query.serviceId = route.query.serviceId
   }
   await load()
   if (route.query.create === '1') {
     openCreate()
-    router.replace({ path: '/deploy-tasks', query: { appId: route.query.appId } })
+    router.replace({ path: '/deploy-tasks', query: { serviceId: route.query.serviceId } })
   }
 })
 

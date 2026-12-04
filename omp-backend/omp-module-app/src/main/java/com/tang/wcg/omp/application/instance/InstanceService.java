@@ -467,7 +467,9 @@ public class InstanceService {
                 vo.setHostIp(server.getHostIp());
             });
             Optional.ofNullable(versions.get(instance.getVersionId()))
-                    .ifPresent(version -> vo.setVersionNo(version.getVersionNo()));
+                    .ifPresent(version -> vo.setVersionNo(version.getBuildNo() == null
+                            ? version.getVersionNo()
+                            : version.getVersionNo() + "#" + version.getBuildNo()));
             result.add(vo);
         }
         return result;

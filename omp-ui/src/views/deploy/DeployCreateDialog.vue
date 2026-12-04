@@ -8,22 +8,22 @@
   >
     <el-form label-width="96px">
       <el-form-item label="服务" required>
-        <el-select v-model="form.appId" filterable placeholder="选择服务" style="width: 320px" @change="onAppChange">
-          <el-option v-for="app in apps" :key="app.id" :label="`${app.appName}（${app.appCode}）`" :value="app.id" />
+        <el-select v-model="form.serviceId" filterable placeholder="选择服务" style="width: 320px" @change="onServiceChange">
+          <el-option v-for="app in apps" :key="app.id" :label="`${app.serviceName}（${app.serviceCode}）`" :value="app.id" />
         </el-select>
       </el-form-item>
 
       <el-form-item label="版本" required>
-        <el-select v-model="form.versionId" placeholder="选择要部署的版本" style="width: 420px" :disabled="!form.appId">
+        <el-select v-model="form.versionId" placeholder="选择要部署的版本" style="width: 420px" :disabled="!form.serviceId">
           <el-option
             v-for="v in versions"
             :key="v.id"
-            :label="`${v.versionNo}${v.enabled ? '' : '（已禁用）'} · ${humanSize(v.fileSize)}`"
+            :label="`${v.displayVersion || v.versionNo}${v.enabled ? '' : '（已禁用）'} · ${humanSize(v.fileSize)}`"
             :value="v.id"
             :disabled="!v.enabled"
           />
         </el-select>
-        <div v-if="form.appId && !versions.length" class="help">
+        <div v-if="form.serviceId && !versions.length" class="help">
           该服务还没有可用版本，请先到服务详情页上传 jar。
         </div>
       </el-form-item>
@@ -176,7 +176,7 @@ const checking = ref(false)
 const submitting = ref(false)
 const precheckResult = ref(null)
 
-const form = reactive({ appId: null, versionId: null })
+const form = reactive({ serviceId: null, versionId: null })
 const override = reactive({ jvmArgs: '', progArgs: '', jdkPath: '' })
 
 const selectedCount = computed(() =>
@@ -189,18 +189,19 @@ function humanSize(bytes) {
   return `${(bytes / 1024 / 1024).toFixed(1)}MB`
 }
 
-async function open(appId) {
+async function open(serviceId, versionId = null) {
   reset()
   visible.value = true
-  if (appId) {
-    form.appId = appId
-    await onAppChange(appId)
+  if (serviceId) {
+    form.serviceId = serviceId
+    await onServiceChange(serviceId)
+    if (versionId) form.versionId = versionId
   }
   await loadServers()
 }
 
 function reset() {
-  form.appId = null
+  form.serviceId = null
   form.versionId = null
   mode.value = 'instance'
   versions.value = []
@@ -213,17 +214,17 @@ function reset() {
   override.jdkPath = ''
 }
 
-async function onAppChange(appId) {
+async function onServiceChange(serviceId) {
   form.versionId = null
   precheckResult.value = null
-  versions.value = (await listVersions(appId)) || []
-  const data = await pageInstances({ pageNum: 1, pageSize: 200, appId })
+  versions.value = (await listVersions(serviceId)) || []
+  const data = await pageInstances({ pageNum: 1, pageSize: 200, serviceId })
   instances.value = data.list || []
 }
 
 async function loadServers() {
   const data = await pageServers({ pageNum: 1, pageSize: 200 })
-  servers.value = data.list || []
+  servers.value = (data.list || []).filter((s) => s.serverType === 'APP' && s.installRootConfigured)
 }
 
 function onModeChange() {
@@ -244,12 +245,12 @@ function buildItems() {
 
 /** 新实例端口默认取服务默认端口 + 该服务器上已占用端口的偏移，避免明显冲突 */
 function defaultPortOf(server) {
-  const app = props.apps.find((a) => String(a.id) === String(form.appId))
+  const app = props.apps.find((a) => String(a.id) === String(form.serviceId))
   return app?.defaultPort || 8080
 }
 
 function validate() {
-  if (!form.appId) {
+  if (!form.serviceId) {
     ElMessage.warning('请选择服务')
     return false
   }
@@ -269,7 +270,7 @@ async function doPrecheck() {
   checking.value = true
   try {
     precheckResult.value = await precheckDeploy({
-      appId: form.appId,
+      serviceId: form.serviceId,
       versionId: form.versionId,
       items: buildItems()
     })
@@ -290,7 +291,7 @@ async function submit() {
   submitting.value = true
   try {
     const taskId = await createDeploy({
-      appId: form.appId,
+      serviceId: form.serviceId,
       versionId: form.versionId,
       items: buildItems()
     })

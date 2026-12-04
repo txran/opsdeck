@@ -15,20 +15,15 @@
     />
 
     <el-form ref="formRef" :model="form" :rules="rules" label-width="120px">
-      <el-form-item label="服务编码" prop="appCode">
-        <el-input v-model="form.appCode" :disabled="isEdit" maxlength="64" placeholder="order-service" class="mono" />
+      <el-form-item label="服务编码" prop="serviceCode">
+        <el-input v-model="form.serviceCode" :disabled="isEdit" maxlength="64" placeholder="order-service" class="mono" />
         <div class="help">编码会作为服务器上的目录名，只能用小写字母、数字与中划线，创建后不可修改。</div>
       </el-form-item>
-      <el-form-item label="服务名称" prop="appName">
-        <el-input v-model="form.appName" maxlength="128" />
+      <el-form-item label="服务名称" prop="serviceName">
+        <el-input v-model="form.serviceName" maxlength="128" />
       </el-form-item>
-      <el-form-item label="分组">
-        <el-input v-model="form.groupName" maxlength="64" style="width: 240px" placeholder="交易 / 网关 …" />
-        <span class="inline-help">默认端口</span>
+      <el-form-item label="默认端口">
         <el-input-number v-model="form.defaultPort" :min="1" :max="65535" controls-position="right" />
-      </el-form-item>
-      <el-form-item label="描述">
-        <el-input v-model="form.description" type="textarea" :rows="2" maxlength="500" show-word-limit />
       </el-form-item>
 
       <el-divider content-position="left">默认启动配置</el-divider>
@@ -46,9 +41,6 @@
       <el-form-item label="环境变量">
         <el-input v-model="form.envJson" type="textarea" :rows="3" class="mono" placeholder='{"SPRING_PROFILES_ACTIVE":"prod"}' />
         <div class="help">JSON 对象，会写入实例的 .work/env.sh，启动前加载。</div>
-      </el-form-item>
-      <el-form-item label="标签">
-        <el-input v-model="form.tags" maxlength="255" placeholder="核心,订单" />
       </el-form-item>
     </el-form>
 
@@ -76,22 +68,19 @@ const currentId = ref(null)
 const isEdit = computed(() => currentId.value != null)
 
 const emptyForm = () => ({
-  appCode: '',
-  appName: '',
-  description: '',
-  groupName: '',
+  serviceCode: '',
+  serviceName: '',
   defaultPort: 8080,
   startCmdTemplate: '',
   defaultJvmArgs: '',
   defaultProgArgs: '',
-  envJson: '',
-  tags: ''
+  envJson: ''
 })
 
 const form = reactive(emptyForm())
 
 const rules = {
-  appCode: [
+  serviceCode: [
     { required: true, message: '请输入服务编码', trigger: 'blur' },
     {
       pattern: /^[a-z0-9][a-z0-9-]{1,63}$/,
@@ -99,7 +88,7 @@ const rules = {
       trigger: 'blur'
     }
   ],
-  appName: [{ required: true, message: '请输入服务名称', trigger: 'blur' }]
+  serviceName: [{ required: true, message: '请输入服务名称', trigger: 'blur' }]
 }
 
 function open(row) {
@@ -107,16 +96,13 @@ function open(row) {
   if (row) {
     currentId.value = row.id
     Object.assign(form, {
-      appCode: row.appCode,
-      appName: row.appName,
-      description: row.description || '',
-      groupName: row.groupName || '',
+      serviceCode: row.serviceCode,
+      serviceName: row.serviceName,
       defaultPort: row.defaultPort || 8080,
       startCmdTemplate: row.startCmdTemplate || '',
       defaultJvmArgs: row.defaultJvmArgs || '',
       defaultProgArgs: row.defaultProgArgs || '',
-      envJson: row.envJson || '',
-      tags: row.tags || ''
+      envJson: row.envJson || ''
     })
   }
   visible.value = true
@@ -134,7 +120,7 @@ async function submit() {
   saving.value = true
   try {
     if (isEdit.value) {
-      const { appCode, ...body } = form
+      const { serviceCode, ...body } = form
       await updateService(currentId.value, body)
       ElMessage.success('已保存')
     } else {

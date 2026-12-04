@@ -560,7 +560,9 @@ public class DeployService {
         }
         AppVersion version = versionMapper.selectById(task.getVersionId());
         if (version != null) {
-            vo.setVersionNo(version.getVersionNo());
+            vo.setVersionNo(version.getBuildNo() == null
+                    ? version.getVersionNo()
+                    : version.getVersionNo() + "#" + version.getBuildNo());
         }
         if (items != null) {
             Map<Long, Server> servers = new HashMap<>();

@@ -4,36 +4,34 @@
       <div class="head">
         <div>
           <div class="title">
-            {{ app.appName }}
-            <span class="code mono">{{ app.appCode }}</span>
+            {{ service.serviceName }}
+            <span class="code mono">{{ service.serviceCode }}</span>
           </div>
           <div class="meta">
-            <span>分组：{{ app.groupName || '-' }}</span>
-            <span>默认端口：{{ app.defaultPort || '-' }}</span>
-            <span>创建时间：{{ app.createTime }}</span>
+            <span>默认端口：{{ service.defaultPort || '-' }}</span>
+            <span>版本：{{ versions.length }}</span>
+            <span>实例：{{ instances.length }}</span>
+            <span>创建时间：{{ service.createTime }}</span>
           </div>
-          <div class="desc">{{ app.description || '暂无描述' }}</div>
         </div>
         <div class="actions">
           <el-button :icon="Back" @click="$router.push('/apps')">返回列表</el-button>
-          <el-button type="primary" @click="$router.push({ path: '/deploy-tasks', query: { appId: appId, create: '1' } })">
-            新建部署
-          </el-button>
+          <el-button type="primary" @click="$router.push(`/apps/${serviceId}/deploy`)">新建部署</el-button>
         </div>
       </div>
 
       <el-descriptions :column="2" border size="small" class="config">
         <el-descriptions-item label="启动命令模板">
-          <span class="mono small">{{ app.startCmdTemplate || defaultCmd }}</span>
+          <span class="mono small">{{ service.startCmdTemplate || defaultCmd }}</span>
         </el-descriptions-item>
         <el-descriptions-item label="JVM 参数">
-          <span class="mono small">{{ app.defaultJvmArgs || '-' }}</span>
+          <span class="mono small">{{ service.defaultJvmArgs || '-' }}</span>
         </el-descriptions-item>
         <el-descriptions-item label="程序参数">
-          <span class="mono small">{{ app.defaultProgArgs || '-' }}</span>
+          <span class="mono small">{{ service.defaultProgArgs || '-' }}</span>
         </el-descriptions-item>
         <el-descriptions-item label="环境变量">
-          <span class="mono small">{{ app.envJson || '-' }}</span>
+          <span class="mono small">{{ service.envJson || '-' }}</span>
         </el-descriptions-item>
       </el-descriptions>
     </el-card>
@@ -44,29 +42,29 @@
           <template #label>实例（{{ instances.length }}）</template>
           <div class="toolbar">
             <span class="muted">
-              一个服务可以部署到多台服务器、多个端口，每个组合就是一个实例；下面的启停、日志、回滚都作用于单个实例。
+              一个服务可以部署到多台服务器、多个端口，每个组合就是一个实例；启停、日志、回滚都作用于单个实例。
             </span>
             <div class="grow" />
             <el-button
               v-if="!instances.length"
               type="primary"
-              @click="$router.push({ path: '/deploy-tasks', query: { appId: appId, create: '1' } })"
+              @click="$router.push(`/apps/${serviceId}/deploy`)"
             >
               部署第一个实例
             </el-button>
           </div>
-          <InstanceTable :rows="instances" @changed="loadInstances" />
+          <InstanceTable :rows="instances" show-service @changed="loadInstances" />
         </el-tab-pane>
 
         <el-tab-pane name="versions">
-          <template #label>版本（{{ versions.length }}）</template>
+          <template #label>版本库（{{ versions.length }}）</template>
           <div class="toolbar">
             <el-button type="primary" :icon="Upload" @click="uploadVisible = true">上传 jar</el-button>
-            <span class="muted">jar 在服务级统一维护，部署时选版本；禁用后不能再用于新部署，不影响已运行实例。</span>
+            <span class="muted">小版本号由平台分配；同一版本可上传多份，部署时按 #号 明确选择。</span>
           </div>
           <el-table :data="versions" border stripe size="small">
-            <el-table-column prop="versionNo" label="版本号" width="120">
-              <template #default="{ row }"><span class="mono">{{ row.versionNo }}</span></template>
+            <el-table-column label="版本" width="130">
+              <template #default="{ row }"><span class="mono strong">{{ row.displayVersion || `${row.versionNo}#${row.buildNo}` }}</span></template>
             </el-table-column>
             <el-table-column prop="fileName" label="文件名" min-width="200" show-overflow-tooltip />
             <el-table-column label="大小" width="100">
@@ -79,7 +77,7 @@
                 </el-tooltip>
               </template>
             </el-table-column>
-            <el-table-column prop="changeNote" label="变更说明" min-width="180" show-overflow-tooltip />
+            <el-table-column prop="changeNote" label="变更说明" min-width="160" show-overflow-tooltip />
             <el-table-column label="状态" width="90">
               <template #default="{ row }">
                 <el-tag :type="row.enabled ? 'success' : 'info'" disable-transitions>
@@ -88,9 +86,12 @@
               </template>
             </el-table-column>
             <el-table-column prop="uploadTime" label="上传时间" width="170" />
-            <el-table-column label="操作" width="160" fixed="right">
+            <el-table-column label="操作" width="280" fixed="right">
               <template #default="{ row }">
+                <el-button link type="primary" @click="$router.push(`/apps/${serviceId}/deploy?versionId=${row.id}`)">部署</el-button>
                 <el-button link type="primary" @click="toggle(row)">{{ row.enabled ? '禁用' : '启用' }}</el-button>
+                <a class="link" :href="versionDownloadUrl(row.id)">下载</a>
+                <el-button v-if="!row.enabled" link type="warning" @click="clean(row)">清理文件</el-button>
                 <el-button link type="danger" @click="removeVersionRow(row)">删除</el-button>
               </template>
             </el-table-column>
@@ -113,7 +114,7 @@
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="版本" width="110">
+            <el-table-column label="版本" width="130">
               <template #default="{ row }">{{ versionNoOf(row.versionId) }}</template>
             </el-table-column>
             <el-table-column label="实例端口" width="100">
@@ -130,13 +131,13 @@
     <el-dialog v-model="uploadVisible" title="上传 jar" width="520px" :close-on-click-modal="false">
       <el-form label-width="90px">
         <el-form-item label="版本号" required>
-          <el-input v-model="uploadForm.versionNo" placeholder="1.0.0" maxlength="32" class="mono" />
+          <el-input v-model="uploadForm.versionNo" placeholder="1.0.0" maxlength="64" class="mono" />
         </el-form-item>
         <el-form-item label="jar 文件" required>
           <input ref="fileInput" type="file" accept=".jar" @change="onFileChange" />
         </el-form-item>
         <el-form-item label="变更说明">
-          <el-input v-model="uploadForm.changeNote" type="textarea" :rows="2" maxlength="255" />
+          <el-input v-model="uploadForm.changeNote" type="textarea" :rows="2" maxlength="1000" />
         </el-form-item>
       </el-form>
       <el-progress v-if="uploading" :percentage="progress" />
@@ -155,19 +156,25 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Back, Upload } from '@element-plus/icons-vue'
 import InstanceTable from '../instance/InstanceTable.vue'
 import { getService, listReleases } from '../../api/service'
-import { listVersions, removeVersion, setVersionEnabled, uploadVersion } from '../../api/version'
+import {
+  cleanVersionFile,
+  listVersions,
+  removeVersion,
+  setVersionEnabled,
+  uploadVersion,
+  versionDownloadUrl
+} from '../../api/version'
 import { pageInstances } from '../../api/instance'
 
 const route = useRoute()
-const appId = route.params.id
+const serviceId = route.params.id
 
 const defaultCmd = '{jdk}/bin/java {jvm} -jar {jar} --server.port={port} {args}'
 
 const loading = ref(false)
-// 默认停在实例：用户点进服务，最想先看到的是「这个服务现在跑在哪」
 const VALID_TABS = ['instances', 'versions', 'releases']
 const tab = ref(VALID_TABS.includes(route.query.tab) ? route.query.tab : 'instances')
-const app = ref({})
+const service = ref({})
 const versions = ref([])
 const instances = ref([])
 const releases = ref([])
@@ -178,7 +185,7 @@ const progress = ref(0)
 const uploadForm = reactive({ versionNo: '', changeNote: '' })
 const fileInput = ref()
 
-const ACTION_LABEL = { DEPLOY: '部署', ROLLBACK: '回滚', START: '启动', STOP: '停止' }
+const ACTION_LABEL = { DEPLOY: '部署', ROLLBACK: '回滚', START: '启动', STOP: '停止', ADOPT: '纳管', RESTART: '重启' }
 
 function actionLabel(type) {
   return ACTION_LABEL[type] || type
@@ -198,7 +205,7 @@ function humanSize(bytes) {
 
 function versionNoOf(versionId) {
   const hit = versions.value.find((v) => String(v.id) === String(versionId))
-  return hit ? hit.versionNo : '-'
+  return hit ? (hit.displayVersion || `${hit.versionNo}#${hit.buildNo}`) : '-'
 }
 
 function portOf(instanceId) {
@@ -209,14 +216,14 @@ function portOf(instanceId) {
 async function load() {
   loading.value = true
   try {
-    const [detail, versionList, releaseList] = await Promise.all([
-      getService(appId),
-      listVersions(appId),
-      listReleases(appId)
+    const [detail, versionList, releasePage] = await Promise.all([
+      getService(serviceId),
+      listVersions(serviceId),
+      listReleases(serviceId, { pageNum: 1, pageSize: 200 })
     ])
-    app.value = detail || {}
+    service.value = detail || {}
     versions.value = versionList || []
-    releases.value = releaseList || []
+    releases.value = (releasePage && releasePage.list) || []
   } finally {
     loading.value = false
   }
@@ -224,24 +231,37 @@ async function load() {
 }
 
 async function loadInstances() {
-  const data = await pageInstances({ pageNum: 1, pageSize: 200, appId })
+  const data = await pageInstances({ pageNum: 1, pageSize: 200, serviceId })
   instances.value = data.list || []
 }
 
 async function toggle(row) {
-  await setVersionEnabled(appId, row.id, !row.enabled)
+  await setVersionEnabled(row.id, !row.enabled)
   ElMessage.success(row.enabled ? '已禁用' : '已启用')
-  versions.value = await listVersions(appId)
+  versions.value = await listVersions(serviceId)
+}
+
+async function clean(row) {
+  const ok = await ElMessageBox.confirm(
+    `清理版本 ${row.displayVersion} 的物理文件？被实例引用的版本不能清理。`,
+    '清理文件',
+    { type: 'warning' }
+  ).catch(() => false)
+  if (!ok) return
+  await cleanVersionFile(row.id)
+  ElMessage.success('文件已清理（记录保留）')
 }
 
 async function removeVersionRow(row) {
-  const ok = await ElMessageBox.confirm(`删除版本 ${row.versionNo}？平台上的 jar 会一并删除。`, '删除确认', {
-    type: 'warning'
-  }).catch(() => false)
+  const ok = await ElMessageBox.confirm(
+    `删除版本 ${row.displayVersion} 的记录？jar 文件不会被删除，可用「清理文件」另行清理。`,
+    '删除版本',
+    { type: 'warning' }
+  ).catch(() => false)
   if (!ok) return
-  await removeVersion(appId, row.id)
-  ElMessage.success('已删除')
-  versions.value = await listVersions(appId)
+  await removeVersion(row.id)
+  ElMessage.success('已删除记录')
+  versions.value = await listVersions(serviceId)
 }
 
 function onFileChange(event) {
@@ -266,7 +286,7 @@ async function doUpload() {
   uploading.value = true
   progress.value = 0
   try {
-    await uploadVersion(appId, uploadForm.file, uploadForm.versionNo, uploadForm.changeNote, (p) => {
+    await uploadVersion(serviceId, uploadForm.file, uploadForm.versionNo, uploadForm.changeNote, (p) => {
       progress.value = p
     })
     ElMessage.success('上传成功')
@@ -275,7 +295,7 @@ async function doUpload() {
     uploadForm.changeNote = ''
     uploadForm.file = null
     if (fileInput.value) fileInput.value.value = ''
-    versions.value = await listVersions(appId)
+    versions.value = await listVersions(serviceId)
   } finally {
     uploading.value = false
   }
@@ -285,6 +305,10 @@ onMounted(load)
 </script>
 
 <style scoped>
+.page {
+  padding: 16px;
+}
+
 .head-card {
   margin-bottom: 12px;
 }
@@ -315,12 +339,6 @@ onMounted(load)
   gap: 20px;
 }
 
-.desc {
-  margin-top: 6px;
-  color: #909399;
-  font-size: 13px;
-}
-
 .config {
   margin-top: 14px;
 }
@@ -332,5 +350,26 @@ onMounted(load)
 .muted {
   color: #909399;
   font-size: 12px;
+}
+
+.strong {
+  font-weight: 600;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.grow {
+  flex: 1;
+}
+
+.link {
+  color: #409eff;
+  margin-left: 12px;
+  font-size: 14px;
 }
 </style>

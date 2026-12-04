@@ -13,8 +13,8 @@
         <el-select v-model="query.status" placeholder="实例状态" clearable style="width: 150px" @change="search">
           <el-option v-for="(meta, key) in INSTANCE_STATUS" :key="key" :label="meta.label" :value="key" />
         </el-select>
-        <el-select v-model="query.appId" placeholder="服务" clearable filterable style="width: 200px" @change="search">
-          <el-option v-for="app in apps" :key="app.id" :label="`${app.appName}（${app.appCode}）`" :value="app.id" />
+        <el-select v-model="query.serviceId" placeholder="服务" clearable filterable style="width: 200px" @change="search">
+          <el-option v-for="app in apps" :key="app.id" :label="`${app.serviceName}（${app.serviceCode}）`" :value="app.id" />
         </el-select>
         <el-button type="primary" @click="search">查询</el-button>
         <div class="grow" />
@@ -35,7 +35,7 @@
       <InstanceTable
         :rows="rows"
         selectable
-        show-app
+        show-service
         @changed="load"
         @selection-change="(val) => (selection = val)"
       />
@@ -64,7 +64,7 @@ import { batchInstance, pageInstances } from '../../api/instance'
 import { pageServices } from '../../api/service'
 import { usePolling } from '../../composables/usePolling'
 
-const query = reactive({ pageNum: 1, pageSize: 20, keyword: '', status: '', appId: null })
+const query = reactive({ pageNum: 1, pageSize: 20, keyword: '', status: '', serviceId: null })
 const rows = ref([])
 const total = ref(0)
 const apps = ref([])
