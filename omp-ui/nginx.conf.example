@@ -1,0 +1,40 @@
+# OMP 前端部署示例（技术设计 7.11）
+# 用法：把 omp-ui/dist 整个目录放到 /usr/share/nginx/html/omp，再把本文件放进 Nginx 的 conf.d 并 reload。
+# 平台只在内网使用，不配置跨域：页面与接口同源，都走这个 server。
+
+server {
+    listen       80;
+    server_name  _;
+
+    # 前端静态文件
+    location / {
+        root   /usr/share/nginx/html/omp;
+        index  index.html;
+        # 交给前端路由处理，刷新不 404
+        try_files $uri $uri/ /index.html;
+    }
+
+    # 后端接口：反向代理到只监听本机的 8080
+    location /api/ {
+        proxy_pass         http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header   Host              $host;
+        proxy_set_header   X-Real-IP         $remote_addr;
+        proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;
+
+        # jar 上传上限 500MB（技术设计 7.9），并放宽超时
+        client_max_body_size 600m;
+        proxy_connect_timeout 60s;
+        proxy_send_timeout    600s;
+        proxy_read_timeout    600s;
+
+        # 关闭代理缓冲，日志查看等流式接口才能边读边返回
+        proxy_buffering off;
+    }
+
+    # 后端不对外暴露 actuator，只在本机访问
+    location /actuator/ {
+        return 404;
+    }
+}

@@ -1,0 +1,284 @@
+-- ----------------------------------------------------------------------------
+-- OMP 微服务运维管理平台 一期 建库建表脚本
+-- 版本：v1.3.1    日期：2026-12-04
+-- 说明：本脚本反映当前完整结构，供全新建库使用。存量库请勿重跑本脚本（全是 IF NOT EXISTS，
+--       不会改已存在的表），按序执行 upgrade/ 下的增量脚本。
+-- 依据：docs/03-数据库/数据库表设计.md（表结构的唯一权威描述；本脚本是它的落地实现）
+--       架构决策见 docs/02-设计/微服务运维管理平台-技术设计文档.md 第六章
+--
+-- 执行方式（手工一次性执行，平台启动时不会自动改表）：
+--   mysql -uroot -p < omp_schema.sql
+-- 兼容：MySQL 8.0 与 9.x（未使用 9 才有的语法）
+-- 约定：
+--   1. 库表以 omp_ 前缀，字段小写下划线，避开 MySQL 关键字（见各字段注释）
+--   2. 主键为雪花 ID，由应用生成
+--   3. 逻辑删除字段 deleted：0 未删除，删除时写入本行主键，
+--      唯一索引统一建成 (业务字段, deleted)，同名已删除行互不冲突
+--   4. 后续表结构变更写在同目录 upgrade/ 下，按日期命名，手工执行
+-- ----------------------------------------------------------------------------
+
+CREATE DATABASE IF NOT EXISTS `omp`
+    DEFAULT CHARACTER SET utf8mb4
+    COLLATE utf8mb4_0900_ai_ci;
+
+USE `omp`;
+
+SET NAMES utf8mb4;
+
+-- ----------------------------------------------------------------------------
+-- 服务器模块
+-- ----------------------------------------------------------------------------
+
+-- 服务器
+CREATE TABLE IF NOT EXISTS omp_server (
+    id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    server_name          VARCHAR(64)   NOT NULL COMMENT '服务器名称',
+    host_ip              VARCHAR(64)   NOT NULL COMMENT 'IP或主机名',
+    server_type          VARCHAR(16)   NOT NULL DEFAULT 'APP' COMMENT '服务器类型: APP服务运行/REPO版本库',
+    access_type          VARCHAR(16)   NOT NULL COMMENT '接入方式: SSH_PASSWORD/SSH_KEY/AGENT',
+    access_port          INT           NOT NULL COMMENT '接入端口(随access_type: SSH默认22, Agent默认9781)',
+    ssh_user             VARCHAR(64)   NULL COMMENT 'SSH用户名(user为关键字)',
+    auth_secret          TEXT          NULL COMMENT 'SSH密码或私钥(AES-GCM加密)',
+    key_passphrase       TEXT          NULL COMMENT '私钥口令(加密)',
+    agent_id             VARCHAR(64)   NULL COMMENT 'Agent唯一标识',
+    agent_token          TEXT          NULL COMMENT 'Agent访问令牌(SM4加密, 平台调用Agent时携带, 必须可还原)',
+    agent_version        VARCHAR(32)   NULL COMMENT 'Agent版本(healthz探测时带回)',
+    online_status        VARCHAR(16)   NOT NULL DEFAULT 'OFFLINE' COMMENT 'ONLINE/OFFLINE/LOST',
+    fail_count           INT           NOT NULL DEFAULT 0 COMMENT '连续连接失败次数(SSH或Agent探测)',
+    last_heartbeat_time  DATETIME      NULL COMMENT '最后一次探测成功时间',
+    os_name              VARCHAR(128)  NULL COMMENT '操作系统',
+    cpu_arch             VARCHAR(16)   NULL COMMENT 'CPU架构 x86_64/aarch64',
+    cpu_cores            INT           NULL COMMENT 'CPU核数(纳管时快照, 负载的参照系)',
+    jdk8_home            VARCHAR(255)  NULL COMMENT 'JDK8的JAVA_HOME, 留空表示该版本不可用',
+    jdk11_home           VARCHAR(255)  NULL COMMENT 'JDK11的JAVA_HOME',
+    jdk17_home           VARCHAR(255)  NULL COMMENT 'JDK17的JAVA_HOME',
+    jdk21_home           VARCHAR(255)  NULL COMMENT 'JDK21的JAVA_HOME',
+    default_jdk_major    TINYINT       NULL COMMENT '默认JDK主版本 8/11/17/21, 实例未指定时使用',
+    install_root         VARCHAR(255)  NULL COMMENT '实例安装目录(绝对路径), 为空时该服务器不可部署',
+    repo_root            VARCHAR(255)  NULL COMMENT '版本库存放根目录(绝对路径), 仅REPO类型有效',
+    create_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '更新时间(业务更新时由应用显式写入, 探活不刷新)',
+    deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_server_name (server_name, deleted),
+    UNIQUE KEY uk_agent_id (agent_id),
+    CONSTRAINT ck_default_jdk_major CHECK (default_jdk_major IS NULL OR default_jdk_major IN (8, 11, 17, 21)),
+    CONSTRAINT ck_server_type CHECK (server_type IN ('APP', 'REPO')),
+    CONSTRAINT ck_access_port CHECK (access_port BETWEEN 1 AND 65535),
+    CONSTRAINT ck_repo_no_jdk CHECK (server_type = 'APP' OR (jdk8_home IS NULL AND jdk11_home IS NULL AND jdk17_home IS NULL AND jdk21_home IS NULL AND default_jdk_major IS NULL AND install_root IS NULL))
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '服务器';
+
+-- 服务器指标（原始值，保留 7 天）
+CREATE TABLE IF NOT EXISTS omp_server_metric (
+    id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    server_id            BIGINT        NOT NULL COMMENT '服务器ID',
+    collect_time         DATETIME      NOT NULL COMMENT '采集时间',
+    cpu_usage            DECIMAL(5,2)  NULL COMMENT 'CPU使用率%',
+    mem_usage            DECIMAL(5,2)  NULL COMMENT '内存使用率%',
+    mem_total_mb         BIGINT        NULL COMMENT '内存总量MB(采集时的分母)',
+    mem_used_mb          BIGINT        NULL COMMENT '内存已用MB',
+    disk_usage           DECIMAL(5,2)  NULL COMMENT '使用率最高的挂载点%',
+    disk_total_mb        BIGINT        NULL COMMENT '磁盘总量MB(使用率最高挂载点的总量)',
+    disk_used_mb         BIGINT        NULL COMMENT '磁盘已用MB(使用率最高挂载点的已用量)',
+    disk_detail          JSON          NULL COMMENT '各挂载点明细[{mount,totalMb,usedMb,usage}]',
+    load_1m              DECIMAL(8,2)  NULL COMMENT '1分钟负载(load为关键字)',
+    load_5m              DECIMAL(8,2)  NULL COMMENT '5分钟负载',
+    load_15m             DECIMAL(8,2)  NULL COMMENT '15分钟负载',
+    net_in_kb            BIGINT        NULL COMMENT '入流量KB/s(可以项)',
+    net_out_kb           BIGINT        NULL COMMENT '出流量KB/s(可以项)',
+    create_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
+    PRIMARY KEY (id),
+    KEY idx_server_time (server_id, collect_time),
+    KEY idx_collect_time (collect_time)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '服务器指标原始值';
+
+-- 服务器指标（小时聚合，保留 90 天）
+CREATE TABLE IF NOT EXISTS omp_server_metric_hourly (
+    id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    server_id            BIGINT        NOT NULL COMMENT '服务器ID',
+    stat_hour            DATETIME      NOT NULL COMMENT '统计小时(整点)',
+    cpu_avg              DECIMAL(5,2)  NULL COMMENT 'CPU平均%',
+    cpu_max              DECIMAL(5,2)  NULL COMMENT 'CPU峰值%',
+    mem_avg              DECIMAL(5,2)  NULL COMMENT '内存平均%',
+    mem_max              DECIMAL(5,2)  NULL COMMENT '内存峰值%',
+    mem_total_mb         BIGINT        NULL COMMENT '内存总量MB(该小时最后样本)',
+    mem_used_avg         DECIMAL(12,2) NULL COMMENT '内存已用平均MB',
+    mem_used_max         DECIMAL(12,2) NULL COMMENT '内存已用峰值MB',
+    disk_avg             DECIMAL(5,2)  NULL COMMENT '磁盘平均%',
+    disk_max             DECIMAL(5,2)  NULL COMMENT '磁盘峰值%',
+    disk_total_mb        BIGINT        NULL COMMENT '磁盘总量MB(该小时最后样本)',
+    disk_used_avg        DECIMAL(12,2) NULL COMMENT '磁盘已用平均MB',
+    disk_used_max        DECIMAL(12,2) NULL COMMENT '磁盘已用峰值MB',
+    sample_count         INT           NOT NULL DEFAULT 0 COMMENT '样本数',
+    create_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_server_hour (server_id, stat_hour),
+    KEY idx_stat_hour (stat_hour)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '服务器指标小时聚合';
+
+-- 注：omp_agent_task 已于 v1.2.0 删除。Agent 改为常驻 HTTP 服务、平台直接 POST /exec 调用，
+--     指令不再落库，任务队列与五态状态机一并取消（技术设计 ADR-005、表设计 6.5）。
+
+-- ----------------------------------------------------------------------------
+-- 服务模块（PRD 中的「服务」，表名 omp_services，类名仍用 App* 与代码分层的 Service 区分）
+-- ----------------------------------------------------------------------------
+
+-- 服务定义
+CREATE TABLE IF NOT EXISTS omp_services (
+    id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    service_code         VARCHAR(64)   NOT NULL COMMENT '服务编码, 创建后不可改',
+    service_name         VARCHAR(128)  NOT NULL COMMENT '服务名称',
+    default_port         INT           NULL COMMENT '默认端口(default为关键字)',
+    start_cmd_template   TEXT          NULL COMMENT '启动命令模板',
+    default_jvm_args     TEXT          NULL COMMENT '默认JVM参数',
+    default_prog_args    TEXT          NULL COMMENT '默认程序参数',
+    env_json             JSON          NULL COMMENT '默认环境变量',
+    create_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_service_code (service_code, deleted)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '服务定义';
+
+-- 服务版本库（同一版本号可多次上传，build_no 区分）
+CREATE TABLE IF NOT EXISTS omp_service_version (
+    id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    service_id           BIGINT        NOT NULL COMMENT '服务ID',
+    version_no           VARCHAR(64)   NOT NULL COMMENT '版本号(version为关键字)',
+    build_no             INT           NOT NULL DEFAULT 1 COMMENT '小版本号: 同一版本号的第N次上传, 从1自增',
+    file_name            VARCHAR(255)  NOT NULL COMMENT '原始文件名',
+    file_path            VARCHAR(500)  NOT NULL COMMENT '存储相对路径, 形如 order/order-1.2.0-2.jar(相对storage_server_id的存储根目录; 为空时相对平台本机.work/storage)',
+    storage_server_id    BIGINT        NULL COMMENT 'jar所在服务器ID, NULL表示平台本机存储',
+    file_size            BIGINT        NOT NULL COMMENT '文件大小(字节)',
+    file_md5             CHAR(32)      NOT NULL COMMENT '文件MD5',
+    change_note          VARCHAR(1000) NULL COMMENT '变更说明',
+    enabled              TINYINT       NOT NULL DEFAULT 1 COMMENT '1启用 0禁用',
+    upload_time          DATETIME      NULL COMMENT '上传完成时间',
+    create_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_service_version_no (service_id, version_no, build_no, deleted),
+    KEY idx_service_id (service_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '服务版本库';
+
+-- 服务实例
+CREATE TABLE IF NOT EXISTS omp_service_instance (
+    id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    service_id           BIGINT        NOT NULL COMMENT '服务ID',
+    server_id            BIGINT        NOT NULL COMMENT '服务器ID',
+    version_id           BIGINT        NULL COMMENT '当前版本ID',
+    jdk_path             VARCHAR(255)  NULL COMMENT '使用的JDK路径',
+    port                 INT           NOT NULL COMMENT '端口',
+    pid                  INT           NULL COMMENT '进程号',
+    inst_status          VARCHAR(20)   NOT NULL COMMENT 'DEPLOYING/STARTING/RUNNING/STOPPING/STOPPED/DEPLOY_FAILED/ABNORMAL_EXIT/UNKNOWN',
+    start_cmd            TEXT          NULL COMMENT '实例的启动命令',
+    jvm_args             TEXT          NULL COMMENT '实例的JVM参数',
+    prog_args            TEXT          NULL COMMENT '实例的程序参数',
+    env_json             JSON          NULL COMMENT '实例的环境变量',
+    install_dir          VARCHAR(255)  NOT NULL COMMENT 'jar所在目录(部署时按服务器配置拼出并固定)',
+    start_time           DATETIME      NULL COMMENT '本次启动时间',
+    pid_mem_mb           INT           NULL COMMENT '进程占用内存MB',
+    source_type          VARCHAR(16)   NOT NULL DEFAULT 'DEPLOY' COMMENT 'DEPLOY部署/ADOPT纳管',
+    create_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_server_port (server_id, port, deleted),
+    KEY idx_service_status (service_id, inst_status),
+    KEY idx_version_id (version_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '服务实例';
+
+-- 部署任务
+CREATE TABLE IF NOT EXISTS omp_deploy_task (
+    id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    task_no              VARCHAR(32)   NOT NULL COMMENT '任务编号',
+    service_id           BIGINT        NOT NULL COMMENT '服务ID',
+    version_id           BIGINT        NOT NULL COMMENT '目标版本ID',
+    task_type            VARCHAR(16)   NOT NULL COMMENT 'DEPLOY部署/ROLLBACK回滚',
+    task_status          VARCHAR(16)   NOT NULL COMMENT 'RUNNING/SUCCESS/PARTIAL_FAIL/FAIL/INTERRUPTED',
+    operator_name        VARCHAR(64)   NULL COMMENT '操作人(预留, 二期登录后填充)',
+    total_count          INT           NOT NULL DEFAULT 0 COMMENT '实例总数',
+    success_count        INT           NOT NULL DEFAULT 0 COMMENT '成功数',
+    fail_count           INT           NOT NULL DEFAULT 0 COMMENT '失败数',
+    start_time           DATETIME      NULL COMMENT '开始时间',
+    end_time             DATETIME      NULL COMMENT '结束时间',
+    create_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_task_no (task_no),
+    KEY idx_service_time (service_id, create_time),
+    KEY idx_service_version (service_id, version_id, task_status)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '部署任务';
+
+-- 部署任务项（每个实例一行）
+CREATE TABLE IF NOT EXISTS omp_deploy_item (
+    id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    task_id              BIGINT        NOT NULL COMMENT '任务ID',
+    server_id            BIGINT        NOT NULL COMMENT '服务器ID',
+    instance_id          BIGINT        NULL COMMENT '实例ID',
+    port                 INT           NOT NULL COMMENT '端口',
+    item_status          VARCHAR(16)   NOT NULL COMMENT 'PENDING/RUNNING/SUCCESS/FAIL',
+    current_step         VARCHAR(32)   NULL COMMENT '当前步骤',
+    step_log             LONGTEXT      NULL COMMENT '步骤日志: 每步一行, 追加写入',
+    error_msg            TEXT          NULL COMMENT '失败原因',
+    start_time           DATETIME      NULL COMMENT '开始时间',
+    end_time             DATETIME      NULL COMMENT '结束时间',
+    create_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
+    PRIMARY KEY (id),
+    KEY idx_task (task_id),
+    KEY idx_server_status (server_id, item_status)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '部署任务项';
+
+-- 发布记录
+CREATE TABLE IF NOT EXISTS omp_release_record (
+    id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    service_id           BIGINT        NOT NULL COMMENT '服务ID',
+    instance_id          BIGINT        NULL COMMENT '实例ID',
+    version_id           BIGINT        NULL COMMENT '版本ID',
+    action_type          VARCHAR(16)   NOT NULL COMMENT 'DEPLOY/ROLLBACK/ADOPT/START/STOP/RESTART',
+    result               VARCHAR(16)   NOT NULL COMMENT 'SUCCESS/FAIL',
+    fail_reason          VARCHAR(500)  NULL COMMENT '失败原因',
+    operator_name        VARCHAR(64)   NULL COMMENT '操作人(预留)',
+    create_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
+    PRIMARY KEY (id),
+    KEY idx_service_time (service_id, create_time),
+    KEY idx_instance_time (instance_id, create_time)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '发布记录';
+
+-- ----------------------------------------------------------------------------
+-- 系统配置（运行期可改的参数，改完即时生效，不需要重启）
+-- ----------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS omp_sys_config (
+    id                   BIGINT        NOT NULL COMMENT '主键(雪花ID, 1~999预留给脚本预置项)',
+    config_key           VARCHAR(64)   NOT NULL COMMENT '配置键(点分小写, 如 metric.collect.interval.sec)',
+    config_value         VARCHAR(1000) NOT NULL COMMENT '配置值(统一按字符串存, 由value_type解释)',
+    value_type           VARCHAR(16)   NOT NULL DEFAULT 'STRING' COMMENT '值类型: STRING/INT/BOOL/JSON',
+    config_group         VARCHAR(32)   NOT NULL DEFAULT 'COMMON' COMMENT '分组: METRIC/SERVER/DEPLOY/COMMON',
+    description          VARCHAR(255)  NULL COMMENT '配置说明(展示在设置页)',
+    editable             TINYINT       NOT NULL DEFAULT 1 COMMENT '1页面可改 0只读(内置项)',
+    create_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_config_key (config_key, deleted)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '系统配置';
+
+INSERT IGNORE INTO omp_sys_config
+    (id, config_key, config_value, value_type, config_group, description, editable)
+VALUES
+    (1, 'metric.collect.enabled',      'true', 'BOOL', 'METRIC', '是否采集服务器指标(维护窗口可临时关闭)', 1),
+    (2, 'metric.collect.interval.sec', '60',   'INT',  'METRIC', '指标采集间隔(秒), 允许 10~3600', 1),
+    (3, 'metric.raw.retain.days',      '7',    'INT',  'METRIC', '原始指标保留天数, 允许 1~90', 1),
+    (4, 'metric.agg.retain.days',      '90',   'INT',  'METRIC', '聚合指标保留天数, 允许 7~3650', 1),
+    (5, 'server.probe.interval.sec',   '30',   'INT',  'SERVER', '服务器探活间隔(秒), 允许 10~600', 1);

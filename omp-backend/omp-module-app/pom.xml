@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.tang.wcg</groupId>
+        <artifactId>omp</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>omp-module-app</artifactId>
+    <name>omp-module-app</name>
+    <description>服务管理功能模块：服务定义、版本、实例、部署任务、发布记录、看板。只到 Service 层，不提供 Controller</description>
+
+    <dependencies>
+        <!-- 实例与部署需要调用服务器模块的远程执行通道 -->
+        <dependency>
+            <groupId>com.tang.wcg</groupId>
+            <artifactId>omp-module-server</artifactId>
+        </dependency>
+    </dependencies>
+</project>

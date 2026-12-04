@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.tang.wcg</groupId>
+        <artifactId>omp</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>omp-web</artifactId>
+    <name>omp-web</name>
+    <description>总项目模块：模块集成、Controller 接口、启动类、配置文件、打包。产物 omp-web.jar</description>
+
+    <dependencies>
+        <!-- 接口层依赖全部功能模块；业务逻辑一律在各模块的 Service 里，这里不实现 -->
+        <dependency>
+            <groupId>com.tang.wcg</groupId>
+            <artifactId>omp-module-app</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tang.wcg</groupId>
+            <artifactId>omp-module-server</artifactId>
+        </dependency>
+
+        <!-- 运行期监控，仅开放 /actuator/health 且只监听本机 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>omp-web</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>repackage</id>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

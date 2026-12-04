@@ -1,0 +1,91 @@
+package com.tang.wcg.omp.application.dashboard;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.tang.wcg.omp.application.app.App;
+import com.tang.wcg.omp.application.app.AppMapper;
+import com.tang.wcg.omp.application.deploy.DeployQuery;
+import com.tang.wcg.omp.application.deploy.DeployService;
+import com.tang.wcg.omp.application.deploy.DeployTask;
+import com.tang.wcg.omp.application.deploy.DeployTaskMapper;
+import com.tang.wcg.omp.application.deploy.DeployTaskVO;
+import com.tang.wcg.omp.application.instance.AppInstance;
+import com.tang.wcg.omp.application.instance.AppInstanceMapper;
+import com.tang.wcg.omp.application.instance.AppInstanceVO;
+import com.tang.wcg.omp.application.instance.InstanceQuery;
+import com.tang.wcg.omp.application.instance.InstanceService;
+import com.tang.wcg.omp.server.manage.OnlineStatus;
+import com.tang.wcg.omp.server.manage.Server;
+import com.tang.wcg.omp.server.manage.ServerMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+/**
+ * 看板（技术设计 8.4 GET /api/dashboard/summary）。
+ * <p>
+ * 一期不做告警，异常情况在页面上标红展示，靠人看。统计口径直接查库，规模小不需要缓存。
+ */
+@Service
+@RequiredArgsConstructor
+public class DashboardService {
+
+    private final ServerMapper serverMapper;
+    private final AppMapper appMapper;
+    private final AppInstanceMapper instanceMapper;
+    private final DeployTaskMapper taskMapper;
+    private final InstanceService instanceService;
+    private final DeployService deployService;
+
+    public DashboardSummary summary() {
+        long serverTotal = count(serverMapper.selectCount(Wrappers.<Server>lambdaQuery()));
+        long serverOnline = count(serverMapper.selectCount(Wrappers.<Server>lambdaQuery()
+                .eq(Server::getOnlineStatus, OnlineStatus.ONLINE)));
+        long serverOffline = count(serverMapper.selectCount(Wrappers.<Server>lambdaQuery()
+                .eq(Server::getOnlineStatus, OnlineStatus.OFFLINE)));
+        long serverLost = count(serverMapper.selectCount(Wrappers.<Server>lambdaQuery()
+                .eq(Server::getOnlineStatus, OnlineStatus.LOST)));
+
+        long appTotal = count(appMapper.selectCount(Wrappers.<App>lambdaQuery()));
+        long instanceTotal = count(instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery()));
+        long instanceRunning = count(instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery()
+                .eq(AppInstance::getInstStatus, AppInstance.InstanceStatus.RUNNING)));
+        long instanceStopped = count(instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery()
+                .eq(AppInstance::getInstStatus, AppInstance.InstanceStatus.STOPPED)));
+        long instanceAbnormal = count(instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery()
+                .eq(AppInstance::getInstStatus, AppInstance.InstanceStatus.ABNORMAL_EXIT)));
+        long instanceDeploying = count(instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery()
+                .eq(AppInstance::getInstStatus, AppInstance.InstanceStatus.DEPLOYING)));
+        long deployRunning = count(taskMapper.selectCount(Wrappers.<DeployTask>lambdaQuery()
+                .eq(DeployTask::getTaskStatus, DeployTask.TaskStatus.RUNNING)));
+
+        DeployQuery deployQuery = new DeployQuery();
+        deployQuery.setPageSize(5);
+        List<DeployTaskVO> recentDeploys = deployService.page(deployQuery).getList();
+
+        InstanceQuery abnormalQuery = new InstanceQuery();
+        abnormalQuery.setStatus(AppInstance.InstanceStatus.ABNORMAL_EXIT);
+        abnormalQuery.setPageSize(10);
+        List<AppInstanceVO> abnormalInstances = instanceService.page(abnormalQuery).getList();
+
+        return new DashboardSummary(serverTotal, serverOnline, serverOffline, serverLost, appTotal,
+                instanceTotal, instanceRunning, instanceStopped, instanceAbnormal, instanceDeploying,
+                deployRunning, recentDeploys, abnormalInstances);
+    }
+
+    private static long count(Long value) {
+        return value == null ? 0 : value;
+    }
+
+    /** 看板数据 */
+    public record DashboardSummary(
+            long serverTotal, long serverOnline, long serverOffline, long serverLost,
+            long appTotal,
+            long instanceTotal, long instanceRunning, long instanceStopped, long instanceAbnormal,
+            long instanceDeploying,
+            long deployRunning,
+            List<DeployTaskVO> recentDeploys,
+            List<AppInstanceVO> abnormalInstances
+    ) {
+    }
+}

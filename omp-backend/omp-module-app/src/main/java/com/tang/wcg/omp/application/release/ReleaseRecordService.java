@@ -1,0 +1,47 @@
+package com.tang.wcg.omp.application.release;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+/**
+ * 发布记录（PRD FR-14）。部署、回滚、纳管、启停各写一条，页面按服务查看。
+ * <p>
+ * 一期不做操作审计，本表只记录与服务发布相关的事实；操作人字段留待二期接入登录后填充。
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class ReleaseRecordService {
+
+    private final ReleaseRecordMapper releaseMapper;
+
+    public void record(Long appId, Long instanceId, Long versionId,
+                       ReleaseRecord.ActionType action, boolean success, String failReason) {
+        ReleaseRecord record = new ReleaseRecord();
+        record.setAppId(appId);
+        record.setInstanceId(instanceId);
+        record.setVersionId(versionId);
+        record.setActionType(action);
+        record.setResult(success ? "SUCCESS" : "FAIL");
+        record.setFailReason(success ? null : truncate(failReason));
+        releaseMapper.insert(record);
+    }
+
+    public List<ReleaseRecord> listByApp(Long appId, int limit) {
+        return releaseMapper.selectList(Wrappers.<ReleaseRecord>lambdaQuery()
+                .eq(ReleaseRecord::getAppId, appId)
+                .orderByDesc(ReleaseRecord::getId)
+                .last("LIMIT " + Math.min(500, Math.max(1, limit))));
+    }
+
+    private static String truncate(String text) {
+        if (text == null) {
+            return null;
+        }
+        return text.length() <= 500 ? text : text.substring(0, 500);
+    }
+}

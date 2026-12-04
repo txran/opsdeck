@@ -1,0 +1,48 @@
+# 仓库根：三个独立工程（omp-backend / omp-agent / omp-ui），忽略规则按工程分组
+
+# ---- 构建产物（所有工程通用）----
+target/
+build/
+dist/
+node_modules/
+*.class
+
+# ---- 后端 omp-backend ----
+omp-backend/**/target/
+
+# ---- Agent omp-agent ----
+omp-agent/dist/
+omp-agent/build/
+omp-agent/target/
+omp-agent/.work/
+
+# ---- 前端 omp-ui ----
+omp-ui/dist/
+omp-ui/.vite/
+omp-ui/stats.html
+omp-ui/node_modules/
+omp-ui/package-lock.json.*
+
+# ---- 本地运行目录（平台 jar、日志、Agent 分发包）----
+.run/
+.work/
+
+# ---- 日志 ----
+*.log
+
+# ---- IDE ----
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# ---- 系统 ----
+.DS_Store
+Thumbs.db
+
+# ---- 本地环境变量（密码等），禁止提交 ----
+.env
+.env.*
+!.env.example
