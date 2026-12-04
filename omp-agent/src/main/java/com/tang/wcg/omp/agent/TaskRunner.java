@@ -1,8 +1,6 @@
 package com.tang.wcg.omp.agent;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -11,46 +9,39 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 任务执行器（技术设计 7.4、第十章）。
+ * 白名单任务执行器（技术设计 7.2、15.7）。
  * <p>
- * 只认白名单里的任务类型，参数只包含路径与数字，不接受任何命令串。
- * 返回值统一成 {"exitStatus":0,"stdout":"...","stderr":""}，与平台侧 SSH 通道的结果形态一致。
+ * 只认 12 种 type 中的 11 种（FILE_DOWNLOAD 已废弃，平台改用 PUT /files）；
+ * 参数只包含路径与数字，不接受任何命令串。返回值统一为
+ * {"exitStatus":0,"stdout":"...","stderr":""}，与平台 SSH 通道结果形态一致。
  */
 public final class TaskRunner {
 
-    private static final ObjectMapper JSON = new ObjectMapper();
-
-    private final PlatformClient client;
-    private final String token;
-
-    public TaskRunner(PlatformClient client, String token) {
-        this.client = client;
-        this.token = token;
+    /** 执行结果；exitStatus 为 0 表示成功 */
+    public record ExecResult(int exitStatus, String stdout, String stderr) {
     }
 
-    /** 执行任务并返回结果 JSON */
-    public String execute(String type, JsonNode payload) throws Exception {
+    public ExecResult execute(String type, JsonNode payload) throws Exception {
+        JsonNode params = payload == null ? com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode()
+                : payload;
         String stdout = switch (type) {
-            case "DIR_TEST" -> dirTest(payload);
-            case "PORT_CHECK" -> portCheck(payload);
-            case "DISK_FREE" -> diskFree(payload);
-            case "PROC_CHECK" -> procCheck(payload);
-            case "PROC_START" -> procStart(payload);
-            case "PROC_STOP" -> procStop(payload);
-            case "FILE_WRITE" -> fileWrite(payload);
-            case "FILE_COPY" -> fileCopy(payload);
-            case "FILE_MD5" -> FileOps.md5(requireText(payload, "path"));
-            case "FILE_DOWNLOAD" -> fileDownload(payload);
-            case "JDK_SCAN" -> JdkScanner.scan(payload.path("timeoutSec").asLong(270));
-            case "LOG_TAIL" -> ProcessManager.tailLog(requireText(payload, "installDir"),
-                    payload.path("lines").asInt(500));
-            default -> throw new IOException("不支持的任务类型：" + type);
+            case "DIR_TEST" -> dirTest(params);
+            case "PORT_CHECK" -> portCheck(params);
+            case "DISK_FREE" -> diskFree(params);
+            case "PROC_CHECK" -> procCheck(params);
+            case "PROC_START" -> procStart(params);
+            case "PROC_STOP" -> procStop(params);
+            case "FILE_WRITE" -> fileWrite(params);
+            case "FILE_COPY" -> fileCopy(params);
+            case "FILE_MD5" -> FileOps.md5(requireText(params, "path"));
+            case "JDK_SCAN" -> JdkScanner.scan(params.path("timeoutSec").asLong(270));
+            case "LOG_TAIL" -> ProcessManager.tailLog(requireText(params, "installDir"),
+                    params.path("lines").asInt(500));
+            case "FILE_DOWNLOAD" -> throw new IllegalArgumentException(
+                    "FILE_DOWNLOAD 已废弃，平台改用 PUT /files");
+            default -> throw new IllegalArgumentException("不支持的任务类型：" + type);
         };
-        ObjectNode result = JSON.createObjectNode();
-        result.put("exitStatus", 0);
-        result.put("stdout", stdout == null ? "" : stdout);
-        result.put("stderr", "");
-        return JSON.writeValueAsString(result);
+        return new ExecResult(0, stdout == null ? "" : stdout, "");
     }
 
     private String dirTest(JsonNode payload) throws IOException {
@@ -139,17 +130,6 @@ public final class TaskRunner {
     private String fileCopy(JsonNode payload) throws IOException {
         FileOps.copy(requireText(payload, "from"), requireText(payload, "to"),
                 payload.path("optional").asBoolean(false), payload.path("move").asBoolean(false));
-        return "OK";
-    }
-
-    private String fileDownload(JsonNode payload) throws Exception {
-        String fileId = requireText(payload, "fileId");
-        String targetPath = requireText(payload, "targetPath");
-        String expectedMd5 = requireText(payload, "md5");
-        String actual = client.download(fileId, targetPath, token);
-        if (!actual.equalsIgnoreCase(expectedMd5)) {
-            throw new IOException("文件校验失败：期望 " + expectedMd5 + "，实际 " + actual);
-        }
         return "OK";
     }
 

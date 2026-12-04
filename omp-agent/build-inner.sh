@@ -24,7 +24,7 @@ rm -rf build/runtime
 # 模块按 jdeps 的实测结果来：java.desktop 是 Jackson 反射用的，java.sql 是 Jackson 依赖里引到，
 # java.net.http 给 HttpClient，jdk.management 给 OperatingSystemMXBean，jdk.crypto.ec 给 TLS 的 EC 套件
 jlink \
-  --add-modules java.base,java.desktop,java.logging,java.management,jdk.management,java.net.http,java.sql,jdk.crypto.ec,jdk.unsupported \
+  --add-modules java.base,java.desktop,java.logging,java.management,jdk.management,java.net.http,java.naming,java.sql,jdk.crypto.ec,jdk.httpserver,jdk.unsupported \
   --strip-debug \
   --no-header-files \
   --no-man-pages \

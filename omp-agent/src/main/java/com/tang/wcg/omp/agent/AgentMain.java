@@ -2,21 +2,18 @@ package com.tang.wcg.omp.agent;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.concurrent.CountDownLatch;
 
 /**
- * Agent 入口（技术设计 7.2、7.5）。
+ * Agent 入口（技术设计 7.2、7.5、7.12）。
  * <p>
- * 两个线程：
- * <ul>
- *   <li>心跳线程：按平台给的时间间隔上报指标与被监控进程的存活结果，同时取回下一轮要监控的进程清单；</li>
- *   <li>主线程：长轮询领任务，执行后回传结果。</li>
- * </ul>
+ * 流程：未注册则用注册码注册一次 → announce 当前地址 → 启动常驻 HTTP 服务。
+ * 之后平台按需调用 /healthz、/metrics、/exec、/files；Agent 不再轮询。
+ * IP 变化时由本机检测并重新 announce，不是轮询平台。
+ * <p>
  * 服务进程由 start.sh 以 nohup 拉起，脱离 Agent，所以 Agent 重启不会影响业务。
  */
 public final class AgentMain {
@@ -27,9 +24,10 @@ public final class AgentMain {
     private final AgentState state;
     private final PlatformClient client;
 
-    /** 平台下发的待监控进程：instanceId + installDir */
-    private volatile List<MonitorTarget> monitorTargets = List.of();
     private volatile boolean running = true;
+    private volatile String announcedIp;
+    private AgentHttpServer server;
+    private final CountDownLatch stopped = new CountDownLatch(1);
 
     private AgentMain(AgentConfig config, AgentState state) {
         this.config = config;
@@ -49,7 +47,8 @@ public final class AgentMain {
             AgentState state = AgentState.load(config.stateFile());
             AgentMain agent = new AgentMain(config, state);
             Log.info("OMP Agent " + HostInfo.VERSION + " 启动，" + HostInfo.describe());
-            Log.info("平台地址：" + config.server() + "，工作目录：" + config.workDir());
+            Log.info("平台地址：" + config.server() + "，监听端口：" + config.port()
+                    + "，工作目录：" + config.workDir());
             agent.start();
         } catch (Exception e) {
             Log.error("Agent 启动失败", e);
@@ -61,16 +60,22 @@ public final class AgentMain {
         if (!state.registered()) {
             register();
         }
+
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             running = false;
-            Log.info("Agent 正在停止");
-        }));
+            if (server != null) {
+                server.stop();
+            }
+            stopped.countDown();
+            Log.info("Agent 已停止");
+        }, "omp-agent-shutdown"));
 
-        Thread heartbeat = new Thread(this::heartbeatLoop, "omp-agent-heartbeat");
-        heartbeat.setDaemon(true);
-        heartbeat.start();
+        announce();
+        server = new AgentHttpServer(config, state);
+        server.start();
+        startIpWatcher();
 
-        pollLoop();
+        stopped.await();
     }
 
     /** 注册：注册码一次性，失败重试有限次；注册码无效时直接退出，等运维重新生成 */
@@ -81,9 +86,12 @@ public final class AgentMain {
         }
         for (int attempt = 1; attempt <= 10 && running; attempt++) {
             try {
-                JsonNode data = client.register(config.code(), HostInfo.collect());
-                state.update(data.path("agentId").asText(), data.path("token").asText(),
-                        data.path("heartbeatIntervalSec").asInt(60), data.path("pollHangSec").asInt(25));
+                ObjectNode body = JSON.createObjectNode();
+                body.put("code", config.code());
+                body.setAll(HostInfo.collect());
+                body.put("port", config.port());
+                JsonNode data = client.register(body);
+                state.update(data.path("agentId").asText(), data.path("token").asText());
                 state.save(config.stateFile());
                 Log.info("注册成功，agentId=" + state.agentId());
                 return;
@@ -101,93 +109,33 @@ public final class AgentMain {
         System.exit(1);
     }
 
-    // ---------------- 心跳 ----------------
-
-    private void heartbeatLoop() {
-        while (running) {
-            int interval = Math.max(10, state.heartbeatIntervalSec());
-            try {
-                sendHeartbeat();
-            } catch (PlatformClient.PlatformException e) {
-                Log.warn("心跳被拒绝：" + e.getMessage());
-            } catch (Exception e) {
-                Log.warn("心跳失败：" + e);
-            }
-            sleepSeconds(interval);
+    private void announce() {
+        String ip = HostInfo.localIp();
+        try {
+            client.announce(state.token(), ip, config.port());
+            announcedIp = ip;
+            Log.info("已上报当前地址：" + ip + ":" + config.port());
+        } catch (Exception e) {
+            Log.warn("上报地址失败：" + e.getMessage());
         }
     }
 
-    private void sendHeartbeat() throws Exception {
-        ObjectNode body = JSON.createObjectNode();
-        body.set("metrics", MetricsCollector.collect());
-        body.put("agentVersion", HostInfo.VERSION);
-
-        ArrayNode reports = body.putArray("procReports");
-        for (MonitorTarget target : monitorTargets) {
-            ObjectNode report = reports.addObject();
-            report.put("instanceId", target.instanceId);
-            Integer pid = ProcessManager.readPid(target.installDir);
-            report.put("alive", ProcessManager.isRunning(target.installDir));
-            if (pid != null) {
-                report.put("pid", pid);
-            }
-        }
-
-        JsonNode response = client.heartbeat(state.token(), body);
-        if (response == null) {
-            return;
-        }
-        int interval = response.path("heartbeatIntervalSec").asInt(state.heartbeatIntervalSec());
-        int hang = response.path("pollHangSec").asInt(state.pollHangSec());
-        state.update(state.agentId(), state.token(), interval, hang);
-
-        List<MonitorTarget> targets = new ArrayList<>();
-        for (JsonNode node : response.path("monitorProcs")) {
-            targets.add(new MonitorTarget(node.path("instanceId").asLong(), node.path("installDir").asText()));
-        }
-        monitorTargets = targets;
-    }
-
-    // ---------------- 任务 ----------------
-
-    private void pollLoop() {
-        TaskRunner runner = new TaskRunner(client, state.token());
-        while (running) {
-            try {
-                JsonNode task = client.poll(state.token(), state.pollHangSec());
-                if (task == null) {
-                    continue;
+    /** IP 变化检查：只在变化时上报一次，不是轮询 */
+    private void startIpWatcher() {
+        Thread watcher = new Thread(() -> {
+            while (running) {
+                sleepSeconds(60);
+                if (!running) {
+                    return;
                 }
-                long taskId = task.path("taskId").asLong();
-                String type = task.path("type").asText();
-                JsonNode payload = parsePayload(task.path("payload").asText(null));
-                Log.info("收到任务 " + taskId + "：" + type);
-                try {
-                    String result = runner.execute(type, payload);
-                    client.submitResult(state.token(), taskId, "SUCCESS", result, null);
-                    Log.info("任务 " + taskId + " 执行完成");
-                } catch (Exception e) {
-                    Log.warn("任务 " + taskId + " 执行失败：" + e.getMessage());
-                    client.submitResult(state.token(), taskId, "FAIL", null, e.getMessage());
+                String ip = HostInfo.localIp();
+                if (announcedIp == null || !announcedIp.equals(ip)) {
+                    announce();
                 }
-            } catch (PlatformClient.PlatformException e) {
-                Log.warn("领取任务被拒绝：" + e.getMessage());
-                sleepSeconds(10);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
-            } catch (Exception e) {
-                Log.warn("领取任务失败：" + e);
-                sleepSeconds(5);
             }
-        }
-    }
-
-    private static JsonNode parsePayload(String text) throws Exception {
-        if (text == null || text.isBlank()) {
-            return JSON.createObjectNode();
-        }
-        return JSON.readTree(text);
+        }, "omp-agent-ip-watcher");
+        watcher.setDaemon(true);
+        watcher.start();
     }
 
     private static void sleepSeconds(int seconds) {
@@ -196,9 +144,5 @@ public final class AgentMain {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-    }
-
-    /** 平台要求监控的进程 */
-    private record MonitorTarget(long instanceId, String installDir) {
     }
 }

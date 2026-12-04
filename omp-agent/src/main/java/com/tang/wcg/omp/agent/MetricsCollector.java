@@ -37,9 +37,20 @@ public final class MetricsCollector {
         if (mem[0] >= 0) {
             node.put("memUsage", round(mem[0]));
         }
+        if (mem[1] >= 0) {
+            node.put("memTotalMb", (long) mem[1]);
+        }
+        if (mem[2] >= 0) {
+            node.put("memUsedMb", (long) mem[2]);
+        }
         List<DiskItem> disks = disks();
         if (!disks.isEmpty()) {
-            node.put("diskUsage", round(disks.stream().mapToDouble(d -> d.usage).max().orElse(0)));
+            DiskItem fullest = disks.stream().max((a, b) -> Double.compare(a.usage, b.usage)).orElse(null);
+            if (fullest != null) {
+                node.put("diskUsage", round(fullest.usage));
+                node.put("diskTotalMb", fullest.totalMb);
+                node.put("diskUsedMb", fullest.usedMb);
+            }
             node.put("diskDetail", diskDetailJson(disks));
         }
         double[] load = loadAverage();
@@ -115,27 +126,32 @@ public final class MetricsCollector {
         return null;
     }
 
-    /** 返回 [使用率]，读取失败返回 [-1] */
+    /** 返回 [使用率, 总量MB, 已用MB]，读取失败对应项为 -1 */
     private static double[] memUsage() {
         try {
             Path meminfo = Path.of("/proc/meminfo");
             if (!Files.isReadable(meminfo)) {
                 return memUsageFromJdk();
             }
-            long total = -1;
-            long available = -1;
+            long totalKb = -1;
+            long availableKb = -1;
             for (String line : Files.readAllLines(meminfo)) {
                 if (line.startsWith("MemTotal:")) {
-                    total = parseKb(line);
+                    totalKb = parseKb(line);
                 } else if (line.startsWith("MemAvailable:")) {
-                    available = parseKb(line);
+                    availableKb = parseKb(line);
                 }
-                if (total > 0 && available >= 0) {
+                if (totalKb > 0 && availableKb >= 0) {
                     break;
                 }
             }
-            if (total > 0 && available >= 0) {
-                return new double[]{(total - available) * 100.0 / total};
+            if (totalKb > 0 && availableKb >= 0) {
+                long usedKb = totalKb - availableKb;
+                return new double[]{
+                        usedKb * 100.0 / totalKb,
+                        totalKb / 1024.0,
+                        usedKb / 1024.0
+                };
             }
         } catch (Exception ignored) {
             // 落到下面用 JDK 指标
@@ -146,14 +162,19 @@ public final class MetricsCollector {
     private static double[] memUsageFromJdk() {
         com.sun.management.OperatingSystemMXBean bean = osBean();
         if (bean == null) {
-            return new double[]{-1};
+            return new double[]{-1, -1, -1};
         }
         long total = bean.getTotalMemorySize();
         long free = bean.getFreeMemorySize();
         if (total <= 0 || free < 0) {
-            return new double[]{-1};
+            return new double[]{-1, -1, -1};
         }
-        return new double[]{(total - free) * 100.0 / total};
+        long used = total - free;
+        return new double[]{
+                used * 100.0 / total,
+                total / 1024.0 / 1024.0,
+                used / 1024.0 / 1024.0
+        };
     }
 
     private static com.sun.management.OperatingSystemMXBean osBean() {
