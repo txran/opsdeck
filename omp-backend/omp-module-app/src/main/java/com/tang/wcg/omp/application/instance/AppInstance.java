@@ -16,10 +16,10 @@ import java.time.LocalDateTime;
  */
 @Getter
 @Setter
-@TableName("omp_app_instance")
+@TableName("omp_service_instance")
 public class AppInstance extends BaseEntity {
 
-    private Long appId;
+    private Long serviceId;
     private Long serverId;
 
     /** 当前版本 ID */

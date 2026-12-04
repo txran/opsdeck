@@ -84,7 +84,7 @@ public class InstanceService {
 
     public PageResult<AppInstanceVO> page(InstanceQuery query) {
         var wrapper = Wrappers.<AppInstance>lambdaQuery()
-                .eq(query.getAppId() != null, AppInstance::getAppId, query.getAppId())
+                .eq(query.getServiceId() != null, AppInstance::getServiceId, query.getServiceId())
                 .eq(query.getServerId() != null, AppInstance::getServerId, query.getServerId())
                 .eq(query.getStatus() != null, AppInstance::getInstStatus, query.getStatus());
 
@@ -101,7 +101,7 @@ public class InstanceService {
             }
             wrapper.and(w -> {
                 if (!appIds.isEmpty()) {
-                    w.in(AppInstance::getAppId, appIds);
+                    w.in(AppInstance::getServiceId, appIds);
                 }
                 if (!serverIds.isEmpty()) {
                     if (!appIds.isEmpty()) {
@@ -117,9 +117,9 @@ public class InstanceService {
         return PageResult.of(page, toVOList(page.getRecords()));
     }
 
-    public List<AppInstanceVO> listByApp(Long appId) {
+    public List<AppInstanceVO> listByService(Long serviceId) {
         return toVOList(instanceMapper.selectList(Wrappers.<AppInstance>lambdaQuery()
-                .eq(AppInstance::getAppId, appId)
+                .eq(AppInstance::getServiceId, serviceId)
                 .orderByAsc(AppInstance::getServerId, AppInstance::getPort)));
     }
 
@@ -148,7 +148,7 @@ public class InstanceService {
     public List<AppVersion> rollbackTargets(Long id) {
         AppInstance instance = getByIdOrThrow(id);
         return versionMapper.selectList(Wrappers.<AppVersion>lambdaQuery()
-                .eq(AppVersion::getServiceId, instance.getAppId())
+                .eq(AppVersion::getServiceId, instance.getServiceId())
                 .eq(AppVersion::getEnabled, true)
                 .ne(instance.getVersionId() != null, AppVersion::getId, instance.getVersionId())
                 .orderByDesc(AppVersion::getId));
@@ -257,7 +257,7 @@ public class InstanceService {
     @Transactional(rollbackFor = Exception.class)
     public Long adopt(InstanceAdoptRequest request) {
         Server server = getServer(request.serverId());
-        App app = appService.getByIdOrThrow(request.appId());
+        App app = appService.getByIdOrThrow(request.serviceId());
         if (!PathUtil.isSafeAbsolutePath(request.installDir())) {
             throw BizException.paramError("安装目录必须是安全的绝对路径");
         }
@@ -282,7 +282,7 @@ public class InstanceService {
         }
 
         AppInstance instance = new AppInstance();
-        instance.setAppId(app.getId());
+        instance.setServiceId(app.getId());
         instance.setServerId(server.getId());
         instance.setVersionId(request.versionId());
         instance.setJdkPath(jdkPath);
@@ -351,7 +351,7 @@ public class InstanceService {
                 .set(AppInstance::getInstStatus, AppInstance.InstanceStatus.ABNORMAL_EXIT)
                 .set(AppInstance::getPid, null)
                 .eq(AppInstance::getId, instance.getId()));
-        releaseService.record(instance.getAppId(), instance.getId(), instance.getVersionId(),
+        releaseService.record(instance.getServiceId(), instance.getId(), instance.getVersionId(),
                 ReleaseRecord.ActionType.STOP, false, reason);
         log.warn("实例异常退出 instanceId={} port={}：{}", instance.getId(), instance.getPort(), reason);
     }
@@ -374,18 +374,18 @@ public class InstanceService {
             Integer pid = operator.start(channel, instance);
             if (!operator.confirmRunning(channel, instance.getInstallDir())) {
                 markStopped(instance.getId());
-                releaseService.record(instance.getAppId(), instance.getId(), instance.getVersionId(),
+                releaseService.record(instance.getServiceId(), instance.getId(), instance.getVersionId(),
                         ReleaseRecord.ActionType.START, false, "启动后 60 秒内未检测到进程");
                 return false;
             }
             markRunning(instance.getId(), pid);
-            releaseService.record(instance.getAppId(), instance.getId(), instance.getVersionId(),
+            releaseService.record(instance.getServiceId(), instance.getId(), instance.getVersionId(),
                     ReleaseRecord.ActionType.START, true, null);
             return true;
         } catch (Exception e) {
             log.warn("启动实例失败 instanceId={}：{}", instance.getId(), e.getMessage());
             markStopped(instance.getId());
-            releaseService.record(instance.getAppId(), instance.getId(), instance.getVersionId(),
+            releaseService.record(instance.getServiceId(), instance.getId(), instance.getVersionId(),
                     ReleaseRecord.ActionType.START, false, e.getMessage());
             return false;
         }
@@ -398,14 +398,14 @@ public class InstanceService {
             boolean forced = operator.stop(channel, instance);
             markStopped(instance.getId());
             String reason = forced ? "已强制结束（优雅停机超时）" : null;
-            releaseService.record(instance.getAppId(), instance.getId(), instance.getVersionId(),
+            releaseService.record(instance.getServiceId(), instance.getId(), instance.getVersionId(),
                     ReleaseRecord.ActionType.STOP, true, reason);
             return true;
         } catch (Exception e) {
             log.warn("停止实例失败 instanceId={}：{}", instance.getId(), e.getMessage());
             // 停止失败时状态回到未知，避免页面显示“已停止”但进程还在
             patchStatus(instance.getId(), AppInstance.InstanceStatus.UNKNOWN);
-            releaseService.record(instance.getAppId(), instance.getId(), instance.getVersionId(),
+            releaseService.record(instance.getServiceId(), instance.getId(), instance.getVersionId(),
                     ReleaseRecord.ActionType.STOP, false, e.getMessage());
             return false;
         }
@@ -428,7 +428,7 @@ public class InstanceService {
         Map<Long, App> apps = new HashMap<>();
         Map<Long, Server> servers = new HashMap<>();
         Map<Long, AppVersion> versions = new HashMap<>();
-        appMapper.selectBatchIds(instances.stream().map(AppInstance::getAppId).distinct().toList())
+        appMapper.selectBatchIds(instances.stream().map(AppInstance::getServiceId).distinct().toList())
                 .forEach(a -> apps.put(a.getId(), a));
         serverMapper.selectBatchIds(instances.stream().map(AppInstance::getServerId).distinct().toList())
                 .forEach(s -> servers.put(s.getId(), s));
@@ -441,7 +441,7 @@ public class InstanceService {
         for (AppInstance instance : instances) {
             AppInstanceVO vo = new AppInstanceVO();
             vo.setId(instance.getId());
-            vo.setServiceId(instance.getAppId());
+            vo.setServiceId(instance.getServiceId());
             vo.setServerId(instance.getServerId());
             vo.setVersionId(instance.getVersionId());
             vo.setPort(instance.getPort());
@@ -458,7 +458,7 @@ public class InstanceService {
             vo.setSourceType(instance.getSourceType() == null ? null : instance.getSourceType().name());
             vo.setCreateTime(instance.getCreateTime());
             vo.setUpdateTime(instance.getUpdateTime());
-            Optional.ofNullable(apps.get(instance.getAppId())).ifPresent(app -> {
+            Optional.ofNullable(apps.get(instance.getServiceId())).ifPresent(app -> {
                 vo.setServiceCode(app.getServiceCode());
                 vo.setServiceName(app.getServiceName());
             });

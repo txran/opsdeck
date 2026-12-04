@@ -11,7 +11,7 @@ public class InstanceQuery {
     private int pageNum = 1;
     private int pageSize = 20;
 
-    private Long appId;
+    private Long serviceId;
     private Long serverId;
 
     /** 实例状态，取值同 {@link AppInstance.InstanceStatus} */

@@ -111,7 +111,7 @@ public class DeployService {
 
             if (item.instanceId() != null) {
                 instance = instanceMapper.selectById(item.instanceId());
-                if (instance == null || !app.getId().equals(instance.getAppId())) {
+                if (instance == null || !app.getId().equals(instance.getServiceId())) {
                     results.add(new DeployPrecheckResult.ItemResult(String.valueOf(item.serverId()), null, port,
                             false, List.of("实例不存在或不属于该服务"), List.of()));
                     continue;
@@ -229,7 +229,7 @@ public class DeployService {
         if (instance == null) {
             throw new BizException(AppErrorCode.INSTANCE_NOT_FOUND);
         }
-        App app = getApp(instance.getAppId());
+        App app = getApp(instance.getServiceId());
         AppVersion version = getVersion(app.getId(), versionId);
         requireEnabled(version);
         if (version.getId().equals(instance.getVersionId())) {
@@ -356,7 +356,7 @@ public class DeployService {
 
             if (item.instanceId() != null) {
                 AppInstance instance = instanceMapper.selectById(item.instanceId());
-                if (instance == null || !app.getId().equals(instance.getAppId())) {
+                if (instance == null || !app.getId().equals(instance.getServiceId())) {
                     throw BizException.paramError("实例不存在或不属于该服务");
                 }
                 Server server = serverMapper.selectById(instance.getServerId());
@@ -433,7 +433,7 @@ public class DeployService {
             return target.instance;
         }
         AppInstance instance = new AppInstance();
-        instance.setAppId(app.getId());
+        instance.setServiceId(app.getId());
         instance.setServerId(target.server.getId());
         instance.setVersionId(version.getId());
         instance.setPort(target.port);

@@ -78,7 +78,7 @@ public class AppService {
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         App app = getByIdOrThrow(id);
-        Long instances = instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery().eq(AppInstance::getAppId, id));
+        Long instances = instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery().eq(AppInstance::getServiceId, id));
         if (instances != null && instances > 0) {
             throw new BizException(AppErrorCode.INSTANCE_EXISTS,
                     "该服务下还有 " + instances + " 个实例，请先停止并删除实例后再删除服务");
@@ -150,9 +150,9 @@ public class AppService {
         vo.setVersionCount(versionMapper.selectCount(
                 Wrappers.<AppVersion>lambdaQuery().eq(AppVersion::getServiceId, app.getId())));
         vo.setInstanceCount(instanceMapper.selectCount(
-                Wrappers.<AppInstance>lambdaQuery().eq(AppInstance::getAppId, app.getId())));
+                Wrappers.<AppInstance>lambdaQuery().eq(AppInstance::getServiceId, app.getId())));
         vo.setRunningCount(instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery()
-                .eq(AppInstance::getAppId, app.getId())
+                .eq(AppInstance::getServiceId, app.getId())
                 .in(AppInstance::getInstStatus, AppInstance.InstanceStatus.RUNNING, AppInstance.InstanceStatus.STARTING)));
         return vo;
     }

@@ -15,9 +15,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -27,44 +25,56 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * 实例接口（技术设计 8.4）。
+ * 实例接口（技术设计 8.4）。路径固定、参数走 query/body，不出现路径变量。
  */
 @RestController
-@RequestMapping("/api/instances")
+@RequestMapping("/api/instance")
 @RequiredArgsConstructor
 public class InstanceController {
 
     private final InstanceService instanceService;
     private final DeployService deployService;
 
-    @GetMapping
+    @GetMapping("/page")
     public Result<PageResult<AppInstanceVO>> page(@Valid InstanceQuery query) {
         return Result.ok(instanceService.page(query));
     }
 
-    @GetMapping("/{id}")
-    public Result<AppInstanceVO> detail(@PathVariable Long id) {
-        return Result.ok(instanceService.detail(id));
+    /** 某服务或某服务器下的实例（二选一） */
+    @GetMapping("/list")
+    public Result<List<AppInstanceVO>> list(@RequestParam(required = false) Long serviceId,
+                                            @RequestParam(required = false) Long serverId) {
+        if (serviceId != null) {
+            return Result.ok(instanceService.listByService(serviceId));
+        }
+        if (serverId != null) {
+            return Result.ok(instanceService.listByServer(serverId));
+        }
+        return Result.ok(List.of());
     }
 
-    /** 编辑实例的启动配置，JDK 也可逐实例切换 */
-    @PutMapping("/{id}/config")
-    public Result<Void> updateConfig(@PathVariable Long id, @RequestBody InstanceConfigRequest request) {
-        instanceService.updateConfig(id, request);
+    @GetMapping("/detail")
+    public Result<AppInstanceVO> detail(@RequestParam Long instanceId) {
+        return Result.ok(instanceService.detail(instanceId));
+    }
+
+    @PostMapping("/updateConfig")
+    public Result<Void> updateConfig(@RequestParam Long instanceId,
+                                     @RequestBody InstanceConfigRequest request) {
+        instanceService.updateConfig(instanceId, request);
         return Result.ok();
     }
 
-    /** 在线查看日志尾部 */
-    @GetMapping("/{id}/log")
-    public Result<String> log(@PathVariable Long id, @RequestParam(defaultValue = "500") int lines) {
-        return Result.ok(instanceService.log(id, Math.min(5000, Math.max(1, lines))));
+    @GetMapping("/log")
+    public Result<String> log(@RequestParam Long instanceId,
+                              @RequestParam(defaultValue = "500") int lines) {
+        return Result.ok(instanceService.log(instanceId, Math.min(5000, Math.max(1, lines))));
     }
 
-    /** 下载完整日志：直接以文本附件返回，不落盘 */
-    @GetMapping("/{id}/log/download")
-    public ResponseEntity<byte[]> downloadLog(@PathVariable Long id) {
-        AppInstanceVO instance = instanceService.detail(id);
-        String text = instanceService.log(id, 5000);
+    @GetMapping("/logDownload")
+    public ResponseEntity<byte[]> downloadLog(@RequestParam Long instanceId) {
+        AppInstanceVO instance = instanceService.detail(instanceId);
+        String text = instanceService.log(instanceId, 5000);
         String fileName = instance.getServiceCode() + "-" + instance.getPort() + ".log";
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + fileName + "\"")
@@ -72,53 +82,47 @@ public class InstanceController {
                 .body(text.getBytes(StandardCharsets.UTF_8));
     }
 
-    @PostMapping("/{id}/start")
-    public Result<Void> start(@PathVariable Long id) {
-        instanceService.start(id);
+    @PostMapping("/start")
+    public Result<Void> start(@RequestParam Long instanceId) {
+        instanceService.start(instanceId);
         return Result.ok();
     }
 
-    @PostMapping("/{id}/stop")
-    public Result<Void> stop(@PathVariable Long id) {
-        instanceService.stop(id);
+    @PostMapping("/stop")
+    public Result<Void> stop(@RequestParam Long instanceId) {
+        instanceService.stop(instanceId);
         return Result.ok();
     }
 
-    @PostMapping("/{id}/restart")
-    public Result<Void> restart(@PathVariable Long id) {
-        instanceService.restart(id);
+    @PostMapping("/restart")
+    public Result<Void> restart(@RequestParam Long instanceId) {
+        instanceService.restart(instanceId);
         return Result.ok();
     }
 
-    /** 批量启停：action=START/STOP/RESTART */
-    @PostMapping("/batch")
+    @PostMapping("/batchStartStop")
     public Result<InstanceService.BatchResult> batch(@RequestBody BatchRequest request) {
         return Result.ok(instanceService.batch(request.action(), request.instanceIds()));
     }
 
-    /** 纳管服务器上已有的实例 */
     @PostMapping("/adopt")
     public Result<String> adopt(@Valid @RequestBody InstanceAdoptRequest request) {
         return Result.ok(String.valueOf(instanceService.adopt(request)));
     }
 
-    /** 可回滚的历史版本：该服务的其他版本，按上传时间倒序 */
-    @GetMapping("/{id}/rollback-targets")
-    public Result<List<AppVersion>> rollbackTargets(@PathVariable Long id) {
-        return Result.ok(instanceService.rollbackTargets(id));
+    @GetMapping("/rollbackTargets")
+    public Result<List<AppVersion>> rollbackTargets(@RequestParam Long instanceId) {
+        return Result.ok(instanceService.rollbackTargets(instanceId));
     }
 
-    /** 回滚到指定版本：走与部署相同的流程，失败会自动恢复原版本 */
-    @PostMapping("/{id}/rollback")
-    public Result<String> rollback(@PathVariable Long id, @RequestBody RollbackRequest request) {
-        return Result.ok(String.valueOf(deployService.rollback(id, request.versionId())));
+    @PostMapping("/rollback")
+    public Result<String> rollback(@RequestBody RollbackRequest request) {
+        return Result.ok(String.valueOf(deployService.rollback(request.instanceId(), request.versionId())));
     }
 
-    /** 批量操作入参 */
     public record BatchRequest(String action, List<Long> instanceIds) {
     }
 
-    /** 回滚入参 */
-    public record RollbackRequest(Long versionId) {
+    public record RollbackRequest(Long instanceId, Long versionId) {
     }
 }

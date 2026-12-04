@@ -10,7 +10,7 @@ import jakarta.validation.constraints.NotNull;
  * 纳管后平台会按同样的目录约定接管启停，所以安装目录必须与平台约定一致。
  */
 public record InstanceAdoptRequest(
-        @NotNull(message = "请选择服务") Long appId,
+        @NotNull(message = "请选择服务") Long serviceId,
         @NotNull(message = "请选择服务器") Long serverId,
         @NotNull(message = "端口不能为空")
         @Min(value = 1, message = "端口必须在 1 到 65535 之间")
