@@ -33,7 +33,8 @@ src/
 │   ├── request.js   axios 实例、统一错误提示、Result 拆包
 │   ├── server.js    服务器、JDK、指标、注册码、Agent 包
 │   ├── service.js   服务定义（对应 `/api/service`）
-│   ├── version.js   版本库上传、列表、启禁用、删除（对应 `/api/service/version`）
+│   ├── service.js   服务定义（对应 `/api/service`，接口函数已改名 pageServices 等）
+│   ├── version.js   版本库上传、列表、启禁用、清理文件、下载（对应 `/api/service/version`）
 │   ├── instance.js  实例（启停、重启、日志、纳管、回滚）
 │   ├── deploy.js    部署任务与任务项
 │   ├── dashboard.js 看板
@@ -64,6 +65,9 @@ src/
 | `/servers/:id` | 服务器详情 | 默认落在「实例」，另有 JDK、指标、Agent 安装 |
 | `/apps` | 服务列表 | `?view=instances` 切换为实例总览视角 |
 | `/apps/:id` | 服务详情 | 默认落在「实例」，另有版本、发布记录 |
+| `/instances/:id` | 实例详情 | 状态、进程、启动配置、日志、回滚 |
+| `/apps/:id/deploy` | 新建部署 | 弹窗页，可带 `?versionId=` 预选版本 |
+| `/settings` | 系统设置 | 采集开关、间隔、保留天数、探活间隔 |
 | `/instances` | — | 永久重定向到 `/apps?view=instances`，兼容旧链接 |
 | `/deploy-tasks` | 部署任务列表 | — |
 | `/deploy-tasks/:id` | 任务详情 | 逐实例的步骤日志 |

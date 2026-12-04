@@ -58,6 +58,7 @@ omp-agent-1.0.0-linux-x64/
 | `omp.agent.code` | 注册码，平台「服务器 - 生成注册码」产生，一次性有效 |
 | `omp.agent.port` | 监听端口，默认 9781；改端口要同步改服务器记录里的接入端口 |
 | `omp.agent.allowIps` | 可选，允许调用本机的来源 IP（逗号分隔），留空表示不限制；建议只填平台地址 |
+| `omp.agent.allowRoots` | 可选，`/files` 与文件任务允许的根目录（逗号分隔）；留空表示接受任意不含 `..` 的绝对路径 |
 | `omp.agent.workDir` | 工作目录，存 `agent.state`（注册后保存 agentId 与令牌） |
 
 注册成功后 `agent.state` 落盘，之后启动不再需要注册码；重复注册会覆盖旧身份。
@@ -105,7 +106,7 @@ omp-agent-1.0.0-linux-x64/
 | `AgentMain` | 注册、心跳、长轮询主循环 | 只保留注册与启动 HTTP 服务，去掉轮询与心跳 |
 | `PlatformClient` | 注册、轮询、回传（HttpClient） | 只保留注册与 announce |
 | `TaskRunner` | 按类型分发任务，统一异常与超时 | 变成 `/exec` 的 `switch` 分支，逻辑原样复用 |
-| `AgentConfig` / `AgentState` | 配置解析、agentId 与令牌持久化 | 不变，`AgentConfig` 增加 `port`、`allowIps` |
+| `AgentConfig` / `AgentState` | 配置解析、agentId 与令牌持久化 | 已增加 `port`、`allowIps`、`allowRoots`；`AgentState` 只保留 agentId/token |
 | `ProcessManager` / `FileOps` / `JdkScanner` / `MetricsCollector` / `HostInfo` | 进程、文件、扫描、采集、主机信息 | 不变，被四个路由直接调用 |
 | — | — | 新增 `AgentHttpServer`：起 `HttpServer`、挂四个路由、校验 token 与来源 IP |
 

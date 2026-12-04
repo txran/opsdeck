@@ -43,15 +43,14 @@ omp-backend/
 | | `...application.dashboard` | `DashboardService` |
 | `omp-web` | `...web.server` | `ServerController`（`/api/server`） |
 | | `...web.agent` | `AgentController`（`/api/agent/v1`）、`AgentAssetController` |
-| | `...web.app` | `AppController`（`/api/service`） |
-| | `...web.version` / `...web.release` | `VersionController`（`/api/service/version`）、`ReleaseController`（`/api/service/release`） |
+| | `...web.service` | `ServiceController`（`/api/service`）、`VersionController`（`/api/service/version`）、`ReleaseController`（`/api/service/release`） |
 | | `...web.instance` | `InstanceController`（`/api/instance`）、`ServerInstanceController`（`/api/server/instanceList`） |
 | | `...web.deploy` / `...web.dashboard` | `DeployController`（`/api/deploy`）、`DashboardController`（`/api/dashboard`） |
 | | `...web.system` | `SystemController`（`/api/system`，含自检、SM2 公钥、系统设置） |
 
 `ServerInstanceController` 的 URL 是 `/api/server/instanceList`，但包在 `web.instance`：接口层按数据归属分包，避免服务器模块为迎合路径前缀而反向依赖服务管理模块。
 
-包名与 URL 不同步是暂时的：类名 `App*`、包 `web.app` 是 v1.1.0 之前的命名，表与对外路径已统一为 `service`，代码改造时会一并重命名。
+接口层已统一到 `web.service` 与 `/api/service/*`；实体类名仍保留 `App*`，这是表设计第十二章的有意约定（避免与分层里的 Service 混淆），字段名已与 `service_*` 对齐。
 
 **接口路径规则**（设计文档 8.1）：`/api/{模块}/{动作}`，路径里不含 `{id}`，参数走 query 或 body，读用 `GET`、写一律 `POST`。这样每个接口在访问日志里是一串固定字符，排障时一个 `grep` 就能定位，不需要按 ID 去模糊匹配。
 

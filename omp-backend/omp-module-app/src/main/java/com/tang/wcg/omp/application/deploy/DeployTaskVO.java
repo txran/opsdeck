@@ -6,7 +6,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 部署任务详情，含逐实例步骤与日志（技术设计 8.4 GET /api/deploys/{id}）。
+ * 部署任务详情，含逐实例步骤与日志（技术设计 8.4 GET /api/deploy/detail）。
  */
 @Data
 public class DeployTaskVO {
