@@ -540,8 +540,8 @@ public class DeployService {
 
         App app = appMapper.selectById(task.getAppId());
         if (app != null) {
-            vo.setAppCode(app.getAppCode());
-            vo.setAppName(app.getAppName());
+            vo.setAppCode(app.getServiceCode());
+            vo.setAppName(app.getServiceName());
         }
         AppVersion version = versionMapper.selectById(task.getVersionId());
         if (version != null) {

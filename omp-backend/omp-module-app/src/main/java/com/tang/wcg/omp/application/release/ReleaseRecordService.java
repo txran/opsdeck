@@ -1,6 +1,8 @@
 package com.tang.wcg.omp.application.release;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.tang.wcg.omp.common.result.PageResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -36,6 +38,16 @@ public class ReleaseRecordService {
                 .eq(ReleaseRecord::getAppId, appId)
                 .orderByDesc(ReleaseRecord::getId)
                 .last("LIMIT " + Math.min(500, Math.max(1, limit))));
+    }
+
+    /** 服务维度的发布记录分页（技术设计 8.4） */
+    public PageResult<ReleaseRecord> page(Long serviceId, int pageNum, int pageSize) {
+        Page<ReleaseRecord> page = releaseMapper.selectPage(
+                Page.of(Math.max(1, pageNum), Math.min(200, Math.max(1, pageSize))),
+                Wrappers.<ReleaseRecord>lambdaQuery()
+                        .eq(ReleaseRecord::getAppId, serviceId)
+                        .orderByDesc(ReleaseRecord::getId));
+        return PageResult.of(page, page.getRecords());
     }
 
     private static String truncate(String text) {

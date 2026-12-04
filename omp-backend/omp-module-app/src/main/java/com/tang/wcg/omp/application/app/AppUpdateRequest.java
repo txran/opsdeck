@@ -11,13 +11,7 @@ import jakarta.validation.constraints.Size;
 public record AppUpdateRequest(
         @NotBlank(message = "服务名称不能为空")
         @Size(max = 128, message = "服务名称不能超过 128 个字符")
-        String appName,
-
-        @Size(max = 500, message = "描述不能超过 500 个字符")
-        String description,
-
-        @Size(max = 64, message = "分组不能超过 64 个字符")
-        String groupName,
+        String serviceName,
 
         @Min(value = 1, message = "默认端口必须在 1 到 65535 之间")
         @Max(value = 65535, message = "默认端口必须在 1 到 65535 之间")
@@ -26,7 +20,6 @@ public record AppUpdateRequest(
         String startCmdTemplate,
         String defaultJvmArgs,
         String defaultProgArgs,
-        String envJson,
-        String tags
+        String envJson
 ) {
 }

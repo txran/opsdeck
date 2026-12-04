@@ -91,7 +91,7 @@ public class InstanceService {
         if (StringUtils.hasText(query.getKeyword())) {
             String keyword = query.getKeyword().trim();
             List<Long> appIds = appMapper.selectList(Wrappers.<App>lambdaQuery()
-                            .like(App::getAppName, keyword).or().like(App::getAppCode, keyword))
+                            .like(App::getServiceName, keyword).or().like(App::getServiceCode, keyword))
                     .stream().map(App::getId).toList();
             List<Long> serverIds = serverMapper.selectList(Wrappers.<Server>lambdaQuery()
                             .like(Server::getServerName, keyword).or().like(Server::getHostIp, keyword))
@@ -441,7 +441,7 @@ public class InstanceService {
         for (AppInstance instance : instances) {
             AppInstanceVO vo = new AppInstanceVO();
             vo.setId(instance.getId());
-            vo.setAppId(instance.getAppId());
+            vo.setServiceId(instance.getAppId());
             vo.setServerId(instance.getServerId());
             vo.setVersionId(instance.getVersionId());
             vo.setPort(instance.getPort());
@@ -459,8 +459,8 @@ public class InstanceService {
             vo.setCreateTime(instance.getCreateTime());
             vo.setUpdateTime(instance.getUpdateTime());
             Optional.ofNullable(apps.get(instance.getAppId())).ifPresent(app -> {
-                vo.setAppCode(app.getAppCode());
-                vo.setAppName(app.getAppName());
+                vo.setServiceCode(app.getServiceCode());
+                vo.setServiceName(app.getServiceName());
             });
             Optional.ofNullable(servers.get(instance.getServerId())).ifPresent(server -> {
                 vo.setServerName(server.getServerName());

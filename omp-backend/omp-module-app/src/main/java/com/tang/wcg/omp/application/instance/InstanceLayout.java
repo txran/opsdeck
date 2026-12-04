@@ -28,7 +28,7 @@ public final class InstanceLayout {
             throw new BizException(AppErrorCode.INSTANCE_NOT_FOUND,
                     com.tang.wcg.omp.server.manage.ServerErrorCode.INSTALL_ROOT_MISSING.format(server.getServerName()));
         }
-        return PathUtil.normalizeDir(server.getInstallRoot()) + "/" + app.getAppCode() + "/" + port;
+        return PathUtil.normalizeDir(server.getInstallRoot()) + "/" + app.getServiceCode() + "/" + port;
     }
 
     public static String workDir(String installDir) {

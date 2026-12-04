@@ -1,4 +1,4 @@
-package com.tang.wcg.omp.web.app;
+package com.tang.wcg.omp.web.service;
 
 import com.tang.wcg.omp.application.app.AppCreateRequest;
 import com.tang.wcg.omp.application.app.AppQuery;
@@ -9,50 +9,59 @@ import com.tang.wcg.omp.common.result.PageResult;
 import com.tang.wcg.omp.common.result.Result;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * 服务定义接口（技术设计 8.4）。
+ * <p>
+ * 路径固定为 /api/service/{动作}；类名用 ServiceController，实体类仍是 App*（表设计第十二章）。
  */
 @RestController
-@RequestMapping("/api/apps")
+@RequestMapping("/api/service")
 @RequiredArgsConstructor
-public class AppController {
+public class ServiceController {
 
     private final AppService appService;
 
-    @PostMapping
+    @PostMapping("/create")
     public Result<String> create(@Valid @RequestBody AppCreateRequest request) {
-        // 雪花 ID 超出 JS 安全整数范围，统一按字符串返回
         return Result.ok(String.valueOf(appService.create(request)));
     }
 
-    @PutMapping("/{id}")
-    public Result<Void> update(@PathVariable Long id, @Valid @RequestBody AppUpdateRequest request) {
+    @PostMapping("/update")
+    public Result<Void> update(@RequestParam Long id, @Valid @RequestBody AppUpdateRequest request) {
         appService.update(id, request);
         return Result.ok();
     }
 
-    @DeleteMapping("/{id}")
-    public Result<Void> delete(@PathVariable Long id) {
+    @PostMapping("/delete")
+    public Result<Void> delete(@RequestParam Long id) {
         appService.delete(id);
         return Result.ok();
     }
 
-    @GetMapping
+    @GetMapping("/page")
     public Result<PageResult<AppVO>> page(@Valid AppQuery query) {
         return Result.ok(appService.page(query));
     }
 
-    @GetMapping("/{id}")
-    public Result<AppVO> detail(@PathVariable Long id) {
-        return Result.ok(appService.detail(id));
+    /** 下拉用：全部服务 */
+    @GetMapping("/list")
+    public Result<List<AppVO>> list() {
+        AppQuery query = new AppQuery();
+        query.setPageSize(200);
+        return Result.ok(appService.page(query).getList());
+    }
+
+    @GetMapping("/detail")
+    public Result<AppVO> detail(@RequestParam Long serviceId) {
+        return Result.ok(appService.detail(serviceId));
     }
 }

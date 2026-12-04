@@ -15,7 +15,8 @@ public enum AppErrorCode implements ErrorCode {
 
     /** FR-08 */
     ONLY_JAR_ALLOWED(30011, "仅支持 jar 文件"),
-    VERSION_DUPLICATED(30012, "版本号重复"),
+    /** v0.13：语义由「版本号重复」改为「文件未变化」 */
+    VERSION_DUPLICATED(30012, "文件未变化，已存在为 {版本号}#{小版本号}"),
     VERSION_IN_USE(30013, "版本被实例引用，无法删除"),
     VERSION_DISABLED(30014, "该版本已禁用，不能用于新部署"),
 

@@ -11,9 +11,9 @@ import java.time.LocalDateTime;
 public class AppInstanceVO {
 
     private Long id;
-    private Long appId;
-    private String appCode;
-    private String appName;
+    private Long serviceId;
+    private String serviceCode;
+    private String serviceName;
 
     private Long serverId;
     private String serverName;

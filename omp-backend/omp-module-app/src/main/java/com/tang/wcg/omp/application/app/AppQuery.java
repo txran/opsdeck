@@ -3,7 +3,7 @@ package com.tang.wcg.omp.application.app;
 import lombok.Data;
 
 /**
- * 服务分页查询参数。
+ * 服务分页查询参数（技术设计 8.4：serviceCode、serviceName）。
  */
 @Data
 public class AppQuery {
@@ -11,10 +11,11 @@ public class AppQuery {
     private int pageNum = 1;
     private int pageSize = 20;
 
-    /** 名称或编码的模糊匹配 */
-    private String keyword;
+    /** 编码精确匹配 */
+    private String serviceCode;
 
-    private String groupName;
+    /** 名称模糊匹配 */
+    private String serviceName;
 
     public long safePageNum() {
         return Math.max(1, pageNum);

@@ -41,21 +41,18 @@ public class AppService {
 
     @Transactional(rollbackFor = Exception.class)
     public Long create(AppCreateRequest request) {
-        checkCodeUnique(request.appCode());
+        checkCodeUnique(request.serviceCode());
         checkCommandSafe(request.startCmdTemplate(), request.defaultJvmArgs(), request.defaultProgArgs());
 
         App app = new App();
-        app.setAppCode(request.appCode());
-        app.setAppName(request.appName());
-        app.setDescription(emptyToNull(request.description()));
-        app.setGroupName(emptyToNull(request.groupName()));
+        app.setServiceCode(request.serviceCode());
+        app.setServiceName(request.serviceName());
         app.setDefaultPort(request.defaultPort());
         app.setStartCmdTemplate(StringUtils.hasText(request.startCmdTemplate())
                 ? request.startCmdTemplate().trim() : DEFAULT_START_CMD);
         app.setDefaultJvmArgs(emptyToNull(request.defaultJvmArgs()));
         app.setDefaultProgArgs(emptyToNull(request.defaultProgArgs()));
         app.setEnvJson(emptyToNull(request.envJson()));
-        app.setTags(emptyToNull(request.tags()));
         appMapper.insert(app);
         return app.getId();
     }
@@ -67,16 +64,13 @@ public class AppService {
 
         App update = new App();
         update.setId(app.getId());
-        update.setAppName(request.appName());
-        update.setDescription(emptyToNull(request.description()));
-        update.setGroupName(emptyToNull(request.groupName()));
+        update.setServiceName(request.serviceName());
         update.setDefaultPort(request.defaultPort());
         update.setStartCmdTemplate(StringUtils.hasText(request.startCmdTemplate())
                 ? request.startCmdTemplate().trim() : DEFAULT_START_CMD);
         update.setDefaultJvmArgs(emptyToNull(request.defaultJvmArgs()));
         update.setDefaultProgArgs(emptyToNull(request.defaultProgArgs()));
         update.setEnvJson(emptyToNull(request.envJson()));
-        update.setTags(emptyToNull(request.tags()));
         appMapper.updateById(update);
     }
 
@@ -90,7 +84,7 @@ public class AppService {
                     "该服务下还有 " + instances + " 个实例，请先停止并删除实例后再删除服务");
         }
         appMapper.deleteById(id);
-        log.info("已删除服务 id={} code={}", id, app.getAppCode());
+        log.info("已删除服务 id={} code={}", id, app.getServiceCode());
     }
 
     public AppVO detail(Long id) {
@@ -98,10 +92,11 @@ public class AppService {
     }
 
     public PageResult<AppVO> page(AppQuery query) {
-        String keyword = StringUtils.hasText(query.getKeyword()) ? query.getKeyword().trim() : null;
+        String code = StringUtils.hasText(query.getServiceCode()) ? query.getServiceCode().trim() : null;
+        String name = StringUtils.hasText(query.getServiceName()) ? query.getServiceName().trim() : null;
         var wrapper = Wrappers.<App>lambdaQuery()
-                .and(keyword != null, w -> w.like(App::getAppName, keyword).or().like(App::getAppCode, keyword))
-                .eq(StringUtils.hasText(query.getGroupName()), App::getGroupName, query.getGroupName())
+                .eq(code != null, App::getServiceCode, code)
+                .like(name != null, App::getServiceName, name)
                 .orderByDesc(App::getId);
         Page<App> page = appMapper.selectPage(Page.of(query.safePageNum(), query.safePageSize()), wrapper);
         List<AppVO> list = page.getRecords().stream().map(this::toVO).toList();
@@ -119,7 +114,7 @@ public class AppService {
     // ---- 校验 ----
 
     private void checkCodeUnique(String code) {
-        Long count = appMapper.selectCount(Wrappers.<App>lambdaQuery().eq(App::getAppCode, code));
+        Long count = appMapper.selectCount(Wrappers.<App>lambdaQuery().eq(App::getServiceCode, code));
         if (count != null && count > 0) {
             throw new BizException(AppErrorCode.APP_CODE_DUPLICATED);
         }
@@ -143,16 +138,13 @@ public class AppService {
     private AppVO toVO(App app) {
         AppVO vo = new AppVO();
         vo.setId(app.getId());
-        vo.setAppCode(app.getAppCode());
-        vo.setAppName(app.getAppName());
-        vo.setDescription(app.getDescription());
-        vo.setGroupName(app.getGroupName());
+        vo.setServiceCode(app.getServiceCode());
+        vo.setServiceName(app.getServiceName());
         vo.setDefaultPort(app.getDefaultPort());
         vo.setStartCmdTemplate(app.getStartCmdTemplate());
         vo.setDefaultJvmArgs(app.getDefaultJvmArgs());
         vo.setDefaultProgArgs(app.getDefaultProgArgs());
         vo.setEnvJson(app.getEnvJson());
-        vo.setTags(app.getTags());
         vo.setCreateTime(app.getCreateTime());
         vo.setUpdateTime(app.getUpdateTime());
         vo.setVersionCount(versionMapper.selectCount(

@@ -73,7 +73,7 @@ public class AppVersionService {
             throw new BizException(AppErrorCode.VERSION_DUPLICATED);
         }
 
-        Path targetDir = workDirs.getAppsDir().resolve(app.getAppCode()).resolve(versionNo);
+        Path targetDir = workDirs.getAppsDir().resolve(app.getServiceCode()).resolve(versionNo);
         Path target = targetDir.resolve("app.jar");
         Path temp = null;
         String md5;
@@ -104,14 +104,14 @@ public class AppVersionService {
         version.setAppId(appId);
         version.setVersionNo(versionNo);
         version.setFileName(originalName);
-        version.setFilePath(app.getAppCode() + "/" + versionNo + "/app.jar");
+        version.setFilePath(app.getServiceCode() + "/" + versionNo + "/app.jar");
         version.setFileSize(file.getSize());
         version.setFileMd5(md5);
         version.setChangeNote(changeNote);
         version.setEnabled(true);
         version.setUploadTime(LocalDateTime.now().withNano(0));
         versionMapper.insert(version);
-        log.info("服务 {} 上传版本 {}，{} 字节，md5={}", app.getAppCode(), versionNo, file.getSize(), md5);
+        log.info("服务 {} 上传版本 {}，{} 字节，md5={}", app.getServiceCode(), versionNo, file.getSize(), md5);
         return version.getId();
     }
 

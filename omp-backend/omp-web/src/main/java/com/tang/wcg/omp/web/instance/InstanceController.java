@@ -65,7 +65,7 @@ public class InstanceController {
     public ResponseEntity<byte[]> downloadLog(@PathVariable Long id) {
         AppInstanceVO instance = instanceService.detail(id);
         String text = instanceService.log(id, 5000);
-        String fileName = instance.getAppCode() + "-" + instance.getPort() + ".log";
+        String fileName = instance.getServiceCode() + "-" + instance.getPort() + ".log";
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + fileName + "\"")
                 .contentType(MediaType.TEXT_PLAIN)
