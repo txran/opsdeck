@@ -2,15 +2,13 @@ package com.tang.wcg.omp.server.metric;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tang.wcg.omp.common.config.ExecutorConfig;
-import com.tang.wcg.omp.common.config.OmpProperties;
-import com.tang.wcg.omp.server.channel.ExecResult;
 import com.tang.wcg.omp.server.channel.RemoteChannel;
 import com.tang.wcg.omp.server.channel.RemoteChannelFactory;
-import com.tang.wcg.omp.server.channel.RemoteCommand;
-import com.tang.wcg.omp.server.manage.AccessType;
 import com.tang.wcg.omp.server.manage.OnlineStatus;
 import com.tang.wcg.omp.server.manage.Server;
 import com.tang.wcg.omp.server.manage.ServerMapper;
+import com.tang.wcg.omp.system.config.SysConfigKeys;
+import com.tang.wcg.omp.system.config.SysConfigService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -23,53 +21,62 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * 指标采集与在线状态探测（技术设计 7.6）。
+ * 指标采集与清理（技术设计 7.6）。
  * <p>
- * SSH 模式的服务器由平台定时拉取；Agent 模式的数据随心跳上报，这里不处理，避免两条路径互相覆盖。
- * 100 台服务器一轮约 20~30 秒，采集间隔默认 60 秒，所以上一轮没跑完时跳过本轮，不叠加。
+ * SSH 与 Agent 都由平台主动拉取：SSH 执行组合命令，Agent 走 GET /metrics，
+ * 差异只在 RemoteChannel 实现。采集间隔与开关来自 omp_sys_config；用固定 10 秒 tick
+ * 累计到配置间隔才跑一轮，避免每次查库。
+ * <p>
+ * 采集失败只记日志，不改在线状态——探活由 AgentHealthProbe 统一维护。
  */
 @Slf4j
 @Component
 public class ServerCollectScheduler {
 
-    /** SSH 连续失败达到该次数判定离线 */
-    private static final int OFFLINE_FAIL_THRESHOLD = 3;
+    private static final long TICK_MS = 10_000;
 
     private final ServerMapper serverMapper;
     private final RemoteChannelFactory channelFactory;
     private final MetricService metricService;
-    private final OmpProperties properties;
+    private final SysConfigService sysConfigService;
     private final ThreadPoolTaskExecutor executor;
     private final AtomicBoolean running = new AtomicBoolean(false);
+    private volatile long lastRunAt;
 
     public ServerCollectScheduler(ServerMapper serverMapper,
                                   RemoteChannelFactory channelFactory,
                                   MetricService metricService,
-                                  OmpProperties properties,
+                                  SysConfigService sysConfigService,
                                   @Qualifier(ExecutorConfig.REMOTE_JOB_EXECUTOR) ThreadPoolTaskExecutor executor) {
         this.serverMapper = serverMapper;
         this.channelFactory = channelFactory;
         this.metricService = metricService;
-        this.properties = properties;
+        this.sysConfigService = sysConfigService;
         this.executor = executor;
     }
 
-    /** 每轮采集：SSH 服务器逐个采集指标，顺带确认在线状态 */
-    @Scheduled(initialDelay = 15_000, fixedDelayString = "#{${omp.metric.collect-interval-sec:60} * 1000}")
-    public void collectSshServers() {
+    @Scheduled(initialDelay = 15_000, fixedDelay = TICK_MS)
+    public void collectTick() {
+        if (!sysConfigService.getBool(SysConfigKeys.METRIC_COLLECT_ENABLED)) {
+            return;
+        }
+        int interval = Math.max(10, sysConfigService.getInt(SysConfigKeys.METRIC_COLLECT_INTERVAL_SEC));
+        long now = System.currentTimeMillis();
+        if (now - lastRunAt < interval * 1000L) {
+            return;
+        }
         if (!running.compareAndSet(false, true)) {
             log.debug("上一轮指标采集尚未结束，跳过本轮");
             return;
         }
+        lastRunAt = now;
         try {
             List<Server> servers = serverMapper.selectList(Wrappers.<Server>lambdaQuery()
-                    .eq(Server::getAccessType, AccessType.SSH_PASSWORD)
-                    .or()
-                    .eq(Server::getAccessType, AccessType.SSH_KEY));
+                    .eq(Server::getOnlineStatus, OnlineStatus.ONLINE));
             for (Server server : servers) {
                 executor.execute(() -> collectOne(server));
             }
-            log.debug("本轮指标采集已提交 {} 台 SSH 服务器", servers.size());
+            log.debug("本轮指标采集已提交 {} 台在线服务器", servers.size());
         } finally {
             running.set(false);
         }
@@ -78,41 +85,15 @@ public class ServerCollectScheduler {
     private void collectOne(Server server) {
         try (RemoteChannel channel = channelFactory.open(server)) {
             channel.connect();
-            ExecResult result = channel.execute(new RemoteCommand.MetricSample());
-            MetricSample sample = MetricParser.parse(result);
+            MetricSample sample = channel.metrics();
             if (sample == null) {
-                markFailure(server, "指标采集命令无有效输出，exit=" + result.exitStatus());
+                log.warn("指标采集无有效输出 serverId={}", server.getId());
                 return;
             }
             metricService.record(server.getId(), sample);
-            markSuccess(server);
         } catch (Exception e) {
-            markFailure(server, e.getMessage());
+            log.warn("指标采集失败 serverId={}：{}", server.getId(), e.getMessage());
         }
-    }
-
-    private void markSuccess(Server server) {
-        boolean needUpdate = server.getOnlineStatus() != OnlineStatus.ONLINE
-                || (server.getFailCount() != null && server.getFailCount() > 0);
-        if (needUpdate) {
-            Server update = new Server();
-            update.setId(server.getId());
-            update.setOnlineStatus(OnlineStatus.ONLINE);
-            update.setFailCount(0);
-            serverMapper.updateById(update);
-        }
-    }
-
-    private void markFailure(Server server, String reason) {
-        int failCount = (server.getFailCount() == null ? 0 : server.getFailCount()) + 1;
-        Server update = new Server();
-        update.setId(server.getId());
-        update.setFailCount(failCount);
-        if (failCount >= OFFLINE_FAIL_THRESHOLD) {
-            update.setOnlineStatus(OnlineStatus.OFFLINE);
-        }
-        serverMapper.updateById(update);
-        log.warn("服务器 {}（{}）采集失败，连续 {} 次：{}", server.getServerName(), server.getHostIp(), failCount, reason);
     }
 
     /** 每小时第 5 分钟聚合上一个小时 */
@@ -126,13 +107,23 @@ public class ServerCollectScheduler {
         }
     }
 
-    /** 每天 03:20 清理过期数据 */
-    @Scheduled(cron = "0 20 3 * * ?")
-    public void cleanup() {
+    /** 每天 02:10 清理原始值 */
+    @Scheduled(cron = "0 10 2 * * ?")
+    public void cleanupRaw() {
         try {
-            metricService.cleanup();
+            metricService.cleanupRaw();
         } catch (Exception e) {
-            log.error("清理过期指标失败", e);
+            log.error("清理原始指标失败", e);
+        }
+    }
+
+    /** 每天 02:20 清理小时聚合 */
+    @Scheduled(cron = "0 20 2 * * ?")
+    public void cleanupHourly() {
+        try {
+            metricService.cleanupHourly();
+        } catch (Exception e) {
+            log.error("清理聚合指标失败", e);
         }
     }
 }

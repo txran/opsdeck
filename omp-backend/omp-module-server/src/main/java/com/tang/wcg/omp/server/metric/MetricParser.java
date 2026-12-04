@@ -37,12 +37,26 @@ public final class MetricParser {
         return new MetricSample(
                 decimal(node, "cpuUsage"),
                 decimal(node, "memUsage"),
+                longValue(node, "memTotalMb"),
+                longValue(node, "memUsedMb"),
                 decimal(node, "diskUsage"),
+                longValue(node, "diskTotalMb"),
+                longValue(node, "diskUsedMb"),
                 node.hasNonNull("diskDetail") ? node.get("diskDetail").asText() : null,
                 decimal(node, "load1m"),
                 decimal(node, "load5m"),
-                decimal(node, "load15m")
+                decimal(node, "load15m"),
+                longValue(node, "netInKb"),
+                longValue(node, "netOutKb")
         );
+    }
+
+    private static Long longValue(JsonNode node, String field) {
+        JsonNode value = node.get(field);
+        if (value == null || value.isNull() || !value.isNumber()) {
+            return null;
+        }
+        return value.asLong();
     }
 
     private static BigDecimal decimal(JsonNode node, String field) {
@@ -102,15 +116,26 @@ public final class MetricParser {
         }
 
         BigDecimal cpu = parseCpu(cpuLines);
-        BigDecimal mem = parseMem(memLine);
-        BigDecimal diskMax = disks.stream()
-                .map(MetricSample.DiskItem::usage)
-                .max(BigDecimal::compareTo)
-                .orElse(null);
+        long[] mem = parseMem(memLine);
+        BigDecimal memUsage = mem == null ? null : percent(mem[1], mem[0]);
+        Long memTotalMb = mem == null ? null : mem[0];
+        Long memUsedMb = mem == null ? null : mem[1];
+
+        MetricSample.DiskItem fullest = null;
+        for (MetricSample.DiskItem item : disks) {
+            if (item.usage() != null && (fullest == null || item.usage().compareTo(fullest.usage()) > 0)) {
+                fullest = item;
+            }
+        }
+        BigDecimal diskMax = fullest == null ? null : fullest.usage();
+        Long diskTotalMb = fullest == null ? null : fullest.totalMb();
+        Long diskUsedMb = fullest == null ? null : fullest.usedMb();
         String diskDetail = toDiskJson(disks);
         BigDecimal[] load = parseLoad(loadLine);
 
-        return new MetricSample(cpu, mem, diskMax, diskDetail, load[0], load[1], load[2]);
+        return new MetricSample(cpu, memUsage, memTotalMb, memUsedMb,
+                diskMax, diskTotalMb, diskUsedMb, diskDetail,
+                load[0], load[1], load[2], null, null);
     }
 
     /** 用两次 /proc/stat 的差值算 CPU 使用率：非空闲时间 / 总时间 */
@@ -153,8 +178,8 @@ public final class MetricParser {
         return values;
     }
 
-    /** free -m 的第二行：总内存 已用内存 */
-    private static BigDecimal parseMem(String line) {
+    /** free -m 的第二行：总内存 已用内存（MB） */
+    private static long[] parseMem(String line) {
         if (line == null) {
             return null;
         }
@@ -165,7 +190,7 @@ public final class MetricParser {
         try {
             long total = Long.parseLong(parts[0]);
             long used = Long.parseLong(parts[1]);
-            return total <= 0 ? null : percent(used, total);
+            return total <= 0 ? null : new long[]{total, used};
         } catch (NumberFormatException e) {
             return null;
         }

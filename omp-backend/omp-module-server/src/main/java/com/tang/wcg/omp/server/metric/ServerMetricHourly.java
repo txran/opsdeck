@@ -25,9 +25,20 @@ public class ServerMetricHourly extends BaseEntity {
     private BigDecimal cpuMax;
     private BigDecimal memAvg;
     private BigDecimal memMax;
+
+    /** 内存总量 MB：取该小时最后一个样本，不做平均（总量是阶跃值） */
+    private Long memTotalMb;
+    private BigDecimal memUsedAvg;
+    private BigDecimal memUsedMax;
+
     private BigDecimal diskAvg;
     private BigDecimal diskMax;
 
-    /** 样本数 */
+    /** 磁盘总量 MB：取该小时最后一个样本 */
+    private Long diskTotalMb;
+    private BigDecimal diskUsedAvg;
+    private BigDecimal diskUsedMax;
+
+    /** 样本数；0 表示数据缺失，聚合时跳过 */
     private Integer sampleCount;
 }

@@ -11,6 +11,8 @@ import com.tang.wcg.omp.server.channel.RemoteChannel;
 import com.tang.wcg.omp.server.channel.RemoteChannelFactory;
 import com.tang.wcg.omp.server.channel.RemoteCommand;
 import com.tang.wcg.omp.server.channel.SshConnectInfo;
+import com.tang.wcg.omp.server.metric.MetricLatest;
+import com.tang.wcg.omp.server.metric.MetricService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -35,6 +37,7 @@ public class ServerService {
     private final RemoteChannelFactory channelFactory;
     private final List<ServerDeleteChecker> deleteCheckers;
     private final ObjectProvider<ServerInstanceStatsProvider> statsProvider;
+    private final MetricService metricService;
     private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     /**
@@ -186,6 +189,7 @@ public class ServerService {
         Page<Server> page = serverMapper.selectPage(Page.of(query.getPageNum(), query.getPageSize()), wrapper);
         List<ServerListVO> list = page.getRecords().stream().map(ServerService::toListVO).toList();
         fillInstanceStats(list);
+        fillMetrics(list);
         return PageResult.of(page, list);
     }
 
@@ -194,6 +198,7 @@ public class ServerService {
         List<Server> servers = serverMapper.selectList(Wrappers.<Server>lambdaQuery().orderByAsc(Server::getId));
         List<ServerListVO> list = servers.stream().map(ServerService::toListVO).toList();
         fillInstanceStats(list);
+        fillMetrics(list);
         return list;
     }
 
@@ -240,6 +245,27 @@ public class ServerService {
                 vo.setInstanceCount(stat.total());
                 vo.setRunningCount(stat.running());
             }
+        }
+    }
+
+    private void fillMetrics(List<ServerListVO> list) {
+        if (list.isEmpty()) {
+            return;
+        }
+        List<Long> ids = list.stream().map(ServerListVO::getId).toList();
+        Map<Long, MetricLatest> latest = metricService.latestOf(ids);
+        for (ServerListVO vo : list) {
+            MetricLatest metric = latest.get(vo.getId());
+            if (metric == null) {
+                continue;
+            }
+            vo.setCpuUsage(metric.cpuUsage());
+            vo.setMemUsage(metric.memUsage());
+            vo.setMemTotalMb(metric.memTotalMb());
+            vo.setMemUsedMb(metric.memUsedMb());
+            vo.setDiskUsage(metric.diskUsage());
+            vo.setDiskTotalMb(metric.diskTotalMb());
+            vo.setDiskUsedMb(metric.diskUsedMb());
         }
     }
 

@@ -29,8 +29,20 @@ public class ServerMetric extends BaseEntity {
     /** 内存使用率 % */
     private BigDecimal memUsage;
 
+    /** 采集时的内存总量 MB（使用率的分母，随行存，扩容后历史不失真） */
+    private Long memTotalMb;
+
+    /** 内存已用 MB */
+    private Long memUsedMb;
+
     /** 使用率最高的挂载点 % */
     private BigDecimal diskUsage;
+
+    /** 该挂载点的总量 MB */
+    private Long diskTotalMb;
+
+    /** 该挂载点的已用 MB */
+    private Long diskUsedMb;
 
     /** 各挂载点明细，JSON 文本 */
     private String diskDetail;
