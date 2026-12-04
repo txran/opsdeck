@@ -1,9 +1,11 @@
 package com.tang.wcg.omp.server.jdk;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tang.wcg.omp.common.config.ExecutorConfig;
 import com.tang.wcg.omp.common.config.OmpProperties;
 import com.tang.wcg.omp.common.exception.BizException;
+import com.tang.wcg.omp.common.util.PathUtil;
 import com.tang.wcg.omp.server.channel.ExecResult;
 import com.tang.wcg.omp.server.channel.RemoteChannel;
 import com.tang.wcg.omp.server.channel.RemoteChannelFactory;
@@ -28,8 +30,8 @@ import java.util.regex.Pattern;
 /**
  * JDK 扫描与选择（PRD FR-04、技术设计 7.8）。
  * <p>
- * 扫描在后台执行，页面通过 GET 查进度。扫描结果按真实路径去重；本次没扫到的记录保留，
- * 只更新 last_scan_time，用户在页面上能看出「上次扫到、这次没扫到」。
+ * 扫描结果不再落独立表：按主版本归位写入 omp_server 的 jdk{8,11,17,21}_home 四列
+ * （值统一为 JAVA_HOME）。本次未扫到的主版本列置空；默认主版本失效时一并清空。
  */
 @Slf4j
 @Service
@@ -38,9 +40,9 @@ public class JdkScanService {
     /** openjdk version "17.0.11" 2024-04-16 / java version "1.8.0_392" */
     private static final Pattern VERSION_PATTERN = Pattern.compile("version \"([^\"]+)\"");
     private static final int MAX_KEEP = 200;
+    private static final int[] SUPPORTED_MAJORS = {8, 11, 17, 21};
 
     private final ServerMapper serverMapper;
-    private final ServerJdkMapper jdkMapper;
     private final RemoteChannelFactory channelFactory;
     private final OmpProperties properties;
     private final ThreadPoolTaskExecutor executor;
@@ -49,12 +51,10 @@ public class JdkScanService {
     private final Map<Long, ScanState> states = new ConcurrentHashMap<>();
 
     public JdkScanService(ServerMapper serverMapper,
-                          ServerJdkMapper jdkMapper,
                           RemoteChannelFactory channelFactory,
                           OmpProperties properties,
                           @Qualifier(ExecutorConfig.REMOTE_JOB_EXECUTOR) ThreadPoolTaskExecutor executor) {
         this.serverMapper = serverMapper;
-        this.jdkMapper = jdkMapper;
         this.channelFactory = channelFactory;
         this.properties = properties;
         this.executor = executor;
@@ -77,9 +77,9 @@ public class JdkScanService {
 
     /** 触发扫描。已在扫描中时直接返回当前状态，不重复启动。 */
     public ScanState scan(Long serverId) {
-        Server server = serverMapper.selectById(serverId);
-        if (server == null) {
-            throw new BizException(ServerErrorCode.SERVER_NOT_FOUND);
+        Server server = getServer(serverId);
+        if (!server.isApp()) {
+            throw BizException.paramError("版本库服务器不执行 JDK 扫描");
         }
         ScanState current = states.get(serverId);
         if (current != null && current.running()) {
@@ -95,37 +95,49 @@ public class JdkScanService {
         return states.getOrDefault(serverId, ScanState.idle());
     }
 
-    public List<ServerJdk> list(Long serverId) {
-        return jdkMapper.selectList(Wrappers.<ServerJdk>lambdaQuery()
-                .eq(ServerJdk::getServerId, serverId)
-                .orderByDesc(ServerJdk::getMajorVersion)
-                .orderByAsc(ServerJdk::getJdkPath));
+    /** 服务器可用的四个 JDK 主版本；未配置的路径为空 */
+    public List<JdkView> list(Long serverId) {
+        Server server = getServer(serverId);
+        List<JdkView> result = new ArrayList<>(SUPPORTED_MAJORS.length);
+        for (int major : SUPPORTED_MAJORS) {
+            String home = server.jdkHome(major);
+            boolean configured = home != null && !home.isBlank();
+            boolean isDefault = server.getDefaultJdkMajor() != null && server.getDefaultJdkMajor() == major;
+            result.add(new JdkView(major, configured ? home : null, configured, isDefault));
+        }
+        return result;
     }
 
-    /** 设为默认 JDK。只允许选该服务器已扫描到的 JDK。 */
-    public void setDefault(Long serverId, Long jdkId) {
-        ServerJdk jdk = jdkMapper.selectById(jdkId);
-        if (jdk == null || !serverId.equals(jdk.getServerId())) {
-            throw BizException.paramError("JDK 不存在或不属于该服务器");
+    /** 设为默认 JDK：只允许选已配置的主版本 */
+    public void setDefault(Long serverId, int major) {
+        Server server = getServer(serverId);
+        if (!isSupportedMajor(major)) {
+            throw BizException.paramError("默认 JDK 主版本只能是 8/11/17/21");
         }
-        Server update = new Server();
-        update.setId(serverId);
-        update.setDefaultJdkId(jdkId);
-        serverMapper.updateById(update);
+        String home = server.jdkHome(major);
+        if (home == null || home.isBlank()) {
+            throw BizException.paramError("该服务器未配置 JDK " + major
+                    + "，请先扫描并确认对应路径");
+        }
+        serverMapper.update(null, Wrappers.<Server>lambdaUpdate()
+                .eq(Server::getId, serverId)
+                .set(Server::getDefaultJdkMajor, major));
     }
 
     private void doScan(Server server) {
         LocalDateTime startedAt = LocalDateTime.now().withNano(0);
         try (RemoteChannel channel = channelFactory.open(server)) {
             channel.connect();
-            ExecResult result = channel.execute(new RemoteCommand.JdkScan(properties.getSsh().getJdkScanTimeoutSec() - 10L));
+            ExecResult result = channel.execute(new RemoteCommand.JdkScan(
+                    properties.getSsh().getJdkScanTimeoutSec() - 10L));
             List<ParsedJdk> found = parse(result.stdout());
-            ScanSummary summary = persist(server.getId(), found, startedAt);
+            int configured = writeColumns(server, found);
             if (found.isEmpty()) {
-                states.put(server.getId(), ScanState.failed(startedAt, ServerErrorCode.JDK_NOT_FOUND.getMessage()));
+                states.put(server.getId(), ScanState.failed(startedAt,
+                        ServerErrorCode.JDK_NOT_FOUND.getMessage()));
                 return;
             }
-            states.put(server.getId(), ScanState.done(startedAt, summary.added, summary.updated, found.size(),
+            states.put(server.getId(), ScanState.done(startedAt, found.size(), configured,
                     result.timedOut() ? "扫描超时，结果可能不完整" : null));
         } catch (BizException e) {
             states.put(server.getId(), ScanState.failed(startedAt, e.getMessage()));
@@ -133,6 +145,39 @@ public class JdkScanService {
             log.warn("JDK 扫描失败 serverId={}：{}", server.getId(), e.getMessage());
             states.put(server.getId(), ScanState.failed(startedAt, "扫描失败：" + e.getMessage()));
         }
+    }
+
+    /** 按主版本写入四列；同一主版本取扫描到的第一条。返回实际配置的主版本数。 */
+    private int writeColumns(Server server, List<ParsedJdk> found) {
+        Map<Integer, ParsedJdk> byMajor = new LinkedHashMap<>();
+        for (ParsedJdk jdk : found) {
+            if (isSupportedMajor(jdk.major())) {
+                byMajor.putIfAbsent(jdk.major(), jdk);
+            }
+        }
+        LambdaUpdateWrapper<Server> update = Wrappers.<Server>lambdaUpdate()
+                .eq(Server::getId, server.getId());
+        int configured = 0;
+        for (int major : SUPPORTED_MAJORS) {
+            ParsedJdk jdk = byMajor.get(major);
+            String home = jdk == null ? null : PathUtil.javaHome(jdk.path());
+            if (home != null) {
+                configured++;
+            }
+            switch (major) {
+                case 8 -> update.set(Server::getJdk8Home, home);
+                case 11 -> update.set(Server::getJdk11Home, home);
+                case 17 -> update.set(Server::getJdk17Home, home);
+                case 21 -> update.set(Server::getJdk21Home, home);
+                default -> {
+                }
+            }
+        }
+        if (server.getDefaultJdkMajor() != null && !byMajor.containsKey(server.getDefaultJdkMajor())) {
+            update.set(Server::getDefaultJdkMajor, null);
+        }
+        serverMapper.update(null, update);
+        return configured;
     }
 
     /**
@@ -152,7 +197,7 @@ public class JdkScanService {
             int idx = text.indexOf('|');
             String path = text.substring(0, idx).trim();
             String versionLine = text.substring(idx + 1).trim();
-            if (!path.startsWith("/") || path.endsWith("/bin/java") && path.contains("..")) {
+            if (!path.startsWith("/") || (path.endsWith("/bin/java") && path.contains(".."))) {
                 continue;
             }
             String version = extractVersion(versionLine);
@@ -165,37 +210,16 @@ public class JdkScanService {
         return new ArrayList<>(byPath.values());
     }
 
-    private ScanSummary persist(Long serverId, List<ParsedJdk> found, LocalDateTime scanTime) {
-        int added = 0;
-        int updated = 0;
-        for (ParsedJdk jdk : found) {
-            ServerJdk existing = jdkMapper.selectOne(Wrappers.<ServerJdk>lambdaQuery()
-                    .eq(ServerJdk::getServerId, serverId)
-                    .eq(ServerJdk::getJdkPath, jdk.path())
-                    .last("LIMIT 1"));
-            if (existing == null) {
-                ServerJdk entity = new ServerJdk();
-                entity.setServerId(serverId);
-                entity.setJdkPath(jdk.path());
-                entity.setJdkVersion(jdk.version());
-                entity.setMajorVersion(jdk.major());
-                entity.setVendor(jdk.vendor());
-                entity.setFoundTime(scanTime);
-                entity.setLastScanTime(scanTime);
-                jdkMapper.insert(entity);
-                added++;
-            } else {
-                ServerJdk update = new ServerJdk();
-                update.setId(existing.getId());
-                update.setJdkVersion(jdk.version());
-                update.setMajorVersion(jdk.major());
-                update.setVendor(jdk.vendor());
-                update.setLastScanTime(scanTime);
-                jdkMapper.updateById(update);
-                updated++;
-            }
+    private Server getServer(Long serverId) {
+        Server server = serverMapper.selectById(serverId);
+        if (server == null) {
+            throw new BizException(ServerErrorCode.SERVER_NOT_FOUND);
         }
-        return new ScanSummary(added, updated);
+        return server;
+    }
+
+    private static boolean isSupportedMajor(int major) {
+        return major == 8 || major == 11 || major == 17 || major == 21;
     }
 
     static String extractVersion(String versionLine) {
@@ -236,7 +260,8 @@ public class JdkScanService {
     private record ParsedJdk(String path, String version, int major, String vendor) {
     }
 
-    private record ScanSummary(int added, int updated) {
+    /** 一个主版本的展示项；未配置时 javaHome 为 null */
+    public record JdkView(int major, String javaHome, boolean configured, boolean isDefault) {
     }
 
     /**
@@ -244,29 +269,28 @@ public class JdkScanService {
      *
      * @param status   IDLE / RUNNING / SUCCESS / FAIL
      * @param found    本次解析到的 JDK 数量
-     * @param added    新增记录数
-     * @param updated  更新记录数
+     * @param configured 写入四列的主版本数
      * @param message  提示信息，例如超时或未发现 JDK
      */
-    public record ScanState(String status, String startedAt, String finishedAt, int found, int added, int updated,
+    public record ScanState(String status, String startedAt, String finishedAt, int found, int configured,
                             String message) {
 
         static ScanState idle() {
-            return new ScanState("IDLE", null, null, 0, 0, 0, null);
+            return new ScanState("IDLE", null, null, 0, 0, null);
         }
 
         static ScanState started() {
-            return new ScanState("RUNNING", LocalDateTime.now().withNano(0).toString(), null, 0, 0, 0, null);
+            return new ScanState("RUNNING", LocalDateTime.now().withNano(0).toString(), null, 0, 0, null);
         }
 
-        static ScanState done(LocalDateTime startedAt, int added, int updated, int found, String message) {
+        static ScanState done(LocalDateTime startedAt, int found, int configured, String message) {
             return new ScanState("SUCCESS", startedAt.toString(), LocalDateTime.now().withNano(0).toString(),
-                    found, added, updated, message);
+                    found, configured, message);
         }
 
         static ScanState failed(LocalDateTime startedAt, String message) {
             return new ScanState("FAIL", startedAt.toString(), LocalDateTime.now().withNano(0).toString(),
-                    0, 0, 0, message);
+                    0, 0, message);
         }
 
         public boolean running() {

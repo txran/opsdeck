@@ -1,7 +1,5 @@
 package com.tang.wcg.omp.server.manage;
 
-import com.fasterxml.jackson.databind.annotation.JsonSerialize;
-import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -14,19 +12,17 @@ import java.time.LocalDateTime;
 @EqualsAndHashCode(callSuper = true)
 public class ServerDetailVO extends ServerListVO {
 
-    private Integer sshPort;
     private String sshUser;
     private Boolean hasAuthSecret;
     private Boolean hasKeyPassphrase;
     private String agentId;
-    private String agentVersion;
-    @JsonSerialize(using = ToStringSerializer.class)
-    private Long defaultJdkId;
     private Integer failCount;
     private LocalDateTime lastHeartbeatTime;
     private Integer cpuCores;
-    private Long memTotalMb;
-    private Long diskTotalMb;
-    private String remark;
+    private String jdk8Home;
+    private String jdk11Home;
+    private String jdk17Home;
+    private String jdk21Home;
+    private Boolean hasRepoRoot;
     private LocalDateTime updateTime;
 }

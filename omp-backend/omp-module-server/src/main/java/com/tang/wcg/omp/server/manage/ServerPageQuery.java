@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 /**
- * 服务器列表查询（PRD FR-03）：按名称或 IP 搜索，按接入方式、状态、分组筛选。
+ * 服务器列表查询（PRD FR-03）：按名称或 IP 搜索，按类型、接入方式、状态筛选。
  */
 @Data
 public class ServerPageQuery {
@@ -23,7 +23,7 @@ public class ServerPageQuery {
     /** 名称或 IP 关键字 */
     private String keyword;
 
+    private ServerType serverType;
     private AccessType accessType;
     private OnlineStatus onlineStatus;
-    private String groupName;
 }

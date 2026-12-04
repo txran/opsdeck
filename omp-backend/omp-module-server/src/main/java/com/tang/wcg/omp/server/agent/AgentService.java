@@ -132,8 +132,9 @@ public class AgentService {
         Server server = new Server();
         server.setServerName(uniqueName(request));
         server.setHostIp(hasText(request.hostIp()) ? request.hostIp() : "0.0.0.0");
+        server.setServerType(com.tang.wcg.omp.server.manage.ServerType.APP);
         server.setAccessType(AccessType.AGENT);
-        server.setSshPort(22);
+        server.setAccessPort(9781);
         server.setAgentId(agentId);
         server.setAgentToken(tokenDigest(token));
         server.setAgentVersion(request.agentVersion());
@@ -143,8 +144,6 @@ public class AgentService {
         server.setOsName(request.osName());
         server.setCpuArch(request.cpuArch());
         server.setCpuCores(request.cpuCores());
-        server.setMemTotalMb(request.memTotalMb());
-        server.setDiskTotalMb(request.diskTotalMb());
         // 实例安装目录由用户在服务器配置里补填，未填前该服务器不能部署（EX-22）
         serverMapper.insert(server);
 

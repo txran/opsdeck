@@ -30,17 +30,7 @@ public final class ScriptRenderer {
      * 兼容 .../bin/java 与 .../jre/bin/java 两种布局，传入的已经是目录时原样返回。
      */
     public static String javaHome(String jdkPath) {
-        if (jdkPath == null || jdkPath.isBlank()) {
-            return "";
-        }
-        String path = jdkPath.trim();
-        if (path.endsWith("/jre/bin/java")) {
-            return path.substring(0, path.length() - "/jre/bin/java".length());
-        }
-        if (path.endsWith("/bin/java")) {
-            return path.substring(0, path.length() - "/bin/java".length());
-        }
-        return path;
+        return PathUtil.javaHome(jdkPath);
     }
 
     /** 用实例的实际配置渲染启动命令 */

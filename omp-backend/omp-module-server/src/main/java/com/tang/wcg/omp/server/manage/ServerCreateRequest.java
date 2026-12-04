@@ -14,8 +14,9 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
- * 新增服务器（SSH 模式，PRD FR-01）。
- * Agent 模式的服务器由 Agent 注册时自动生成记录，不走本接口。
+ * 新增服务器（SSH 模式，PRD FR-01）。Agent 模式的服务器由注册接口自动创建。
+ * <p>
+ * APP 必须填实例安装目录；REPO 必须填版本库存放根目录且必须是 SSH 接入。
  */
 @Data
 public class ServerCreateRequest {
@@ -28,14 +29,17 @@ public class ServerCreateRequest {
     @Size(max = 64, message = "IP 最多 64 个字符")
     private String hostIp;
 
+    @NotNull(message = "服务器类型不能为空")
+    private ServerType serverType = ServerType.APP;
+
     /** SSH_PASSWORD 或 SSH_KEY */
     @NotNull(message = "认证方式不能为空")
     private AccessType accessType;
 
-    @NotNull(message = "SSH 端口不能为空")
-    @Min(value = 1, message = "SSH 端口必须在 1 到 65535 之间")
-    @Max(value = 65535, message = "SSH 端口必须在 1 到 65535 之间")
-    private Integer sshPort = 22;
+    @NotNull(message = "接入端口不能为空")
+    @Min(value = 1, message = "接入端口必须在 1 到 65535 之间")
+    @Max(value = 65535, message = "接入端口必须在 1 到 65535 之间")
+    private Integer accessPort;
 
     @NotBlank(message = "SSH 用户名不能为空")
     @Size(max = 64, message = "SSH 用户名最多 64 个字符")
@@ -49,33 +53,23 @@ public class ServerCreateRequest {
     /** 私钥口令，可选 */
     private String keyPassphrase;
 
-    /** 实例安装目录，绝对路径（ADR-013） */
-    @NotBlank(message = "实例安装目录不能为空")
+    /** 实例安装目录，APP 必填（ADR-013） */
     @Size(max = 255, message = "实例安装目录最多 255 个字符")
     private String installRoot;
 
-    @Size(max = 64, message = "分组最多 64 个字符")
-    private String groupName;
+    /** 版本库存放根目录，REPO 必填（ADR-014） */
+    @Size(max = 255, message = "版本库存放根目录最多 255 个字符")
+    private String repoRoot;
 
-    @Size(max = 255, message = "标签最多 255 个字符")
-    private String tags;
-
-    @Size(max = 500, message = "备注最多 500 个字符")
-    private String remark;
-
-    /** 转成 SSH 连接信息（凭证仍是明文，只在内存中使用） */
     public SshConnectInfo toSshInfo() {
-        if (accessType != null && !accessType.isSsh()) {
+        if (accessType == null || !accessType.isSsh()) {
             throw BizException.paramError("Agent 模式的服务器通过注册码接入，不能手工新增");
         }
-        return new SshConnectInfo(hostIp, sshPort == null ? 22 : sshPort, sshUser, accessType,
+        return new SshConnectInfo(hostIp, accessPort, sshUser, accessType,
                 plainAuthSecret(), plainKeyPassphrase());
     }
 
-    /**
-     * 解密前端提交的口令：浏览器用平台下发的 SM2 公钥加密，这里用私钥还原。
-     * 不是 SM2 密文（脚本直连、联调用例）时原样返回。
-     */
+    /** 解密前端提交的口令：SM2 密文还原；明文（脚本直连）原样返回。 */
     public String plainAuthSecret() {
         return Sm2Util.unwrap(authSecret);
     }
@@ -84,7 +78,6 @@ public class ServerCreateRequest {
         return Sm2Util.unwrap(keyPassphrase);
     }
 
-    /** 落库前的凭证密文（SM4-GCM） */
     public String encryptedSecret() {
         return CryptoUtil.encrypt(plainAuthSecret());
     }
@@ -93,8 +86,11 @@ public class ServerCreateRequest {
         return CryptoUtil.encrypt(plainKeyPassphrase());
     }
 
-    /** 实例安装目录必须是安全的绝对路径（PRD FR-01：保存时校验） */
     public boolean hasValidInstallRoot() {
         return PathUtil.isSafeAbsolutePath(installRoot);
+    }
+
+    public boolean hasValidRepoRoot() {
+        return PathUtil.isSafeAbsolutePath(repoRoot);
     }
 }

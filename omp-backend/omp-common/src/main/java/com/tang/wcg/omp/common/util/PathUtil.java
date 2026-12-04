@@ -42,6 +42,24 @@ public final class PathUtil {
         return !".".equals(segment) && !"..".equals(segment);
     }
 
+    /**
+     * 把扫描到的 java 可执行文件路径还原成 JAVA_HOME。
+     * 兼容 .../bin/java 与 .../jre/bin/java 两种布局；传入的已经是目录时原样返回。
+     */
+    public static String javaHome(String jdkPath) {
+        if (jdkPath == null || jdkPath.isBlank()) {
+            return "";
+        }
+        String path = jdkPath.trim();
+        if (path.endsWith("/jre/bin/java")) {
+            return path.substring(0, path.length() - "/jre/bin/java".length());
+        }
+        if (path.endsWith("/bin/java")) {
+            return path.substring(0, path.length() - "/bin/java".length());
+        }
+        return path;
+    }
+
     /** 去掉末尾多余的斜杠；根目录 / 保持不变。 */
     public static String normalizeDir(String dir) {
         if (dir == null || dir.length() <= 1) {

@@ -31,7 +31,8 @@ public class RemoteChannelFactory {
         if (server.getAccessType() == AccessType.AGENT) {
             return new AgentChannel(server.getId(), agentService, workDirs, properties);
         }
-        return new SshChannel(sshInfoOf(server), properties, knownHosts.verifierFor(server.getHostIp(), server.getSshPort()));
+        return new SshChannel(sshInfoOf(server), properties,
+                knownHosts.verifierFor(server.getHostIp(), server.getAccessPort()));
     }
 
     /** 用尚未保存的表单内容打开通道（测试连接、保存前校验） */
@@ -41,7 +42,7 @@ public class RemoteChannelFactory {
 
     /** 已保存服务器的 SSH 连接信息（含明文凭证，只在内存中使用） */
     public SshConnectInfo sshInfoOf(Server server) {
-        return new SshConnectInfo(server.getHostIp(), server.getSshPort(), server.getSshUser(),
+        return new SshConnectInfo(server.getHostIp(), server.getAccessPort(), server.getSshUser(),
                 server.getAccessType(),
                 CryptoUtil.decrypt(server.getAuthSecret()),
                 CryptoUtil.decrypt(server.getKeyPassphrase()));

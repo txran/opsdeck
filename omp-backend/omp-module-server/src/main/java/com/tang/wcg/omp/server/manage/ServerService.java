@@ -13,15 +13,18 @@ import com.tang.wcg.omp.server.channel.RemoteCommand;
 import com.tang.wcg.omp.server.channel.SshConnectInfo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
- * 服务器管理（PRD FR-01、FR-03）。
+ * 服务器管理（PRD FR-01、FR-03，ADR-014、ADR-015）。
  */
 @Slf4j
 @Service
@@ -31,80 +34,127 @@ public class ServerService {
     private final ServerMapper serverMapper;
     private final RemoteChannelFactory channelFactory;
     private final List<ServerDeleteChecker> deleteCheckers;
+    private final ObjectProvider<ServerInstanceStatsProvider> statsProvider;
     private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     /**
-     * 新增（SSH 模式）。流程：本地校验 → 名称查重 → 连接服务器并检查实例安装目录可写 → 落库。
-     * 远程检查放在落库之前，不满足时拒绝保存（PRD FR-01）。
+     * 新增（SSH 模式）。APP 校验实例安装目录可写；REPO 校验存放根目录可写且全局唯一。
      */
     @Transactional(rollbackFor = Exception.class)
     public Long create(ServerCreateRequest request) {
-        SshConnectInfo info = request.toSshInfo();
-        checkInstallRootFormat(request.getInstallRoot());
+        ServerType type = request.getServerType() == null ? ServerType.APP : request.getServerType();
         checkNameUnique(request.getServerName(), null);
-
-        checkInstallRootWritable(info, PathUtil.normalizeDir(request.getInstallRoot()), request.getServerName());
+        SshConnectInfo info = request.toSshInfo();
 
         Server server = new Server();
         server.setServerName(request.getServerName());
         server.setHostIp(request.getHostIp());
+        server.setServerType(type);
         server.setAccessType(request.getAccessType());
-        server.setSshPort(request.getSshPort());
+        server.setAccessPort(request.getAccessPort());
         server.setSshUser(request.getSshUser());
         server.setAuthSecret(request.encryptedSecret());
         server.setKeyPassphrase(request.encryptedPassphrase());
         server.setOnlineStatus(OnlineStatus.OFFLINE);
         server.setFailCount(0);
-        server.setInstallRoot(PathUtil.normalizeDir(request.getInstallRoot()));
-        server.setGroupName(emptyToNull(request.getGroupName()));
-        server.setTags(emptyToNull(request.getTags()));
-        server.setRemark(emptyToNull(request.getRemark()));
+
+        if (type == ServerType.REPO) {
+            checkRepoSshOnly(request.getAccessType());
+            checkRepoUnique(null);
+            checkRootFormat(request.getRepoRoot(), "版本库存放根目录");
+            checkPathWritable(info, PathUtil.normalizeDir(request.getRepoRoot()), request.getServerName(), false);
+            server.setRepoRoot(PathUtil.normalizeDir(request.getRepoRoot()));
+        } else {
+            checkRootFormat(request.getInstallRoot(), "实例安装目录");
+            checkPathWritable(info, PathUtil.normalizeDir(request.getInstallRoot()), request.getServerName(), true);
+            server.setInstallRoot(PathUtil.normalizeDir(request.getInstallRoot()));
+        }
         serverMapper.insert(server);
 
-        // 事务提交后自动触发一次 JDK 扫描（PRD FR-01、FR-04）
-        eventPublisher.publishEvent(new ServerRegisteredEvent(server.getId()));
+        // 事务提交后自动触发一次 JDK 扫描；REPO 不扫描（PRD FR-01、FR-02）
+        if (type == ServerType.APP) {
+            eventPublisher.publishEvent(new ServerRegisteredEvent(server.getId()));
+        }
         return server.getId();
     }
 
-    /** 编辑。密码或私钥留空表示不修改；Agent 模式只允许改名称、安装目录、分组、标签、备注。 */
+    /** 编辑。密码或私钥留空表示不修改；类型切换时按 ck_repo_no_jdk 清空角色专属字段。 */
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, ServerUpdateRequest request) {
         Server server = getByIdOrThrow(id);
-        checkInstallRootFormat(request.getInstallRoot());
+        ServerType newType = request.getServerType() == null ? server.getServerType() : request.getServerType();
+        ServerType oldType = server.getServerType();
         checkNameUnique(request.getServerName(), id);
 
-        String installRoot = PathUtil.normalizeDir(request.getInstallRoot());
-        boolean installRootChanged = !installRoot.equals(server.getInstallRoot());
-        boolean credentialChanged = request.hasNewSecret();
+        boolean ssh = server.getAccessType() != null && server.getAccessType().isSsh();
+        boolean remoteCheck = request.hasNewSecret()
+                || !request.getHostIp().equals(server.getHostIp())
+                || !request.getAccessPort().equals(server.getAccessPort());
 
-        if (server.getAccessType().isSsh()) {
+        if (ssh) {
             if (!StringUtils.hasText(request.getSshUser())) {
                 throw BizException.paramError("SSH 用户名不能为空");
             }
-            boolean needRemoteCheck = installRootChanged || credentialChanged
-                    || !request.getHostIp().equals(server.getHostIp())
-                    || !request.getSshPort().equals(server.getSshPort())
-                    || !request.getSshUser().equals(server.getSshUser());
-            if (needRemoteCheck) {
-                SshConnectInfo info = mergeSshInfo(server, request);
-                checkInstallRootWritable(info, installRoot, request.getServerName());
+            remoteCheck = remoteCheck || !request.getSshUser().equals(server.getSshUser());
+        }
+
+        if (newType == ServerType.REPO) {
+            checkRepoSshOnly(server.getAccessType());
+            checkRepoUnique(id);
+            checkRootFormat(request.getRepoRoot(), "版本库存放根目录");
+            boolean repoChanged = !PathUtil.normalizeDir(request.getRepoRoot()).equals(server.getRepoRoot());
+            if (ssh && (remoteCheck || repoChanged)) {
+                checkPathWritable(mergeSshInfo(server, request), PathUtil.normalizeDir(request.getRepoRoot()),
+                        request.getServerName(), false);
             }
-            server.setHostIp(request.getHostIp());
-            server.setSshPort(request.getSshPort());
+            server.setRepoRoot(PathUtil.normalizeDir(request.getRepoRoot()));
+            // APP -> REPO：同一条更新里清空 JDK 四列、默认主版本与安装目录（ck_repo_no_jdk）
+            server.setJdk8Home(null);
+            server.setJdk11Home(null);
+            server.setJdk17Home(null);
+            server.setJdk21Home(null);
+            server.setDefaultJdkMajor(null);
+            server.setInstallRoot(null);
+        } else {
+            checkRootFormat(request.getInstallRoot(), "实例安装目录");
+            boolean installChanged = !PathUtil.normalizeDir(request.getInstallRoot()).equals(server.getInstallRoot());
+            if (ssh && (remoteCheck || installChanged)) {
+                checkPathWritable(mergeSshInfo(server, request), PathUtil.normalizeDir(request.getInstallRoot()),
+                        request.getServerName(), true);
+            }
+            server.setInstallRoot(PathUtil.normalizeDir(request.getInstallRoot()));
+            // REPO -> APP 保留 repoRoot，便于再切回
+        }
+
+        server.setServerName(request.getServerName());
+        server.setHostIp(request.getHostIp());
+        server.setAccessPort(request.getAccessPort());
+        server.setServerType(newType);
+        if (ssh) {
             server.setSshUser(request.getSshUser());
-            if (credentialChanged) {
+            if (request.hasNewSecret()) {
                 server.setAuthSecret(CryptoUtil.encrypt(request.plainAuthSecret()));
             }
             if (request.hasNewPassphrase()) {
                 server.setKeyPassphrase(CryptoUtil.encrypt(request.plainKeyPassphrase()));
             }
         }
-        server.setServerName(request.getServerName());
-        server.setInstallRoot(installRoot);
-        server.setGroupName(emptyToNull(request.getGroupName()));
-        server.setTags(emptyToNull(request.getTags()));
-        server.setRemark(emptyToNull(request.getRemark()));
         serverMapper.updateById(server);
+
+        // updateById 跳过 null，角色专属字段的清空必须显式 set
+        if (oldType == ServerType.APP && newType == ServerType.REPO) {
+            serverMapper.update(null, Wrappers.<Server>lambdaUpdate()
+                    .eq(Server::getId, id)
+                    .set(Server::getJdk8Home, null)
+                    .set(Server::getJdk11Home, null)
+                    .set(Server::getJdk17Home, null)
+                    .set(Server::getJdk21Home, null)
+                    .set(Server::getDefaultJdkMajor, null)
+                    .set(Server::getInstallRoot, null));
+        } else if (oldType == ServerType.REPO && newType == ServerType.APP) {
+            // 从版本库切回服务运行：触发一次 JDK 扫描
+            eventPublisher.publishEvent(new ServerRegisteredEvent(id));
+        }
     }
 
     /** 删除。存在运行中或部署中实例的服务器禁止删除，并提示原因（EX-15）。 */
@@ -129,19 +179,27 @@ public class ServerService {
         String keyword = StringUtils.hasText(query.getKeyword()) ? query.getKeyword().trim() : null;
         LambdaQueryWrapper<Server> wrapper = Wrappers.<Server>lambdaQuery()
                 .and(keyword != null, w -> w.like(Server::getServerName, keyword).or().like(Server::getHostIp, keyword))
+                .eq(query.getServerType() != null, Server::getServerType, query.getServerType())
                 .eq(query.getAccessType() != null, Server::getAccessType, query.getAccessType())
                 .eq(query.getOnlineStatus() != null, Server::getOnlineStatus, query.getOnlineStatus())
-                .eq(StringUtils.hasText(query.getGroupName()), Server::getGroupName, query.getGroupName())
                 .orderByDesc(Server::getId);
         Page<Server> page = serverMapper.selectPage(Page.of(query.getPageNum(), query.getPageSize()), wrapper);
         List<ServerListVO> list = page.getRecords().stream().map(ServerService::toListVO).toList();
+        fillInstanceStats(list);
         return PageResult.of(page, list);
     }
 
-    /** 测试连接：只建立连接并完成认证，不执行任何命令。失败原因由通道抛出（无法连接 / 认证失败 / 主机密钥变更）。 */
+    /** 下拉用：全部服务器，只返回列表所需的身份与状态字段 */
+    public List<ServerListVO> list() {
+        List<Server> servers = serverMapper.selectList(Wrappers.<Server>lambdaQuery().orderByAsc(Server::getId));
+        List<ServerListVO> list = servers.stream().map(ServerService::toListVO).toList();
+        fillInstanceStats(list);
+        return list;
+    }
+
+    /** 测试连接：只建立连接并完成认证，不执行任何命令。 */
     public void testConnection(ServerTestConnectionRequest request) {
-        SshConnectInfo info = request.toSshInfo();
-        try (RemoteChannel channel = channelFactory.open(info)) {
+        try (RemoteChannel channel = channelFactory.open(request.toSshInfo())) {
             channel.connect();
         }
     }
@@ -154,7 +212,36 @@ public class ServerService {
         return server;
     }
 
+    /** 全局唯一的版本库服务器；未配置返回 null */
+    public Server findRepoServer() {
+        List<Server> repos = serverMapper.selectList(Wrappers.<Server>lambdaQuery()
+                .eq(Server::getServerType, ServerType.REPO)
+                .orderByAsc(Server::getId)
+                .last("LIMIT 1"));
+        return repos.isEmpty() ? null : repos.get(0);
+    }
+
     // ---- 私有方法 ----
+
+    private void fillInstanceStats(List<ServerListVO> list) {
+        if (list.isEmpty()) {
+            return;
+        }
+        ServerInstanceStatsProvider provider = statsProvider.getIfAvailable();
+        if (provider == null) {
+            return;
+        }
+        List<Long> ids = list.stream().map(ServerListVO::getId).toList();
+        Map<Long, ServerInstanceStatsProvider.ServerInstanceStats> stats =
+                Optional.ofNullable(provider.statsOf(ids)).orElse(Collections.emptyMap());
+        for (ServerListVO vo : list) {
+            ServerInstanceStatsProvider.ServerInstanceStats stat = stats.get(vo.getId());
+            if (stat != null) {
+                vo.setInstanceCount(stat.total());
+                vo.setRunningCount(stat.running());
+            }
+        }
+    }
 
     private void checkNameUnique(String name, Long excludeId) {
         Long count = serverMapper.selectCount(Wrappers.<Server>lambdaQuery()
@@ -165,24 +252,46 @@ public class ServerService {
         }
     }
 
-    private static void checkInstallRootFormat(String installRoot) {
-        if (!PathUtil.isSafeAbsolutePath(installRoot)) {
-            throw new BizException(ServerErrorCode.INSTALL_ROOT_INVALID);
+    private void checkRepoUnique(Long excludeId) {
+        Long count = serverMapper.selectCount(Wrappers.<Server>lambdaQuery()
+                .eq(Server::getServerType, ServerType.REPO)
+                .ne(excludeId != null, Server::getId, excludeId));
+        if (count != null && count > 0) {
+            throw BizException.paramError("版本库服务器只能有一台");
+        }
+    }
+
+    private static void checkRepoSshOnly(AccessType accessType) {
+        if (accessType == null || !accessType.isSsh()) {
+            throw BizException.paramError("版本库服务器必须配置 SSH 凭证，上传走 SFTP");
+        }
+    }
+
+    private static void checkRootFormat(String root, String label) {
+        if (!PathUtil.isSafeAbsolutePath(root)) {
+            if ("实例安装目录".equals(label)) {
+                throw new BizException(ServerErrorCode.INSTALL_ROOT_INVALID);
+            }
+            throw BizException.paramError(label + "必须是安全的绝对路径，只能包含字母、数字和 / . - _");
         }
     }
 
     /**
-     * 连接服务器并确认实例安装目录存在或可创建、且可写（PRD FR-01、EX-23）。
-     * 连接失败、认证失败直接抛出对应错误码；目录不可写抛 20023。
+     * 连接服务器并确认目录存在或可创建、且可写（PRD EX-23）。
+     *
+     * @param installRoot true 表示实例安装目录（用 20023），false 表示版本库根目录
      */
-    private void checkInstallRootWritable(SshConnectInfo info, String installRoot, String serverName) {
+    private void checkPathWritable(SshConnectInfo info, String path, String serverName, boolean installRoot) {
         try (RemoteChannel channel = channelFactory.open(info)) {
             channel.connect();
-            var result = channel.execute(new RemoteCommand.DirWriteTest(installRoot));
+            var result = channel.execute(new RemoteCommand.DirWriteTest(path));
             if (!result.isOk()) {
-                log.warn("实例安装目录不可写 dir={} exit={} err={}", installRoot, result.exitStatus(), result.stderr());
-                throw new BizException(ServerErrorCode.INSTALL_ROOT_UNWRITABLE,
-                        ServerErrorCode.INSTALL_ROOT_UNWRITABLE.format(serverName));
+                log.warn("目录不可写 dir={} exit={} err={}", path, result.exitStatus(), result.stderr());
+                if (installRoot) {
+                    throw new BizException(ServerErrorCode.INSTALL_ROOT_UNWRITABLE,
+                            ServerErrorCode.INSTALL_ROOT_UNWRITABLE.format(serverName));
+                }
+                throw BizException.paramError("版本库存放根目录不可写，请检查权限：" + path);
             }
         }
     }
@@ -195,7 +304,7 @@ public class ServerService {
         String passphrase = request.hasNewPassphrase()
                 ? request.plainKeyPassphrase()
                 : CryptoUtil.decrypt(server.getKeyPassphrase());
-        return new SshConnectInfo(request.getHostIp(), request.getSshPort(), request.getSshUser(),
+        return new SshConnectInfo(request.getHostIp(), request.getAccessPort(), request.getSshUser(),
                 server.getAccessType(), secret, passphrase);
     }
 
@@ -208,19 +317,18 @@ public class ServerService {
     private static ServerDetailVO toDetailVO(Server server) {
         ServerDetailVO vo = new ServerDetailVO();
         fillListVO(vo, server);
-        vo.setSshPort(server.getSshPort());
         vo.setSshUser(server.getSshUser());
         vo.setHasAuthSecret(StringUtils.hasText(server.getAuthSecret()));
         vo.setHasKeyPassphrase(StringUtils.hasText(server.getKeyPassphrase()));
         vo.setAgentId(server.getAgentId());
-        vo.setAgentVersion(server.getAgentVersion());
-        vo.setDefaultJdkId(server.getDefaultJdkId());
         vo.setFailCount(server.getFailCount());
         vo.setLastHeartbeatTime(server.getLastHeartbeatTime());
         vo.setCpuCores(server.getCpuCores());
-        vo.setMemTotalMb(server.getMemTotalMb());
-        vo.setDiskTotalMb(server.getDiskTotalMb());
-        vo.setRemark(server.getRemark());
+        vo.setJdk8Home(server.getJdk8Home());
+        vo.setJdk11Home(server.getJdk11Home());
+        vo.setJdk17Home(server.getJdk17Home());
+        vo.setJdk21Home(server.getJdk21Home());
+        vo.setHasRepoRoot(server.hasRepoRoot());
         vo.setUpdateTime(server.getUpdateTime());
         return vo;
     }
@@ -229,18 +337,17 @@ public class ServerService {
         vo.setId(server.getId());
         vo.setServerName(server.getServerName());
         vo.setHostIp(server.getHostIp());
+        vo.setServerType(server.getServerType() == null ? ServerType.APP : server.getServerType());
         vo.setAccessType(server.getAccessType());
+        vo.setAccessPort(server.getAccessPort());
         vo.setOnlineStatus(server.getOnlineStatus() == null ? OnlineStatus.OFFLINE : server.getOnlineStatus());
         vo.setCpuArch(server.getCpuArch());
         vo.setOsName(server.getOsName());
         vo.setInstallRoot(server.getInstallRoot());
         vo.setInstallRootConfigured(server.hasInstallRoot());
-        vo.setGroupName(server.getGroupName());
-        vo.setTags(server.getTags());
+        vo.setRepoRoot(server.getRepoRoot());
+        vo.setDefaultJdkMajor(server.getDefaultJdkMajor());
+        vo.setAgentVersion(server.getAgentVersion());
         vo.setCreateTime(server.getCreateTime());
-    }
-
-    private static String emptyToNull(String text) {
-        return StringUtils.hasText(text) ? text.trim() : null;
     }
 }
