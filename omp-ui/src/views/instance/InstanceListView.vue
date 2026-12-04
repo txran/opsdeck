@@ -61,7 +61,7 @@ import { ArrowDown } from '@element-plus/icons-vue'
 import InstanceTable from './InstanceTable.vue'
 import { INSTANCE_STATUS } from '../../constants/status'
 import { batchInstance, pageInstances } from '../../api/instance'
-import { pageApps } from '../../api/app'
+import { pageServices } from '../../api/service'
 import { usePolling } from '../../composables/usePolling'
 
 const query = reactive({ pageNum: 1, pageSize: 20, keyword: '', status: '', appId: null })
@@ -98,7 +98,7 @@ async function batch(action) {
 }
 
 onMounted(async () => {
-  const data = await pageApps({ pageNum: 1, pageSize: 200 })
+  const data = await pageServices({ pageNum: 1, pageSize: 200 })
   apps.value = data.list || []
   load()
 })

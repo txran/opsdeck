@@ -1,62 +1,62 @@
 import request from './request'
 
-/** 实例分页：pageNum、pageSize、appId、serverId、status、keyword */
+/** 实例分页：pageNum、pageSize、serviceId、serverId、status、keyword */
 export function pageInstances(params) {
-  return request.get('/instances', { params })
+  return request.get('/instance/page', { params })
 }
 
-export function getInstance(id) {
-  return request.get(`/instances/${id}`)
+/** 某服务或某服务器下的实例（二选一） */
+export function listInstances({ serviceId, serverId }) {
+  return request.get('/instance/list', { params: { serviceId, serverId } })
 }
 
-/** 某台服务器上的实例，服务器详情页用 */
-export function listInstancesByServer(serverId) {
-  return request.get(`/servers/${serverId}/instances`)
+export function getInstance(instanceId) {
+  return request.get('/instance/detail', { params: { instanceId } })
 }
 
-/** 改启动配置：JDK、启动命令、JVM 参数、程序参数、环境变量 */
-export function updateInstanceConfig(id, data) {
-  return request.put(`/instances/${id}/config`, data)
+/** 改启动配置：JDK（JAVA_HOME）、启动命令、JVM 参数、程序参数、环境变量 */
+export function updateInstanceConfig(instanceId, data) {
+  return request.post('/instance/updateConfig', data, { params: { instanceId } })
 }
 
-export function startInstance(id) {
-  return request.post(`/instances/${id}/start`)
+export function startInstance(instanceId) {
+  return request.post('/instance/start', null, { params: { instanceId } })
 }
 
-export function stopInstance(id) {
-  return request.post(`/instances/${id}/stop`)
+export function stopInstance(instanceId) {
+  return request.post('/instance/stop', null, { params: { instanceId } })
 }
 
-export function restartInstance(id) {
-  return request.post(`/instances/${id}/restart`)
+export function restartInstance(instanceId) {
+  return request.post('/instance/restart', null, { params: { instanceId } })
 }
 
 /** 批量启停：action 取 START / STOP / RESTART */
 export function batchInstance(action, instanceIds) {
-  return request.post('/instances/batch', { action, instanceIds })
+  return request.post('/instance/batchStartStop', { action, instanceIds })
 }
 
 /** 接管已在运行、但平台没有记录的进程 */
 export function adoptInstance(data) {
-  return request.post('/instances/adopt', data)
+  return request.post('/instance/adopt', data)
 }
 
 /** 日志尾部；lines 默认 200 */
-export function getInstanceLog(id, lines = 200) {
-  return request.get(`/instances/${id}/log`, { params: { lines } })
+export function getInstanceLog(instanceId, lines = 200) {
+  return request.get('/instance/log', { params: { instanceId, lines } })
 }
 
 /** 日志下载直链，交给浏览器处理 */
-export function instanceLogDownloadUrl(id) {
-  return `/api/instances/${id}/log/download`
+export function instanceLogDownloadUrl(instanceId) {
+  return `/api/instance/logDownload?instanceId=${encodeURIComponent(instanceId)}`
 }
 
 /** 可回滚的版本（排除当前版本） */
-export function listRollbackTargets(id) {
-  return request.get(`/instances/${id}/rollback-targets`)
+export function listRollbackTargets(instanceId) {
+  return request.get('/instance/rollbackTargets', { params: { instanceId } })
 }
 
 /** 回滚到指定版本，返回新的部署任务号 */
-export function rollbackInstance(id, versionId) {
-  return request.post(`/instances/${id}/rollback`, { versionId })
+export function rollbackInstance(instanceId, versionId) {
+  return request.post('/instance/rollback', { instanceId, versionId })
 }

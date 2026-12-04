@@ -154,7 +154,8 @@ import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Back, Upload } from '@element-plus/icons-vue'
 import InstanceTable from '../instance/InstanceTable.vue'
-import { getApp, listReleases, listVersions, removeVersion, setVersionEnabled, uploadVersion } from '../../api/app'
+import { getService, listReleases } from '../../api/service'
+import { listVersions, removeVersion, setVersionEnabled, uploadVersion } from '../../api/version'
 import { pageInstances } from '../../api/instance'
 
 const route = useRoute()
@@ -209,7 +210,7 @@ async function load() {
   loading.value = true
   try {
     const [detail, versionList, releaseList] = await Promise.all([
-      getApp(appId),
+      getService(appId),
       listVersions(appId),
       listReleases(appId)
     ])

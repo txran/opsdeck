@@ -85,7 +85,7 @@ import StatusTag from '../../components/StatusTag.vue'
 import DeployCreateDialog from './DeployCreateDialog.vue'
 import { DEPLOY_TASK_STATUS } from '../../constants/status'
 import { pageDeploys, retryDeploy } from '../../api/deploy'
-import { pageApps } from '../../api/app'
+import { pageServices } from '../../api/service'
 import { usePolling } from '../../composables/usePolling'
 
 const route = useRoute()
@@ -127,7 +127,7 @@ async function retry(row) {
 }
 
 onMounted(async () => {
-  const data = await pageApps({ pageNum: 1, pageSize: 200 })
+  const data = await pageServices({ pageNum: 1, pageSize: 200 })
   apps.value = data.list || []
   if (route.query.appId) {
     query.appId = route.query.appId

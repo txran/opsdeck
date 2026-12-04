@@ -62,7 +62,7 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { createApp, updateApp } from '../../api/app'
+import { createService, updateService } from '../../api/service'
 
 const emit = defineEmits(['saved'])
 
@@ -135,10 +135,10 @@ async function submit() {
   try {
     if (isEdit.value) {
       const { appCode, ...body } = form
-      await updateApp(currentId.value, body)
+      await updateService(currentId.value, body)
       ElMessage.success('已保存')
     } else {
-      await createApp({ ...form })
+      await createService({ ...form })
       ElMessage.success('已创建')
     }
     visible.value = false

@@ -81,7 +81,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import AppFormDialog from './AppFormDialog.vue'
-import { pageApps, removeApp } from '../../api/app'
+import { pageServices, removeService } from '../../api/service'
 
 const query = reactive({ pageNum: 1, pageSize: 20, keyword: '', groupName: '' })
 const rows = ref([])
@@ -92,7 +92,7 @@ const formDialog = ref()
 async function load() {
   loading.value = true
   try {
-    const data = await pageApps(query)
+    const data = await pageServices(query)
     rows.value = data.list || []
     total.value = data.total || 0
   } finally {
@@ -112,7 +112,7 @@ async function remove(row) {
     { type: 'warning' }
   ).catch(() => false)
   if (!ok) return
-  await removeApp(row.id)
+  await removeService(row.id)
   ElMessage.success('已删除')
   load()
 }

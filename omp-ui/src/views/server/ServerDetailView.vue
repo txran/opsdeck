@@ -173,7 +173,7 @@ import {
   scanJdksState,
   setDefaultJdk
 } from '../../api/server'
-import { listInstancesByServer } from '../../api/instance'
+import { listInstances } from '../../api/instance'
 
 const route = useRoute()
 const router = useRouter()
@@ -188,7 +188,7 @@ const tab = ref('instances')
 const instances = ref([])
 
 async function loadInstances() {
-  const rows = await listInstancesByServer(serverId)
+  const rows = await listInstances({ serverId })
   // 这台机器的实例数通常不多，直接一次取完，不做分页
   instances.value = Array.isArray(rows) ? rows : rows?.list || []
 }

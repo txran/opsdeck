@@ -3,6 +3,11 @@
  * tag 的 type 取值：primary / success / warning / danger / info。
  */
 
+export const SERVER_TYPE = {
+  APP: { label: '服务运行', tag: 'primary' },
+  REPO: { label: '版本库', tag: 'warning' }
+}
+
 export const ACCESS_TYPE = {
   SSH_PASSWORD: { label: 'SSH 密码', tag: 'primary' },
   SSH_KEY: { label: 'SSH 密钥', tag: 'primary' },
