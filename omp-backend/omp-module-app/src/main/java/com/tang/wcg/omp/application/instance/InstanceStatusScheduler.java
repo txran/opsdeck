@@ -79,10 +79,6 @@ public class InstanceStatusScheduler {
         if (server == null) {
             return;
         }
-        // Agent 模式由心跳负责，这里跳过，避免两条路径互相覆盖状态
-        if (server.getAccessType() == com.tang.wcg.omp.server.manage.AccessType.AGENT) {
-            return;
-        }
         try (RemoteChannel channel = channelFactory.open(server)) {
             channel.connect();
             List<String> dirs = instances.stream().map(AppInstance::getInstallDir).toList();

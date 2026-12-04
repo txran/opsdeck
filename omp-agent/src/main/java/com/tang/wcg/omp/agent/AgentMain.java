@@ -57,10 +57,6 @@ public final class AgentMain {
     }
 
     private void start() throws Exception {
-        if (!state.registered()) {
-            register();
-        }
-
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             running = false;
             if (server != null) {
@@ -70,9 +66,15 @@ public final class AgentMain {
             Log.info("Agent 已停止");
         }, "omp-agent-shutdown"));
 
-        announce();
+        // 必须先起 HTTP 服务：平台在注册请求的处理过程中会同步回调 GET /healthz 验证端口可达。
+        // 此时 Agent 尚未拿到令牌，/healthz 在「令牌为空」的窗口内放行；其余路由仍要求令牌。
         server = new AgentHttpServer(config, state);
         server.start();
+
+        if (!state.registered()) {
+            register();
+        }
+        announce();
         startIpWatcher();
 
         stopped.await();

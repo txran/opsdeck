@@ -1,0 +1,132 @@
+package com.tang.wcg.omp.server.agent;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.tang.wcg.omp.common.config.ExecutorConfig;
+import com.tang.wcg.omp.server.channel.RemoteChannel;
+import com.tang.wcg.omp.server.channel.RemoteChannelFactory;
+import com.tang.wcg.omp.server.manage.AccessType;
+import com.tang.wcg.omp.server.manage.OnlineStatus;
+import com.tang.wcg.omp.server.manage.Server;
+import com.tang.wcg.omp.server.manage.ServerMapper;
+import com.tang.wcg.omp.system.config.SysConfigKeys;
+import com.tang.wcg.omp.system.config.SysConfigService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.stereotype.Component;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * 服务器探活（技术设计 7.2、7.7）。SSH 与 Agent 共用一套判定：
+ * 平台主动探测，连续 3 次失败按「曾在线 → LOST，从未在线 → OFFLINE」处理。
+ * <p>
+ * 探测间隔来自 omp_sys_config（server.probe.interval.sec）；这里用固定 10 秒 tick，
+ * 累计到配置间隔才跑一轮，避免把配置表变成热表。
+ */
+@Slf4j
+@Component
+public class AgentHealthProbe {
+
+    /** 连续失败达到该次数判定失联/离线 */
+    private static final int FAIL_THRESHOLD = 3;
+    private static final long TICK_MS = 10_000;
+
+    private final ServerMapper serverMapper;
+    private final RemoteChannelFactory channelFactory;
+    private final AgentHttpClient agentHttpClient;
+    private final SysConfigService sysConfigService;
+    private final ThreadPoolTaskExecutor executor;
+
+    private final AtomicBoolean running = new AtomicBoolean(false);
+    private volatile long lastRunAt;
+
+    public AgentHealthProbe(ServerMapper serverMapper,
+                            RemoteChannelFactory channelFactory,
+                            AgentHttpClient agentHttpClient,
+                            SysConfigService sysConfigService,
+                            @Qualifier(ExecutorConfig.REMOTE_JOB_EXECUTOR) ThreadPoolTaskExecutor executor) {
+        this.serverMapper = serverMapper;
+        this.channelFactory = channelFactory;
+        this.agentHttpClient = agentHttpClient;
+        this.sysConfigService = sysConfigService;
+        this.executor = executor;
+    }
+
+    @Scheduled(initialDelay = 30_000, fixedDelay = TICK_MS)
+    public void tick() {
+        int interval = Math.max(10, sysConfigService.getInt(SysConfigKeys.SERVER_PROBE_INTERVAL_SEC));
+        long now = System.currentTimeMillis();
+        if (now - lastRunAt < interval * 1000L) {
+            return;
+        }
+        if (!running.compareAndSet(false, true)) {
+            return;
+        }
+        lastRunAt = now;
+        try {
+            List<Server> servers = serverMapper.selectList(Wrappers.<Server>lambdaQuery());
+            for (Server server : servers) {
+                executor.execute(() -> probeOne(server));
+            }
+            log.debug("本轮探活已提交 {} 台服务器", servers.size());
+        } finally {
+            running.set(false);
+        }
+    }
+
+    private void probeOne(Server server) {
+        boolean ok;
+        String version = null;
+        if (server.getAccessType() == AccessType.AGENT) {
+            AgentHttpClient.Health health = agentHttpClient.healthz(server);
+            ok = health.ok();
+            version = health.version();
+        } else {
+            ok = probeSsh(server);
+        }
+        if (ok) {
+            markSuccess(server, version);
+        } else {
+            markFailure(server);
+        }
+    }
+
+    private boolean probeSsh(Server server) {
+        try (RemoteChannel channel = channelFactory.open(server)) {
+            channel.connect();
+            return true;
+        } catch (Exception e) {
+            log.debug("SSH 探活失败 serverId={}：{}", server.getId(), e.getMessage());
+            return false;
+        }
+    }
+
+    private void markSuccess(Server server, String agentVersion) {
+        Server update = new Server();
+        update.setId(server.getId());
+        update.setOnlineStatus(OnlineStatus.ONLINE);
+        update.setFailCount(0);
+        update.setLastHeartbeatTime(LocalDateTime.now().withNano(0));
+        if (agentVersion != null && !agentVersion.isBlank()) {
+            update.setAgentVersion(agentVersion);
+        }
+        serverMapper.updateById(update);
+    }
+
+    private void markFailure(Server server) {
+        int failCount = (server.getFailCount() == null ? 0 : server.getFailCount()) + 1;
+        Server update = new Server();
+        update.setId(server.getId());
+        update.setFailCount(failCount);
+        if (failCount >= FAIL_THRESHOLD) {
+            update.setOnlineStatus(server.getOnlineStatus() == OnlineStatus.ONLINE
+                    ? OnlineStatus.LOST : OnlineStatus.OFFLINE);
+        }
+        serverMapper.updateById(update);
+        log.warn("服务器探活失败 {}（{}），连续 {} 次", server.getServerName(), server.getHostIp(), failCount);
+    }
+}

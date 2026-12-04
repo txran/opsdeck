@@ -3,6 +3,8 @@ package com.tang.wcg.omp.server.channel;
 import com.tang.wcg.omp.common.config.OmpProperties;
 import com.tang.wcg.omp.common.exception.BizException;
 import com.tang.wcg.omp.server.manage.AccessType;
+import com.tang.wcg.omp.server.metric.MetricParser;
+import com.tang.wcg.omp.server.metric.MetricSample;
 import com.tang.wcg.omp.server.manage.ServerErrorCode;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.sshd.client.SshClient;
@@ -18,6 +20,7 @@ import org.apache.sshd.sftp.client.SftpClient;
 import org.apache.sshd.sftp.client.SftpClientFactory;
 
 import java.io.ByteArrayOutputStream;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -128,6 +131,12 @@ public class SshChannel implements RemoteChannel {
     }
 
     @Override
+    public MetricSample metrics() {
+        ExecResult result = execute(new RemoteCommand.MetricSample());
+        return MetricParser.parse(result);
+    }
+
+    @Override
     public void upload(InputStream in, String remotePath) throws IOException {
         if (!isConnected()) {
             throw new IOException("SSH 通道尚未连接");
@@ -136,6 +145,25 @@ public class SshChannel implements RemoteChannel {
             sftp.put(in, remotePath,
                     SftpClient.OpenMode.Create, SftpClient.OpenMode.Truncate, SftpClient.OpenMode.Write);
         }
+    }
+
+    @Override
+    public InputStream download(String remotePath) throws IOException {
+        if (!isConnected()) {
+            throw new IOException("SSH 通道尚未连接");
+        }
+        SftpClient sftp = SftpClientFactory.instance().createSftpClient(session);
+        InputStream raw = sftp.read(remotePath);
+        return new FilterInputStream(raw) {
+            @Override
+            public void close() throws IOException {
+                try {
+                    super.close();
+                } finally {
+                    sftp.close();
+                }
+            }
+        };
     }
 
     @Override

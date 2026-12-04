@@ -60,7 +60,7 @@ public class AgentAssetService {
             PackageMeta meta = metaOf(path);
             String fileName = path.getFileName().toString();
             return Optional.of(new AgentPackage(arch, versionOf(fileName), fileName, meta.size, meta.md5,
-                    "/api/agent/v1/packages/" + arch + "/download"));
+                    "/api/agent/v1/package/download?arch=" + arch));
         } catch (IOException e) {
             throw new IllegalStateException("读取 Agent 安装包目录失败：" + e.getMessage(), e);
         }
@@ -71,18 +71,6 @@ public class AgentAssetService {
         AgentPackage pkg = find(arch).orElseThrow(() -> BizException.paramError(
                 "尚未放置 " + arch + " 的 Agent 安装包，请先执行 omp-agent/build.sh " + arch + " 并放入平台 .work/agent/"));
         return workDirs.getAgentDir().resolve(pkg.fileName());
-    }
-
-    /** Agent 下载 jar 用的临时文件，fileId 只允许平台生成的文件名，防止目录穿越 */
-    public Path tempFile(String fileId) {
-        if (fileId == null || !SAFE_FILE_ID.matcher(fileId).matches()) {
-            throw BizException.paramError("文件名不合法");
-        }
-        Path file = workDirs.getTmpDir().resolve(fileId).normalize();
-        if (!file.startsWith(workDirs.getTmpDir()) || !Files.isRegularFile(file)) {
-            throw BizException.paramError("文件不存在或已过期");
-        }
-        return file;
     }
 
     /** 安装脚本：从 classpath 读取，避免脚本内容散落在代码里 */

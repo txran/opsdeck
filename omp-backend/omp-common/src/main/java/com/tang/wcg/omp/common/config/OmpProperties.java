@@ -74,20 +74,14 @@ public class OmpProperties {
 
     @Data
     public static class Agent {
-        /** 心跳间隔（秒） */
-        private int heartbeatIntervalSec = 60;
-        /** 连续多久没有心跳判定失联（秒），默认 3 个心跳周期 */
-        private int lostAfterSec = 180;
-        /** 长轮询挂起时长（秒） */
-        private int pollHangSec = 25;
-        /** 等待 Agent 回传结果的时长（秒），超时后改为查库 */
-        private int resultWaitSec = 90;
         /** 注册码有效期（小时） */
         private int registerCodeTtlHours = 24;
-        /** 任务派发后的租约（秒）：超过这个时间还没回传就退回待领取重投 */
-        private int taskLeaseSec = 120;
-        /** 单个任务最多重投次数 */
-        private int taskMaxRetry = 2;
+        /** 平台调 Agent 的连接超时（秒） */
+        private int connectTimeoutSec = 3;
+        /** 文件类操作（DIR_TEST/磁盘/读写/MD5/日志）超时（秒） */
+        private int fileTransferTimeoutSec = 20;
+        /** 进程类操作（启停/端口/进程检查）超时（秒） */
+        private int processTimeoutSec = 30;
     }
 
     @Data

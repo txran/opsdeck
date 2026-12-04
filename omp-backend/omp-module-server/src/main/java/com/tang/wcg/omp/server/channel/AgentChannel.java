@@ -1,138 +1,146 @@
 package com.tang.wcg.omp.server.channel;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.tang.wcg.omp.common.config.OmpProperties;
-import com.tang.wcg.omp.common.work.WorkDirs;
-import com.tang.wcg.omp.server.agent.AgentService;
-import com.tang.wcg.omp.server.agent.AgentTask;
+import com.tang.wcg.omp.common.exception.BizException;
+import com.tang.wcg.omp.server.agent.AgentHttpClient;
+import com.tang.wcg.omp.server.manage.Server;
+import com.tang.wcg.omp.server.manage.ServerErrorCode;
+import com.tang.wcg.omp.server.metric.MetricParser;
+import com.tang.wcg.omp.server.metric.MetricSample;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.security.DigestOutputStream;
+import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Agent 通道（技术设计 7.2、7.4）。平台不主动连 Agent，每次操作都是「写任务 → 等回传」。
- * <p>
- * 与 SSH 通道的差别只在传输方式：命令、预检的结果形态完全一致，上层代码不需要区分。
+ * Agent 通道（技术设计 7.1、7.2）。平台直连 Agent 的 HTTP 接口，与 SSH 通道对称。
  */
 public class AgentChannel implements RemoteChannel {
 
-    private final Long serverId;
-    private final AgentService agentService;
-    private final WorkDirs workDirs;
+    private final Server server;
+    private final AgentHttpClient client;
     private final OmpProperties properties;
+    private boolean connected;
 
-    public AgentChannel(Long serverId, AgentService agentService, WorkDirs workDirs, OmpProperties properties) {
-        this.serverId = serverId;
-        this.agentService = agentService;
-        this.workDirs = workDirs;
+    public AgentChannel(Server server, AgentHttpClient client, OmpProperties properties) {
+        this.server = server;
+        this.client = client;
         this.properties = properties;
     }
 
     @Override
     public void connect() {
-        // Agent 模式没有连接可建：通道是否可用取决于最近一次心跳，由调用方按服务器状态判断
+        AgentHttpClient.Health health = client.healthz(server);
+        if (!health.ok()) {
+            throw new BizException(ServerErrorCode.CONNECT_FAILED,
+                    "Agent 端口不可达：" + server.getHostIp() + ":" + server.getAccessPort());
+        }
+        connected = true;
     }
 
     @Override
     public ExecResult execute(RemoteCommand command) {
-        int cmdTimeout = properties.getSsh().getCommandTimeoutSec();
         return switch (command) {
-            case RemoteCommand.DirWriteTest cmd -> run(AgentTask.AgentTaskType.DIR_TEST,
-                    Map.of("dir", cmd.dir()), cmdTimeout);
-            case RemoteCommand.PortCheck cmd -> run(AgentTask.AgentTaskType.PORT_CHECK,
-                    Map.of("port", cmd.port()), cmdTimeout);
-            case RemoteCommand.DiskFreeMb cmd -> run(AgentTask.AgentTaskType.DISK_FREE,
-                    Map.of("path", cmd.path()), cmdTimeout);
-            case RemoteCommand.ProcCheck cmd -> run(AgentTask.AgentTaskType.PROC_CHECK,
-                    Map.of("installDir", cmd.installDir()), cmdTimeout);
-            case RemoteCommand.ProcCheckMulti cmd -> run(AgentTask.AgentTaskType.PROC_CHECK,
-                    Map.of("installDirs", cmd.installDirs()), cmdTimeout);
-            // 扫描在服务器上是长任务，等待时间与 SSH 模式保持一致
-            case RemoteCommand.JdkScan cmd -> run(AgentTask.AgentTaskType.JDK_SCAN,
-                    Map.of("timeoutSec", cmd.timeoutSec()), properties.getSsh().getJdkScanTimeoutSec());
-            // Agent 模式下指标随心跳上报，不做任务下发
-            case RemoteCommand.MetricSample ignored -> ExecResult.timeout();
-            case RemoteCommand.WriteFile cmd -> run(AgentTask.AgentTaskType.FILE_WRITE,
-                    Map.of("path", cmd.path(), "contentBase64", cmd.contentBase64(), "executable", cmd.executable()),
-                    cmdTimeout);
-            case RemoteCommand.StartInstance cmd -> run(AgentTask.AgentTaskType.PROC_START,
-                    Map.of("installDir", cmd.installDir()), cmdTimeout);
-            case RemoteCommand.StopInstance cmd -> run(AgentTask.AgentTaskType.PROC_STOP,
+            case RemoteCommand.DirWriteTest cmd -> run("DIR_TEST", Map.of("dir", cmd.dir()),
+                    properties.getAgent().getFileTransferTimeoutSec());
+            case RemoteCommand.PortCheck cmd -> run("PORT_CHECK", Map.of("port", cmd.port()),
+                    properties.getAgent().getProcessTimeoutSec());
+            case RemoteCommand.DiskFreeMb cmd -> run("DISK_FREE", Map.of("path", cmd.path()),
+                    properties.getAgent().getFileTransferTimeoutSec());
+            case RemoteCommand.ProcCheck cmd -> run("PROC_CHECK", Map.of("installDir", cmd.installDir()),
+                    properties.getAgent().getProcessTimeoutSec());
+            case RemoteCommand.ProcCheckMulti cmd -> run("PROC_CHECK", Map.of("installDirs", cmd.installDirs()),
+                    properties.getAgent().getProcessTimeoutSec());
+            case RemoteCommand.JdkScan cmd -> run("JDK_SCAN", Map.of("timeoutSec", cmd.timeoutSec()),
+                    properties.getSsh().getJdkScanTimeoutSec());
+            case RemoteCommand.MetricSample ignored -> throw new IllegalStateException(
+                    "指标走 RemoteChannel.metrics()，不走 /exec");
+            case RemoteCommand.WriteFile cmd -> run("FILE_WRITE",
+                    Map.of("path", cmd.path(), "contentBase64", cmd.contentBase64(),
+                            "executable", cmd.executable()),
+                    properties.getAgent().getFileTransferTimeoutSec());
+            case RemoteCommand.StartInstance cmd -> run("PROC_START", Map.of("installDir", cmd.installDir()),
+                    properties.getAgent().getProcessTimeoutSec());
+            case RemoteCommand.StopInstance cmd -> run("PROC_STOP",
                     Map.of("installDir", cmd.installDir(), "graceSec", cmd.graceSec()),
-                    cmd.graceSec() + 30);
-            case RemoteCommand.BackupJar cmd -> run(AgentTask.AgentTaskType.FILE_COPY,
+                    cmd.graceSec() + properties.getAgent().getProcessTimeoutSec());
+            case RemoteCommand.BackupJar cmd -> run("FILE_COPY",
                     Map.of("from", cmd.installDir() + "/app.jar",
                             "to", cmd.installDir() + "/.work/backup/app.jar",
-                            "optional", true), cmdTimeout);
-            case RemoteCommand.RestoreJar cmd -> run(AgentTask.AgentTaskType.FILE_COPY,
+                            "optional", true),
+                    properties.getAgent().getFileTransferTimeoutSec());
+            case RemoteCommand.RestoreJar cmd -> run("FILE_COPY",
                     Map.of("from", cmd.installDir() + "/.work/backup/app.jar",
                             "to", cmd.installDir() + "/app.jar",
-                            "optional", false), cmdTimeout);
-            case RemoteCommand.LogTail cmd -> run(AgentTask.AgentTaskType.LOG_TAIL,
-                    Map.of("installDir", cmd.installDir(), "lines", cmd.lines()), cmdTimeout);
-            case RemoteCommand.MoveFile cmd -> run(AgentTask.AgentTaskType.FILE_COPY,
-                    Map.of("from", cmd.from(), "to", cmd.to(), "optional", false, "move", true), cmdTimeout);
-            case RemoteCommand.Md5 cmd -> run(AgentTask.AgentTaskType.FILE_MD5,
-                    Map.of("path", cmd.path()), cmdTimeout);
+                            "optional", false),
+                    properties.getAgent().getFileTransferTimeoutSec());
+            case RemoteCommand.LogTail cmd -> run("LOG_TAIL",
+                    Map.of("installDir", cmd.installDir(), "lines", cmd.lines()),
+                    properties.getAgent().getFileTransferTimeoutSec());
+            case RemoteCommand.MoveFile cmd -> run("FILE_COPY",
+                    Map.of("from", cmd.from(), "to", cmd.to(), "optional", false, "move", true),
+                    properties.getAgent().getFileTransferTimeoutSec());
+            case RemoteCommand.Md5 cmd -> run("FILE_MD5", Map.of("path", cmd.path()),
+                    properties.getAgent().getFileTransferTimeoutSec());
         };
     }
 
-    /** 上传：先落到平台临时目录，再由 Agent 主动下载（Agent 不能反向被平台推送） */
+    @Override
+    public MetricSample metrics() {
+        try {
+            JsonNode node = client.metrics(server);
+            return MetricParser.parseAgent(node);
+        } catch (Exception e) {
+            throw new BizException(ServerErrorCode.CONNECT_FAILED,
+                    "读取 Agent 指标失败：" + e.getMessage());
+        }
+    }
+
     @Override
     public void upload(InputStream in, String remotePath) throws IOException {
-        Path temp = Files.createTempFile(workDirs.getTmpDir(), "agent-upload-", ".jar");
-        String md5;
-        long size;
-        try (OutputStream out = Files.newOutputStream(temp)) {
+        try {
             MessageDigest digest = MessageDigest.getInstance("MD5");
-            try (DigestOutputStream digestOut = new DigestOutputStream(out, digest)) {
-                size = in.transferTo(digestOut);
+            String remoteMd5;
+            try (DigestInputStream digestIn = new DigestInputStream(in, digest)) {
+                remoteMd5 = client.pushFile(server, remotePath, digestIn);
             }
-            md5 = HexFormat.of().formatHex(digest.digest());
+            String localMd5 = HexFormat.of().formatHex(digest.digest());
+            if (remoteMd5 == null || !localMd5.equalsIgnoreCase(remoteMd5)) {
+                throw new IOException("Agent 落盘校验失败：本地 " + localMd5 + "，远端 " + remoteMd5);
+            }
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IOException("MD5 不可用", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("上传被中断", e);
         }
+    }
 
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("fileId", temp.getFileName().toString());
-        payload.put("targetPath", remotePath);
-        payload.put("md5", md5);
-        payload.put("size", size);
-        try {
-            ExecResult result = run(AgentTask.AgentTaskType.FILE_DOWNLOAD, payload, fileTransferTimeoutSec(size));
-            if (!result.isOk()) {
-                throw new IOException("Agent 下载文件失败：" + result.stderr());
-            }
-        } finally {
-            Files.deleteIfExists(temp);
-        }
+    @Override
+    public InputStream download(String remotePath) {
+        throw new UnsupportedOperationException("Agent 通道不支持从目标机下载文件");
     }
 
     @Override
     public boolean isConnected() {
-        return true;
+        return connected;
     }
 
     @Override
     public void close() {
-        // 无连接可关
+        connected = false;
     }
 
-    private ExecResult run(AgentTask.AgentTaskType type, Object payload, int timeoutSec) {
-        AgentService.AgentTaskResult result = agentService.execute(serverId, type, payload, timeoutSec);
-        return new ExecResult(result.exitStatus(), result.stdout(), result.stderr(), false);
-    }
-
-    /** 文件传输按 10MB/s 估算，最少 120 秒，避免大 jar 在慢链路上必然超时 */
-    private static int fileTransferTimeoutSec(long sizeBytes) {
-        long estimate = sizeBytes / (10L * 1024 * 1024) + 120;
-        return (int) Math.min(3600, Math.max(120, estimate));
+    private ExecResult run(String type, Object params, int timeoutSec) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        if (params instanceof Map<?, ?> map) {
+            map.forEach((k, v) -> payload.put(String.valueOf(k), v));
+        }
+        return client.exec(server, type, payload, timeoutSec);
     }
 }

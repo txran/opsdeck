@@ -51,11 +51,12 @@ public final class AgentHttpServer {
 
     public void start() throws IOException {
         server = HttpServer.create(new InetSocketAddress("0.0.0.0", config.port()), 0);
-        server.createContext("/healthz", exchange -> handle(exchange, "GET", this::healthz, true));
-        server.createContext("/metrics", exchange -> handle(exchange, "GET", this::metrics, true));
-        server.createContext("/exec", exchange -> handle(exchange, "POST", this::exec, true));
-        server.createContext("/files", exchange -> handle(exchange, "PUT", this::putFile, false));
-        server.createContext("/token", exchange -> handle(exchange, "POST", this::resetToken, true));
+        // healthz 在未注册窗口（state.token 为空）放行：平台注册回调要在 Agent 拿到令牌前探测端口
+        server.createContext("/healthz", exchange -> handle(exchange, "GET", this::healthz, true, true));
+        server.createContext("/metrics", exchange -> handle(exchange, "GET", this::metrics, true, false));
+        server.createContext("/exec", exchange -> handle(exchange, "POST", this::exec, true, false));
+        server.createContext("/files", exchange -> handle(exchange, "PUT", this::putFile, false, false));
+        server.createContext("/token", exchange -> handle(exchange, "POST", this::resetToken, true, false));
         executor = Executors.newFixedThreadPool(8, runnable -> {
             Thread thread = new Thread(runnable, "omp-agent-http");
             thread.setDaemon(true);
@@ -147,13 +148,14 @@ public final class AgentHttpServer {
         void handle(HttpExchange exchange, JsonNode body) throws IOException;
     }
 
-    private void handle(HttpExchange exchange, String method, Handler handler, boolean readBody) {
+    private void handle(HttpExchange exchange, String method, Handler handler,
+                        boolean readBody, boolean allowUnregistered) {
         try {
             if (!method.equalsIgnoreCase(exchange.getRequestMethod())) {
                 sendError(exchange, 405, "只支持 " + method);
                 return;
             }
-            if (!authorized(exchange)) {
+            if (!authorized(exchange, allowUnregistered)) {
                 sendError(exchange, 401, "令牌无效或来源 IP 不允许");
                 return;
             }
@@ -171,15 +173,19 @@ public final class AgentHttpServer {
         }
     }
 
-    private boolean authorized(HttpExchange exchange) {
+    private boolean authorized(HttpExchange exchange, boolean allowUnregistered) {
         String remote = exchange.getRemoteAddress().getAddress().getHostAddress();
         List<String> allowIps = config.allowIps();
         if (!allowIps.isEmpty() && allowIps.stream().noneMatch(ip -> ip.equals(remote))) {
             return false;
         }
-        String provided = exchange.getRequestHeaders().getFirst(PlatformClient.TOKEN_HEADER);
         String expected = state.token();
-        if (provided == null || expected == null) {
+        // 注册回调窗口：Agent 刚起 HTTP 服务、还没拿到令牌，只允许 healthz 放行
+        if (expected == null || expected.isBlank()) {
+            return allowUnregistered;
+        }
+        String provided = exchange.getRequestHeaders().getFirst(PlatformClient.TOKEN_HEADER);
+        if (provided == null) {
             return false;
         }
         return MessageDigest.isEqual(provided.getBytes(StandardCharsets.UTF_8),

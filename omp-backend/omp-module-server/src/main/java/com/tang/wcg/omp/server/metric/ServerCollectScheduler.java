@@ -115,29 +115,6 @@ public class ServerCollectScheduler {
         log.warn("服务器 {}（{}）采集失败，连续 {} 次：{}", server.getServerName(), server.getHostIp(), failCount, reason);
     }
 
-    /**
-     * Agent 失联判定（技术设计 7.2）：心跳时间超过 lostAfterSec 即标记失联。
-     * Redis 的心跳键只用于快速判断，这里以数据库时间为准，平台重启后也能正确判定。
-     */
-    @Scheduled(initialDelay = 30_000, fixedDelay = 30_000)
-    public void markLostAgents() {
-        LocalDateTime deadline = LocalDateTime.now().minusSeconds(properties.getAgent().getLostAfterSec());
-        List<Server> candidates = serverMapper.selectList(Wrappers.<Server>lambdaQuery()
-                .eq(Server::getAccessType, AccessType.AGENT)
-                .eq(Server::getOnlineStatus, OnlineStatus.ONLINE));
-        for (Server server : candidates) {
-            LocalDateTime heartbeat = server.getLastHeartbeatTime();
-            if (heartbeat == null || heartbeat.isBefore(deadline)) {
-                Server update = new Server();
-                update.setId(server.getId());
-                update.setOnlineStatus(OnlineStatus.LOST);
-                serverMapper.updateById(update);
-                log.warn("Agent 失联：服务器 {}（{}），最后心跳 {}",
-                        server.getServerName(), server.getHostIp(), heartbeat);
-            }
-        }
-    }
-
     /** 每小时第 5 分钟聚合上一个小时 */
     @Scheduled(cron = "0 5 * * * ?")
     public void aggregateLastHour() {

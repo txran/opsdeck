@@ -1,5 +1,6 @@
 package com.tang.wcg.omp.server.metric;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.tang.wcg.omp.server.channel.ExecResult;
 
 import java.math.BigDecimal;
@@ -26,6 +27,30 @@ import java.util.List;
 public final class MetricParser {
 
     private MetricParser() {
+    }
+
+    /** 解析 Agent GET /metrics 的 JSON（技术设计 7.6）。缺字段留 null，不抛异常。 */
+    public static MetricSample parseAgent(JsonNode node) {
+        if (node == null || node.isNull()) {
+            return null;
+        }
+        return new MetricSample(
+                decimal(node, "cpuUsage"),
+                decimal(node, "memUsage"),
+                decimal(node, "diskUsage"),
+                node.hasNonNull("diskDetail") ? node.get("diskDetail").asText() : null,
+                decimal(node, "load1m"),
+                decimal(node, "load5m"),
+                decimal(node, "load15m")
+        );
+    }
+
+    private static BigDecimal decimal(JsonNode node, String field) {
+        JsonNode value = node.get(field);
+        if (value == null || value.isNull() || !value.isNumber()) {
+            return null;
+        }
+        return value.decimalValue();
     }
 
     public static MetricSample parse(ExecResult result) {

@@ -3,33 +3,33 @@ package com.tang.wcg.omp.server.channel;
 import com.tang.wcg.omp.common.config.OmpProperties;
 import com.tang.wcg.omp.common.util.CryptoUtil;
 import com.tang.wcg.omp.common.work.WorkDirs;
-import com.tang.wcg.omp.server.agent.AgentService;
+import com.tang.wcg.omp.server.agent.AgentHttpClient;
 import com.tang.wcg.omp.server.manage.AccessType;
 import com.tang.wcg.omp.server.manage.Server;
 import org.springframework.stereotype.Component;
 
 /**
- * 按服务器的接入方式创建通道：SSH 模式建 SSH 连接，Agent 模式走任务队列。
+ * 按服务器的接入方式创建通道：SSH 模式建 SSH 连接，Agent 模式走平台直连 HTTP。
  */
 @Component
 public class RemoteChannelFactory {
 
     private final OmpProperties properties;
     private final WorkDirs workDirs;
-    private final AgentService agentService;
+    private final AgentHttpClient agentHttpClient;
     private final KnownHostsStore knownHosts;
 
-    public RemoteChannelFactory(OmpProperties properties, WorkDirs workDirs, AgentService agentService) {
+    public RemoteChannelFactory(OmpProperties properties, WorkDirs workDirs, AgentHttpClient agentHttpClient) {
         this.properties = properties;
         this.workDirs = workDirs;
-        this.agentService = agentService;
+        this.agentHttpClient = agentHttpClient;
         this.knownHosts = new KnownHostsStore(workDirs.knownHostsFile());
     }
 
     /** 用已保存的服务器打开通道，凭证在这里解密，解密后的明文不出本方法。 */
     public RemoteChannel open(Server server) {
         if (server.getAccessType() == AccessType.AGENT) {
-            return new AgentChannel(server.getId(), agentService, workDirs, properties);
+            return new AgentChannel(server, agentHttpClient, properties);
         }
         return new SshChannel(sshInfoOf(server), properties,
                 knownHosts.verifierFor(server.getHostIp(), server.getAccessPort()));

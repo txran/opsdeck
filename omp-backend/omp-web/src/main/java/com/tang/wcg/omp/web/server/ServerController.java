@@ -83,8 +83,9 @@ public class ServerController {
     }
 
     @PostMapping("/resetToken")
-    public Result<String> resetToken(@RequestParam Long id) {
-        return Result.ok(agentService.resetToken(id));
+    public Result<Void> resetToken(@RequestParam Long id) {
+        agentService.resetToken(id);
+        return Result.ok();
     }
 
     @PostMapping("/scanJdk")
