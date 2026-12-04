@@ -3,15 +3,21 @@ package com.tang.wcg.omp.web.system;
 import com.tang.wcg.omp.common.result.Result;
 import com.tang.wcg.omp.common.util.Sm2Util;
 import com.tang.wcg.omp.common.work.WorkDirs;
+import com.tang.wcg.omp.system.config.SysConfigItem;
+import com.tang.wcg.omp.system.config.SysConfigService;
+import com.tang.wcg.omp.system.config.SysConfigVO;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 系统自检接口：前端首屏、部署脚本、联调时用它确认平台与依赖是否就绪。
@@ -31,6 +37,7 @@ public class SystemController {
     private final JdbcTemplate jdbcTemplate;
     private final StringRedisTemplate redisTemplate;
     private final WorkDirs workDirs;
+    private final SysConfigService sysConfigService;
 
     @Data
     public static class PingVO {
@@ -77,6 +84,22 @@ public class SystemController {
         vo.setPublicKey(Sm2Util.publicKeyHex());
         vo.setConfigured(Sm2Util.isConfigured());
         return Result.ok(vo);
+    }
+
+    /** 系统设置读取：采集开关、间隔、保留天数、探活间隔（ADR-016） */
+    @GetMapping("/config")
+    public Result<List<SysConfigVO>> config() {
+        return Result.ok(sysConfigService.list());
+    }
+
+    /** 系统设置保存：批量提交，写入后热生效 */
+    @PostMapping("/config/update")
+    public Result<Void> updateConfig(@RequestBody ConfigUpdateRequest request) {
+        sysConfigService.update(request == null ? null : request.items());
+        return Result.ok();
+    }
+
+    public record ConfigUpdateRequest(List<SysConfigItem> items) {
     }
 
     private String probeDb() {
