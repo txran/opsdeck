@@ -24,7 +24,10 @@
     <el-container>
       <el-header class="header">
         <span class="title">{{ route.meta?.title }}</span>
-        <span class="env">内网环境 · 一期未启用登录</span>
+        <div class="header-right">
+          <el-button link :icon="Setting" @click="$router.push('/settings')">系统设置</el-button>
+          <span class="env">内网环境 · 一期未启用登录</span>
+        </div>
       </el-header>
       <el-main class="main">
         <router-view />
@@ -36,6 +39,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { Setting } from '@element-plus/icons-vue'
 
 const route = useRoute()
 
@@ -45,6 +49,7 @@ const activeMenu = computed(() => {
   // 实例已并入服务域，旧的 /instances 链接也归到服务菜单
   if (route.path.startsWith('/apps') || route.path.startsWith('/instances')) return '/apps'
   if (route.path.startsWith('/deploy-tasks')) return '/deploy-tasks'
+  if (route.path.startsWith('/settings')) return '/settings'
   return route.path
 })
 </script>
@@ -88,6 +93,12 @@ const activeMenu = computed(() => {
 .env {
   color: #909399;
   font-size: 12px;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .main {

@@ -17,6 +17,12 @@ const routes = [
         meta: { title: '看板' }
       },
       {
+        path: 'settings',
+        name: 'system-settings',
+        component: () => import('../views/system/SystemSettingsView.vue'),
+        meta: { title: '系统设置' }
+      },
+      {
         path: 'servers',
         name: 'server-list',
         component: () => import('../views/server/ServerListView.vue'),
