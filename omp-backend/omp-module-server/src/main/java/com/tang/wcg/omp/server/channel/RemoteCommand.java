@@ -166,4 +166,13 @@ public sealed interface RemoteCommand {
             }
         }
     }
+
+    /** 删除文件（版本库「清理文件」；只在 SSH 通道使用，Agent 白名单没有删除类型） */
+    record DeleteFile(String path) implements RemoteCommand {
+        public DeleteFile {
+            if (!PathUtil.isSafeAbsolutePath(path)) {
+                throw BizException.paramError("文件路径必须是安全的绝对路径：" + path);
+            }
+        }
+    }
 }

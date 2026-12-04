@@ -148,7 +148,7 @@ public class AppService {
         vo.setCreateTime(app.getCreateTime());
         vo.setUpdateTime(app.getUpdateTime());
         vo.setVersionCount(versionMapper.selectCount(
-                Wrappers.<AppVersion>lambdaQuery().eq(AppVersion::getAppId, app.getId())));
+                Wrappers.<AppVersion>lambdaQuery().eq(AppVersion::getServiceId, app.getId())));
         vo.setInstanceCount(instanceMapper.selectCount(
                 Wrappers.<AppInstance>lambdaQuery().eq(AppInstance::getAppId, app.getId())));
         vo.setRunningCount(instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery()

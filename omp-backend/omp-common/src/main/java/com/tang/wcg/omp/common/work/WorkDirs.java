@@ -15,9 +15,9 @@ import java.nio.file.Paths;
  * 平台自身的目录约定（技术设计 7.3，ADR-013 之后「.work 两处都建」已确认）：
  * <pre>
  * {平台 jar 所在目录}/
- * ├── omp-boot.jar
+ * ├── omp-web.jar
  * └── .work/
- *     ├── storage/apps/{服务编码}/{版本号}/app.jar    上传的 jar 制品
+ *     ├── storage/{服务编码}/{服务编码}-{版本号}-{build}.jar   上传的 jar 制品（一个服务一个目录）
  *     ├── agent/omp-agent-{版本}-linux-{x64|arm64}.tar.gz
  *     ├── ssh/known_hosts                          服务器主机密钥记录
  *     ├── logs/                                    平台日志
@@ -33,7 +33,6 @@ public class WorkDirs {
     private final Path homeDir;
     private final Path workDir;
     private final Path storageDir;
-    private final Path appsDir;
     private final Path agentDir;
     private final Path sshDir;
     private final Path logDir;
@@ -48,7 +47,6 @@ public class WorkDirs {
         this.homeDir = Paths.get(home).toAbsolutePath().normalize();
         this.workDir = homeDir.resolve(OmpHome.WORK_DIR_NAME);
         this.storageDir = workDir.resolve("storage");
-        this.appsDir = storageDir.resolve("apps");
         this.agentDir = workDir.resolve("agent");
         this.sshDir = workDir.resolve("ssh");
         this.logDir = workDir.resolve("logs");
@@ -57,7 +55,7 @@ public class WorkDirs {
 
     @PostConstruct
     void init() {
-        for (Path dir : new Path[]{workDir, appsDir, agentDir, sshDir, logDir, tmpDir}) {
+        for (Path dir : new Path[]{workDir, storageDir, agentDir, sshDir, logDir, tmpDir}) {
             try {
                 Files.createDirectories(dir);
             } catch (IOException e) {

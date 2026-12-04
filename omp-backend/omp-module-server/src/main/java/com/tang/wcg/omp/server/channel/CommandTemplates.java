@@ -30,6 +30,7 @@ public final class CommandTemplates {
             case RemoteCommand.LogTail cmd -> logTail(cmd);
             case RemoteCommand.MoveFile cmd -> moveFile(cmd);
             case RemoteCommand.Md5 cmd -> md5(cmd);
+            case RemoteCommand.DeleteFile cmd -> deleteFile(cmd);
         };
     }
 
@@ -153,5 +154,9 @@ public final class CommandTemplates {
 
     private static String md5(RemoteCommand.Md5 cmd) {
         return "md5sum " + PathUtil.shellQuote(cmd.path()) + " 2>/dev/null | awk '{print $1}'";
+    }
+
+    private static String deleteFile(RemoteCommand.DeleteFile cmd) {
+        return "rm -f " + PathUtil.shellQuote(cmd.path()) + " && echo OK";
     }
 }

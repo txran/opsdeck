@@ -507,7 +507,7 @@ public class DeployService {
 
     private AppVersion getVersion(Long appId, Long versionId) {
         AppVersion version = versionMapper.selectById(versionId);
-        if (version == null || !appId.equals(version.getAppId())) {
+        if (version == null || !appId.equals(version.getServiceId())) {
             throw BizException.paramError("版本不存在或不属于该服务");
         }
         return version;

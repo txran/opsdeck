@@ -11,7 +11,7 @@ import com.tang.wcg.omp.application.release.ReleaseRecord;
 import com.tang.wcg.omp.application.release.ReleaseRecordService;
 import com.tang.wcg.omp.application.version.AppVersion;
 import com.tang.wcg.omp.application.version.AppVersionMapper;
-import com.tang.wcg.omp.application.version.AppVersionService;
+import com.tang.wcg.omp.application.version.VersionStorage;
 import com.tang.wcg.omp.common.config.OmpProperties;
 import com.tang.wcg.omp.common.exception.BizException;
 import com.tang.wcg.omp.server.channel.ExecResult;
@@ -48,7 +48,7 @@ public class DeployWorker {
     private final AppInstanceMapper instanceMapper;
     private final AppVersionMapper versionMapper;
     private final ServerMapper serverMapper;
-    private final AppVersionService versionService;
+    private final VersionStorage versionStorage;
     private final RemoteChannelFactory channelFactory;
     private final InstanceOperator operator;
     private final ReleaseRecordService releaseService;
@@ -151,8 +151,7 @@ public class DeployWorker {
 
             step(item, DeployItem.Step.TRANSFER, "上传 jar（" + humanSize(version.getFileSize()) + "）");
             String tmpJar = InstanceLayout.tmpJar(installDir);
-            Path localJar = versionService.jarPath(version);
-            try (InputStream in = Files.newInputStream(localJar)) {
+            try (InputStream in = versionStorage.open(version)) {
                 channel.upload(in, tmpJar);
             } catch (Exception e) {
                 throw new IllegalStateException("上传 jar 失败：" + InstanceOperator.shorten(e.getMessage()));

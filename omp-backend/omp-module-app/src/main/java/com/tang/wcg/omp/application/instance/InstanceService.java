@@ -148,7 +148,7 @@ public class InstanceService {
     public List<AppVersion> rollbackTargets(Long id) {
         AppInstance instance = getByIdOrThrow(id);
         return versionMapper.selectList(Wrappers.<AppVersion>lambdaQuery()
-                .eq(AppVersion::getAppId, instance.getAppId())
+                .eq(AppVersion::getServiceId, instance.getAppId())
                 .eq(AppVersion::getEnabled, true)
                 .ne(instance.getVersionId() != null, AppVersion::getId, instance.getVersionId())
                 .orderByDesc(AppVersion::getId));
