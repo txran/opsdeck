@@ -70,14 +70,14 @@ java -jar omp-web/target/omp-web.jar
 
 ## 配置
 
-敏感值全部来自环境变量，`application.yml` 里只写占位与默认值：
+敏感值可以由环境变量覆盖；当前 `application.yml` 的默认值指向内网测试环境（用户明确要求直接写入，生产部署请务必用环境变量覆盖）：
 
 | 变量 | 说明 | 默认 |
 |---|---|---|
-| `OMP_DB_URL` | JDBC 地址 | `jdbc:mysql://127.0.0.1:3306/omp?...` |
-| `OMP_DB_USER` / `OMP_DB_PASSWORD` | 数据库账号 | 空 |
-| `OMP_REDIS_HOST` / `OMP_REDIS_PORT` / `OMP_REDIS_PASSWORD` | Redis | `127.0.0.1` / `6379` / 空 |
-| `OMP_CRYPTO_KEY` | 主密钥，≥16 字符，经 SM3 派生 SM4 密钥 | 空 |
+| `OMP_DB_URL` | JDBC 地址 | `jdbc:mysql://192.168.5.200:18306/omp?...` |
+| `OMP_DB_USER` / `OMP_DB_PASSWORD` | 数据库账号 | 内网测试账号（见 `application.yml`） |
+| `OMP_REDIS_HOST` / `OMP_REDIS_PORT` / `OMP_REDIS_PASSWORD` | Redis | `192.168.5.200` / `18379` / 内网测试口令 |
+| `OMP_CRYPTO_KEY` | 主密钥，≥16 字符，经 SM3 派生 SM4 密钥 | 内置测试密钥 |
 | `OMP_SM2_PRIVATE_KEY` | SM2 私钥（64 位十六进制），解密前端口令；不配则每次启动随机生成 | 空 |
 | `OMP_SM2_PUBLIC_KEY` | SM2 公钥（04 开头的 130 位十六进制），留空由私钥推导 | 空 |
 | `OMP_SERVER_ADDRESS` | 监听地址 | `127.0.0.1` |
