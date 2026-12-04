@@ -254,7 +254,7 @@ async function clean(row) {
 
 async function removeVersionRow(row) {
   const ok = await ElMessageBox.confirm(
-    `删除版本 ${row.displayVersion} 的记录？jar 文件不会被删除，可用「清理文件」另行清理。`,
+    `删除版本 ${row.displayVersion} 的记录？jar 文件不会被删除；如需释放磁盘，请先禁用版本并「清理文件」，再删除记录（记录删除后清理入口会消失）。`,
     '删除版本',
     { type: 'warning' }
   ).catch(() => false)

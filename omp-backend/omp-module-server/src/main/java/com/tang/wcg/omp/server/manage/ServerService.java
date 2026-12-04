@@ -145,6 +145,14 @@ public class ServerService {
         // ck_repo_no_jdk 要求 REPO 行不能带 JDK/安装目录。updateById 跳过 null，
         // 必须在改 server_type 之前先显式清空，否则约束会在 updateById 这一步拦截。
         if (oldType == ServerType.APP && newType == ServerType.REPO) {
+            ServerInstanceStatsProvider stats = statsProvider == null ? null : statsProvider.getIfAvailable();
+            if (stats != null) {
+                ServerInstanceStatsProvider.ServerInstanceStats counts = stats.stats(id);
+                if (counts != null && counts.total() > 0) {
+                    throw new BizException(ServerErrorCode.SERVER_IN_USE,
+                            "该服务器上仍有 " + counts.total() + " 个实例，请先迁移或删除实例后再切换为版本库");
+                }
+            }
             serverMapper.update(null, Wrappers.<Server>lambdaUpdate()
                     .eq(Server::getId, id)
                     .set(Server::getJdk8Home, null)

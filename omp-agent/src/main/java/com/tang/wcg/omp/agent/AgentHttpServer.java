@@ -12,7 +12,6 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.List;
@@ -95,6 +94,10 @@ public final class AgentHttpServer {
         JsonNode params = body.path("params");
         if (type.isBlank()) {
             sendError(exchange, 400, "缺少 type");
+            return;
+        }
+        if (!execPathsAllowed(type, params)) {
+            sendError(exchange, 400, "路径不允许：" + params);
             return;
         }
         try {
@@ -201,26 +204,17 @@ public final class AgentHttpServer {
     }
 
     private boolean pathAllowed(String path) {
-        if (path == null || path.isBlank() || !path.startsWith("/") || path.contains("\0")) {
-            return false;
-        }
-        for (String part : path.split("/")) {
-            if ("..".equals(part)) {
-                return false;
-            }
-        }
-        List<String> roots = config.allowRoots();
-        if (roots.isEmpty()) {
-            return true;
-        }
-        String normalized = Path.of(path).normalize().toString();
-        for (String root : roots) {
-            String prefix = Path.of(root).normalize().toString();
-            if (normalized.equals(prefix) || normalized.startsWith(prefix + "/")) {
-                return true;
-            }
-        }
-        return false;
+        return PathGuard.allowed(path, config.allowRoots());
+    }
+
+    /** allowRoots 不只管 /files：文件类 /exec 任务也必须受同一个根目录约束。 */
+    private boolean execPathsAllowed(String type, JsonNode params) {
+        return switch (type) {
+            case "FILE_WRITE", "FILE_MD5" -> pathAllowed(params.path("path").asText(null));
+            case "FILE_COPY" -> pathAllowed(params.path("from").asText(null))
+                    && pathAllowed(params.path("to").asText(null));
+            default -> true;
+        };
     }
 
     private static String queryParam(HttpExchange exchange, String name) {

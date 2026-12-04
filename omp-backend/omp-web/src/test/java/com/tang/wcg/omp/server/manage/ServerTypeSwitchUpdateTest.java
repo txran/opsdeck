@@ -9,14 +9,19 @@ import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.List;
+import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -63,5 +68,50 @@ class ServerTypeSwitchUpdateTest {
         InOrder order = inOrder(serverMapper);
         order.verify(serverMapper).update(isNull(), any(Wrapper.class));
         order.verify(serverMapper).updateById(any(Server.class));
+    }
+
+    @Test
+    void rejectsAppToRepoWhenInstancesStillExist() {
+        ServerMapper serverMapper = mock(ServerMapper.class);
+        Server existing = new Server();
+        existing.setId(10L);
+        existing.setServerName("172.16.49.128");
+        existing.setHostIp("172.16.49.128");
+        existing.setServerType(ServerType.APP);
+        existing.setAccessType(AccessType.SSH_PASSWORD);
+        existing.setAccessPort(22);
+        existing.setSshUser("tang");
+        existing.setInstallRoot("/home/tang/omp-services");
+        existing.setRepoRoot("/home/tang/omp-repo");
+        when(serverMapper.selectById(10L)).thenReturn(existing);
+        when(serverMapper.selectCount(any(Wrapper.class))).thenReturn(0L);
+
+        ServerInstanceStatsProvider stats = new ServerInstanceStatsProvider() {
+            @Override
+            public ServerInstanceStats stats(Long serverId) {
+                return new ServerInstanceStats(2, 1);
+            }
+
+            @Override
+            public Map<Long, ServerInstanceStats> statsOf(List<Long> serverIds) {
+                return Map.of();
+            }
+        };
+        @SuppressWarnings("unchecked")
+        ObjectProvider<ServerInstanceStatsProvider> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(stats);
+
+        ServerService service = new ServerService(serverMapper, mock(RemoteChannelFactory.class),
+                List.of(), provider, mock(MetricService.class), mock(ApplicationEventPublisher.class));
+        ServerUpdateRequest request = new ServerUpdateRequest();
+        request.setServerName("172.16.49.128");
+        request.setHostIp("172.16.49.128");
+        request.setServerType(ServerType.REPO);
+        request.setAccessPort(22);
+        request.setSshUser("tang");
+        request.setRepoRoot("/home/tang/omp-repo");
+
+        assertThrows(RuntimeException.class, () -> service.update(10L, request));
+        verify(serverMapper, never()).updateById(any(Server.class));
     }
 }

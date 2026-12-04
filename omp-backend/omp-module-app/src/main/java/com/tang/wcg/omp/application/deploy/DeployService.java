@@ -243,6 +243,9 @@ public class DeployService {
         App app = getService(instance.getServiceId());
         AppVersion version = getVersion(app.getId(), versionId);
         requireEnabled(version);
+        if (!versionStorage.exists(version)) {
+            throw BizException.paramError("版本文件不存在，请重新上传版本");
+        }
         if (version.getId().equals(instance.getVersionId())) {
             throw BizException.paramError("目标版本与当前版本相同，无需回滚");
         }

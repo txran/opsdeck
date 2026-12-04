@@ -112,28 +112,35 @@ public class AgentHealthProbe {
         }
     }
 
-    private void markSuccess(Server server, String agentVersion) {
-        Server update = new Server();
-        update.setId(server.getId());
-        update.setOnlineStatus(OnlineStatus.ONLINE);
-        update.setFailCount(0);
-        update.setLastHeartbeatTime(LocalDateTime.now().withNano(0));
-        if (agentVersion != null && !agentVersion.isBlank()) {
-            update.setAgentVersion(agentVersion);
+    /** 连续失败后的状态：曾在线（ONLINE/LOST）保持失联，从未在线才落离线。 */
+    static OnlineStatus statusAfterFailure(OnlineStatus current, int failCount) {
+        if (failCount < FAIL_THRESHOLD) {
+            return current;
         }
-        serverMapper.updateById(update);
+        return current == OnlineStatus.ONLINE || current == OnlineStatus.LOST
+                ? OnlineStatus.LOST : OnlineStatus.OFFLINE;
     }
 
-    private void markFailure(Server server) {
-        int failCount = (server.getFailCount() == null ? 0 : server.getFailCount()) + 1;
-        Server update = new Server();
-        update.setId(server.getId());
-        update.setFailCount(failCount);
-        if (failCount >= FAIL_THRESHOLD) {
-            update.setOnlineStatus(server.getOnlineStatus() == OnlineStatus.ONLINE
-                    ? OnlineStatus.LOST : OnlineStatus.OFFLINE);
+    /** 探活结果不能刷新 update_time（审计字段只应被人工操作改动），所以用显式 SET。 */
+    void markSuccess(Server server, String agentVersion) {
+        var update = Wrappers.<Server>lambdaUpdate()
+                .eq(Server::getId, server.getId())
+                .set(Server::getOnlineStatus, OnlineStatus.ONLINE)
+                .set(Server::getFailCount, 0)
+                .set(Server::getLastHeartbeatTime, LocalDateTime.now().withNano(0));
+        if (agentVersion != null && !agentVersion.isBlank()) {
+            update.set(Server::getAgentVersion, agentVersion);
         }
-        serverMapper.updateById(update);
+        serverMapper.update(null, update);
+    }
+
+    void markFailure(Server server) {
+        int failCount = (server.getFailCount() == null ? 0 : server.getFailCount()) + 1;
+        OnlineStatus status = statusAfterFailure(server.getOnlineStatus(), failCount);
+        serverMapper.update(null, Wrappers.<Server>lambdaUpdate()
+                .eq(Server::getId, server.getId())
+                .set(Server::getFailCount, failCount)
+                .set(Server::getOnlineStatus, status));
         log.warn("服务器探活失败 {}（{}），连续 {} 次", server.getServerName(), server.getHostIp(), failCount);
     }
 }
