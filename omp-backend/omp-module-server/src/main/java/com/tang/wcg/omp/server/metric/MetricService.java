@@ -172,9 +172,7 @@ public class MetricService {
         int total = 0;
         int deleted;
         do {
-            deleted = metricMapper.delete(Wrappers.<ServerMetric>lambdaQuery()
-                    .lt(ServerMetric::getCollectTime, before)
-                    .last("LIMIT " + DELETE_BATCH));
+            deleted = metricMapper.deleteBefore(before, DELETE_BATCH);
             total += Math.max(0, deleted);
         } while (deleted >= DELETE_BATCH);
         if (total > 0) {
@@ -189,9 +187,7 @@ public class MetricService {
         int total = 0;
         int deleted;
         do {
-            deleted = hourlyMapper.delete(Wrappers.<ServerMetricHourly>lambdaQuery()
-                    .lt(ServerMetricHourly::getStatHour, before)
-                    .last("LIMIT " + DELETE_BATCH));
+            deleted = hourlyMapper.deleteBefore(before, DELETE_BATCH);
             total += Math.max(0, deleted);
         } while (deleted >= DELETE_BATCH);
         if (total > 0) {

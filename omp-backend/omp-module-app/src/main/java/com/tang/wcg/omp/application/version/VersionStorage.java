@@ -136,12 +136,15 @@ public class VersionStorage {
             throw BizException.paramError("版本库服务器必须配置 SSH 凭证，上传走 SFTP");
         }
         String root = requireRepoRoot(repo);
+        String serviceDir = relPath.substring(0, relPath.indexOf('/'));
         String tempRemote = root + "/.tmp/" + UUID.randomUUID() + ".part";
         String finalRemote = root + "/" + relPath;
         String md5;
         try (RemoteChannel channel = channelFactory.open(repo)) {
             channel.connect();
             requireOk(channel.execute(new RemoteCommand.DirWriteTest(root + "/.tmp")), "创建版本库临时目录失败");
+            // 服务目录不存在时 mv 会失败；首次上传到 REPO 必须先建目录
+            requireOk(channel.execute(new RemoteCommand.DirWriteTest(root + "/" + serviceDir)), "创建版本库服务目录失败");
             MessageDigest digest = MessageDigest.getInstance("MD5");
             try (InputStream in = file.getInputStream();
                  DigestInputStream digestIn = new DigestInputStream(in, digest)) {

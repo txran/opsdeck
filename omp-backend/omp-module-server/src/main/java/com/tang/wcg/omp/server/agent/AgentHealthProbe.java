@@ -1,6 +1,7 @@
 package com.tang.wcg.omp.server.agent;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.tang.wcg.omp.common.concurrent.RoundGate;
 import com.tang.wcg.omp.common.config.ExecutorConfig;
 import com.tang.wcg.omp.server.channel.RemoteChannel;
 import com.tang.wcg.omp.server.channel.RemoteChannelFactory;
@@ -18,7 +19,6 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 服务器探活（技术设计 7.2、7.7）。SSH 与 Agent 共用一套判定：
@@ -41,7 +41,7 @@ public class AgentHealthProbe {
     private final SysConfigService sysConfigService;
     private final ThreadPoolTaskExecutor executor;
 
-    private final AtomicBoolean running = new AtomicBoolean(false);
+    private final RoundGate gate = new RoundGate();
     private volatile long lastRunAt;
 
     public AgentHealthProbe(ServerMapper serverMapper,
@@ -63,19 +63,26 @@ public class AgentHealthProbe {
         if (now - lastRunAt < interval * 1000L) {
             return;
         }
-        if (!running.compareAndSet(false, true)) {
+        List<Server> servers = serverMapper.selectList(Wrappers.<Server>lambdaQuery());
+        if (!gate.tryStart(servers.size())) {
             return;
         }
         lastRunAt = now;
-        try {
-            List<Server> servers = serverMapper.selectList(Wrappers.<Server>lambdaQuery());
-            for (Server server : servers) {
-                executor.execute(() -> probeOne(server));
+        for (Server server : servers) {
+            try {
+                executor.execute(() -> {
+                    try {
+                        probeOne(server);
+                    } finally {
+                        gate.completeOne();
+                    }
+                });
+            } catch (RuntimeException e) {
+                gate.completeOne();
+                log.warn("提交探活任务失败 serverId={}：{}", server.getId(), e.getMessage());
             }
-            log.debug("本轮探活已提交 {} 台服务器", servers.size());
-        } finally {
-            running.set(false);
         }
+        log.debug("本轮探活已提交 {} 台服务器", servers.size());
     }
 
     private void probeOne(Server server) {

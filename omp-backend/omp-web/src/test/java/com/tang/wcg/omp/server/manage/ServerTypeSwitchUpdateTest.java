@@ -1,0 +1,67 @@
+package com.tang.wcg.omp.server.manage;
+
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.tang.wcg.omp.server.channel.RemoteChannelFactory;
+import com.tang.wcg.omp.server.metric.MetricService;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.springframework.context.ApplicationEventPublisher;
+
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/**
+ * APP 切 REPO 时 ck_repo_no_jdk 要求 JDK 四列先清空、再改 server_type。
+ * 顺序反了就会在 updateById 这一步直接被数据库约束拦下（实测已复现）。
+ */
+class ServerTypeSwitchUpdateTest {
+
+    @BeforeAll
+    static void initTableInfo() {
+        MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
+        TableInfoHelper.initTableInfo(assistant, Server.class);
+    }
+
+    @Test
+    void clearsJdkColumnsBeforeChangingTypeToRepo() {
+        ServerMapper serverMapper = mock(ServerMapper.class);
+        Server existing = new Server();
+        existing.setId(10L);
+        existing.setServerName("172.16.49.128");
+        existing.setHostIp("172.16.49.128");
+        existing.setServerType(ServerType.APP);
+        existing.setAccessType(AccessType.SSH_PASSWORD);
+        existing.setAccessPort(22);
+        existing.setSshUser("tang");
+        existing.setInstallRoot("/home/tang/omp-services");
+        existing.setRepoRoot("/home/tang/omp-repo");
+        existing.setJdk21Home("/usr/lib/jvm/jdk-21");
+        when(serverMapper.selectById(10L)).thenReturn(existing);
+        when(serverMapper.selectCount(any(Wrapper.class))).thenReturn(0L);
+
+        ServerService service = new ServerService(serverMapper, mock(RemoteChannelFactory.class),
+                List.of(), null, mock(MetricService.class), mock(ApplicationEventPublisher.class));
+        ServerUpdateRequest request = new ServerUpdateRequest();
+        request.setServerName("172.16.49.128");
+        request.setHostIp("172.16.49.128");
+        request.setServerType(ServerType.REPO);
+        request.setAccessPort(22);
+        request.setSshUser("tang");
+        request.setRepoRoot("/home/tang/omp-repo");
+
+        service.update(10L, request);
+
+        InOrder order = inOrder(serverMapper);
+        order.verify(serverMapper).update(isNull(), any(Wrapper.class));
+        order.verify(serverMapper).updateById(any(Server.class));
+    }
+}

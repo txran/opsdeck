@@ -142,9 +142,8 @@ public class ServerService {
                 server.setKeyPassphrase(CryptoUtil.encrypt(request.plainKeyPassphrase()));
             }
         }
-        serverMapper.updateById(server);
-
-        // updateById 跳过 null，角色专属字段的清空必须显式 set
+        // ck_repo_no_jdk 要求 REPO 行不能带 JDK/安装目录。updateById 跳过 null，
+        // 必须在改 server_type 之前先显式清空，否则约束会在 updateById 这一步拦截。
         if (oldType == ServerType.APP && newType == ServerType.REPO) {
             serverMapper.update(null, Wrappers.<Server>lambdaUpdate()
                     .eq(Server::getId, id)
@@ -154,7 +153,10 @@ public class ServerService {
                     .set(Server::getJdk21Home, null)
                     .set(Server::getDefaultJdkMajor, null)
                     .set(Server::getInstallRoot, null));
-        } else if (oldType == ServerType.REPO && newType == ServerType.APP) {
+        }
+        serverMapper.updateById(server);
+
+        if (oldType == ServerType.REPO && newType == ServerType.APP) {
             // 从版本库切回服务运行：触发一次 JDK 扫描
             eventPublisher.publishEvent(new ServerRegisteredEvent(id));
         }

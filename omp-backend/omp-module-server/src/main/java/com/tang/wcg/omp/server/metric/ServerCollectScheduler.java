@@ -1,6 +1,7 @@
 package com.tang.wcg.omp.server.metric;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.tang.wcg.omp.common.concurrent.RoundGate;
 import com.tang.wcg.omp.common.config.ExecutorConfig;
 import com.tang.wcg.omp.server.channel.RemoteChannel;
 import com.tang.wcg.omp.server.channel.RemoteChannelFactory;
@@ -18,7 +19,6 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 指标采集与清理（技术设计 7.6）。
@@ -40,7 +40,7 @@ public class ServerCollectScheduler {
     private final MetricService metricService;
     private final SysConfigService sysConfigService;
     private final ThreadPoolTaskExecutor executor;
-    private final AtomicBoolean running = new AtomicBoolean(false);
+    private final RoundGate gate = new RoundGate();
     private volatile long lastRunAt;
 
     public ServerCollectScheduler(ServerMapper serverMapper,
@@ -65,21 +65,28 @@ public class ServerCollectScheduler {
         if (now - lastRunAt < interval * 1000L) {
             return;
         }
-        if (!running.compareAndSet(false, true)) {
+        List<Server> servers = serverMapper.selectList(Wrappers.<Server>lambdaQuery()
+                .eq(Server::getOnlineStatus, OnlineStatus.ONLINE));
+        if (!gate.tryStart(servers.size())) {
             log.debug("上一轮指标采集尚未结束，跳过本轮");
             return;
         }
         lastRunAt = now;
-        try {
-            List<Server> servers = serverMapper.selectList(Wrappers.<Server>lambdaQuery()
-                    .eq(Server::getOnlineStatus, OnlineStatus.ONLINE));
-            for (Server server : servers) {
-                executor.execute(() -> collectOne(server));
+        for (Server server : servers) {
+            try {
+                executor.execute(() -> {
+                    try {
+                        collectOne(server);
+                    } finally {
+                        gate.completeOne();
+                    }
+                });
+            } catch (RuntimeException e) {
+                gate.completeOne();
+                log.warn("提交指标采集任务失败 serverId={}：{}", server.getId(), e.getMessage());
             }
-            log.debug("本轮指标采集已提交 {} 台在线服务器", servers.size());
-        } finally {
-            running.set(false);
         }
+        log.debug("本轮指标采集已提交 {} 台在线服务器", servers.size());
     }
 
     private void collectOne(Server server) {
