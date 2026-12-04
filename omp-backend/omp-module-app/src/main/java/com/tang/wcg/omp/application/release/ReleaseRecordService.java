@@ -21,10 +21,10 @@ public class ReleaseRecordService {
 
     private final ReleaseRecordMapper releaseMapper;
 
-    public void record(Long appId, Long instanceId, Long versionId,
+    public void record(Long serviceId, Long instanceId, Long versionId,
                        ReleaseRecord.ActionType action, boolean success, String failReason) {
         ReleaseRecord record = new ReleaseRecord();
-        record.setAppId(appId);
+        record.setServiceId(serviceId);
         record.setInstanceId(instanceId);
         record.setVersionId(versionId);
         record.setActionType(action);
@@ -33,9 +33,9 @@ public class ReleaseRecordService {
         releaseMapper.insert(record);
     }
 
-    public List<ReleaseRecord> listByApp(Long appId, int limit) {
+    public List<ReleaseRecord> listByService(Long serviceId, int limit) {
         return releaseMapper.selectList(Wrappers.<ReleaseRecord>lambdaQuery()
-                .eq(ReleaseRecord::getAppId, appId)
+                .eq(ReleaseRecord::getServiceId, serviceId)
                 .orderByDesc(ReleaseRecord::getId)
                 .last("LIMIT " + Math.min(500, Math.max(1, limit))));
     }
@@ -45,7 +45,7 @@ public class ReleaseRecordService {
         Page<ReleaseRecord> page = releaseMapper.selectPage(
                 Page.of(Math.max(1, pageNum), Math.min(200, Math.max(1, pageSize))),
                 Wrappers.<ReleaseRecord>lambdaQuery()
-                        .eq(ReleaseRecord::getAppId, serviceId)
+                        .eq(ReleaseRecord::getServiceId, serviceId)
                         .orderByDesc(ReleaseRecord::getId));
         return PageResult.of(page, page.getRecords());
     }

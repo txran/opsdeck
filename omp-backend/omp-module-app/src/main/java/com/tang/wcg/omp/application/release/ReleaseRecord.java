@@ -16,7 +16,7 @@ import lombok.Setter;
 @TableName("omp_release_record")
 public class ReleaseRecord extends BaseEntity {
 
-    private Long appId;
+    private Long serviceId;
 
     /** 实例 ID；按服务整体操作时可为空 */
     private Long instanceId;

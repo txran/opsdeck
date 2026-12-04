@@ -12,6 +12,7 @@ import com.tang.wcg.omp.application.instance.InstanceLayout;
 import com.tang.wcg.omp.application.instance.JdkResolver;
 import com.tang.wcg.omp.application.version.AppVersion;
 import com.tang.wcg.omp.application.version.AppVersionMapper;
+import com.tang.wcg.omp.application.version.VersionStorage;
 import com.tang.wcg.omp.common.config.ExecutorConfig;
 import com.tang.wcg.omp.common.exception.BizException;
 import com.tang.wcg.omp.common.result.PageResult;
@@ -63,6 +64,7 @@ public class DeployService {
     private final JdkResolver jdkResolver;
     private final DeployLockService lockService;
     private final DeployWorker worker;
+    private final VersionStorage versionStorage;
     private final ThreadPoolTaskExecutor executor;
 
     public DeployService(DeployTaskMapper taskMapper,
@@ -75,6 +77,7 @@ public class DeployService {
                          JdkResolver jdkResolver,
                          DeployLockService lockService,
                          DeployWorker worker,
+                         VersionStorage versionStorage,
                          @Qualifier(ExecutorConfig.DEPLOY_TASK_EXECUTOR) ThreadPoolTaskExecutor executor) {
         this.taskMapper = taskMapper;
         this.itemMapper = itemMapper;
@@ -86,6 +89,7 @@ public class DeployService {
         this.jdkResolver = jdkResolver;
         this.lockService = lockService;
         this.worker = worker;
+        this.versionStorage = versionStorage;
         this.executor = executor;
     }
 
@@ -96,7 +100,7 @@ public class DeployService {
      * 预检只读，不写任何任务；某一项失败不影响其他项的检查结果。
      */
     public DeployPrecheckResult precheck(DeployPrecheckRequest request) {
-        App app = getApp(request.appId());
+        App app = getService(request.serviceId());
         AppVersion version = getVersion(app.getId(), request.versionId());
         Set<String> seen = new LinkedHashSet<>();
         List<DeployPrecheckResult.ItemResult> results = new ArrayList<>();
@@ -135,13 +139,17 @@ public class DeployService {
                 errors.add("同一台服务器上端口 " + port + " 重复");
             }
 
-            if (server.getAccessType() == com.tang.wcg.omp.server.manage.AccessType.AGENT) {
-                if (server.getOnlineStatus() != OnlineStatus.ONLINE) {
-                    errors.add("Agent 未在线（当前状态：" + server.getOnlineStatus().getLabel() + "）");
-                }
+            if (!server.isApp()) {
+                errors.add("该服务器是版本库类型，不能部署服务");
+            }
+            if (server.getOnlineStatus() != OnlineStatus.ONLINE) {
+                errors.add("服务器未在线（当前状态：" + server.getOnlineStatus().getLabel() + "）");
             }
             if (!server.hasInstallRoot()) {
                 errors.add("请先为该服务器配置实例安装目录");
+            }
+            if (!versionStorage.exists(version)) {
+                errors.add("版本文件不存在，请重新上传版本");
             }
             try {
                 jdkResolver.resolve(server, item.jdkPath() != null ? item.jdkPath()
@@ -201,12 +209,15 @@ public class DeployService {
 
     @Transactional(rollbackFor = Exception.class)
     public Long create(DeployCreateRequest request) {
-        App app = getApp(request.appId());
+        App app = getService(request.serviceId());
         AppVersion version = getVersion(app.getId(), request.versionId());
         requireEnabled(version);
+        if (!versionStorage.exists(version)) {
+            throw BizException.paramError("版本文件不存在，请重新上传版本");
+        }
 
         List<Target> targets = resolveTargets(app, request.items());
-        List<Target> locked = acquireLocks(targets);
+        List<Target> locked = acquireLocks(targets, app.getId(), version.getId());
         try {
             DeployTask task = newTask(app, version, DeployTask.TaskType.DEPLOY, targets.size());
             taskMapper.insert(task);
@@ -217,7 +228,7 @@ public class DeployService {
             submitAfterCommit(task.getId());
             return task.getId();
         } catch (RuntimeException e) {
-            locked.forEach(t -> lockService.release(t.serverId, t.port));
+            locked.forEach(t -> lockService.release(app.getId(), version.getId(), t.serverId, t.port));
             throw e;
         }
     }
@@ -229,7 +240,7 @@ public class DeployService {
         if (instance == null) {
             throw new BizException(AppErrorCode.INSTANCE_NOT_FOUND);
         }
-        App app = getApp(instance.getServiceId());
+        App app = getService(instance.getServiceId());
         AppVersion version = getVersion(app.getId(), versionId);
         requireEnabled(version);
         if (version.getId().equals(instance.getVersionId())) {
@@ -243,7 +254,7 @@ public class DeployService {
         Target target = new Target(server, instance, instance.getPort(), instance.getJdkPath(),
                 instance.getStartCmd(), instance.getJvmArgs(), instance.getProgArgs(), instance.getEnvJson());
         List<Target> targets = List.of(target);
-        List<Target> locked = acquireLocks(targets);
+        List<Target> locked = acquireLocks(targets, app.getId(), version.getId());
         try {
             DeployTask task = newTask(app, version, DeployTask.TaskType.ROLLBACK, 1);
             taskMapper.insert(task);
@@ -251,7 +262,7 @@ public class DeployService {
             submitAfterCommit(task.getId());
             return task.getId();
         } catch (RuntimeException e) {
-            locked.forEach(t -> lockService.release(t.serverId, t.port));
+            locked.forEach(t -> lockService.release(app.getId(), version.getId(), t.serverId, t.port));
             throw e;
         }
     }
@@ -273,8 +284,9 @@ public class DeployService {
         }
         List<Target> locked = new ArrayList<>();
         for (DeployItem item : failed) {
-            if (!lockService.acquire(item.getServerId(), item.getPort())) {
-                locked.forEach(t -> lockService.release(t.serverId, t.port));
+            if (!lockService.acquire(task.getServiceId(), task.getVersionId(), item.getServerId(), item.getPort())) {
+                locked.forEach(t -> lockService.release(task.getServiceId(), task.getVersionId(),
+                        t.serverId, t.port));
                 throw new BizException(AppErrorCode.DEPLOY_IN_PROGRESS);
             }
             locked.add(new Target(item.getServerId(), item.getPort()));
@@ -295,7 +307,8 @@ public class DeployService {
             patch.setEndTime(null);
             taskMapper.updateById(patch);
         } catch (RuntimeException e) {
-            locked.forEach(t -> lockService.release(t.serverId, t.port));
+            locked.forEach(t -> lockService.release(task.getServiceId(), task.getVersionId(),
+                    t.serverId, t.port));
             throw e;
         }
         submitAfterCommit(taskId);
@@ -306,7 +319,7 @@ public class DeployService {
 
     public PageResult<DeployTaskVO> page(DeployQuery query) {
         var wrapper = Wrappers.<DeployTask>lambdaQuery()
-                .eq(query.getAppId() != null, DeployTask::getAppId, query.getAppId())
+                .eq(query.getServiceId() != null, DeployTask::getServiceId, query.getServiceId())
                 .eq(query.getStatus() != null, DeployTask::getTaskStatus, query.getStatus())
                 .orderByDesc(DeployTask::getId);
         Page<DeployTask> page = taskMapper.selectPage(Page.of(query.safePageNum(), query.safePageSize()), wrapper);
@@ -331,7 +344,7 @@ public class DeployService {
         DeployTask task = new DeployTask();
         task.setTaskNo("D" + LocalDateTime.now().format(TASK_NO_FORMAT)
                 + String.format("%03d", ThreadLocalRandom.current().nextInt(1000)));
-        task.setAppId(app.getId());
+        task.setServiceId(app.getId());
         task.setVersionId(version.getId());
         task.setTaskType(type);
         task.setTaskStatus(DeployTask.TaskStatus.RUNNING);
@@ -404,13 +417,15 @@ public class DeployService {
     }
 
     private void checkDeployable(Server server, App app, int port) {
+        if (!server.isApp()) {
+            throw BizException.paramError("该服务器是版本库类型，不能部署服务");
+        }
+        if (server.getOnlineStatus() != OnlineStatus.ONLINE) {
+            throw new BizException(AppErrorCode.SERVER_STATUS_UNCONFIRMED);
+        }
         if (!server.hasInstallRoot()) {
             throw new BizException(com.tang.wcg.omp.server.manage.ServerErrorCode.INSTALL_ROOT_MISSING,
                     com.tang.wcg.omp.server.manage.ServerErrorCode.INSTALL_ROOT_MISSING.format(server.getServerName()));
-        }
-        if (server.getAccessType() == com.tang.wcg.omp.server.manage.AccessType.AGENT
-                && server.getOnlineStatus() != OnlineStatus.ONLINE) {
-            throw new BizException(AppErrorCode.SERVER_STATUS_UNCONFIRMED);
         }
         // 安装目录合法性在这里再校验一次：目录名由服务编码与端口拼成
         InstanceLayout.installDir(server, app, port);
@@ -459,11 +474,11 @@ public class DeployService {
         itemMapper.insert(item);
     }
 
-    private List<Target> acquireLocks(List<Target> targets) {
+    private List<Target> acquireLocks(List<Target> targets, Long serviceId, Long versionId) {
         List<Target> locked = new ArrayList<>();
         for (Target target : targets) {
-            if (!lockService.acquire(target.serverId, target.port)) {
-                locked.forEach(t -> lockService.release(t.serverId, t.port));
+            if (!lockService.acquire(serviceId, versionId, target.serverId, target.port)) {
+                locked.forEach(t -> lockService.release(serviceId, versionId, t.serverId, t.port));
                 throw new BizException(AppErrorCode.DEPLOY_IN_PROGRESS);
             }
             locked.add(target);
@@ -497,17 +512,17 @@ public class DeployService {
         }
     }
 
-    private App getApp(Long appId) {
-        App app = appMapper.selectById(appId);
+    private App getService(Long serviceId) {
+        App app = appMapper.selectById(serviceId);
         if (app == null) {
             throw new BizException(AppErrorCode.APP_NOT_FOUND);
         }
         return app;
     }
 
-    private AppVersion getVersion(Long appId, Long versionId) {
+    private AppVersion getVersion(Long serviceId, Long versionId) {
         AppVersion version = versionMapper.selectById(versionId);
-        if (version == null || !appId.equals(version.getServiceId())) {
+        if (version == null || !serviceId.equals(version.getServiceId())) {
             throw BizException.paramError("版本不存在或不属于该服务");
         }
         return version;
@@ -527,7 +542,7 @@ public class DeployService {
         DeployTaskVO vo = new DeployTaskVO();
         vo.setId(task.getId());
         vo.setTaskNo(task.getTaskNo());
-        vo.setAppId(task.getAppId());
+        vo.setServiceId(task.getServiceId());
         vo.setVersionId(task.getVersionId());
         vo.setTaskType(task.getTaskType() == null ? null : task.getTaskType().name());
         vo.setTaskStatus(task.getTaskStatus() == null ? null : task.getTaskStatus().name());
@@ -538,10 +553,10 @@ public class DeployService {
         vo.setEndTime(task.getEndTime());
         vo.setCreateTime(task.getCreateTime());
 
-        App app = appMapper.selectById(task.getAppId());
+        App app = appMapper.selectById(task.getServiceId());
         if (app != null) {
-            vo.setAppCode(app.getServiceCode());
-            vo.setAppName(app.getServiceName());
+            vo.setServiceCode(app.getServiceCode());
+            vo.setServiceName(app.getServiceName());
         }
         AppVersion version = versionMapper.selectById(task.getVersionId());
         if (version != null) {

@@ -11,7 +11,7 @@ public class DeployQuery {
     private int pageNum = 1;
     private int pageSize = 20;
 
-    private Long appId;
+    private Long serviceId;
     private DeployTask.TaskStatus status;
 
     public long safePageNum() {

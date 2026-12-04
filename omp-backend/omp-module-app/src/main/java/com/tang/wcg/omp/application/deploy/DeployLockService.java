@@ -24,25 +24,26 @@ public class DeployLockService {
 
     private final StringRedisTemplate redis;
 
-    public static String key(Long serverId, Integer port) {
-        return PREFIX + serverId + ":" + port;
+    public static String key(Long serviceId, Long versionId, Long serverId, Integer port) {
+        return PREFIX + serviceId + ":" + versionId + ":" + serverId + ":" + port;
     }
 
     /** 抢占锁；已被占用时返回 false，由调用方提示「该实例有进行中的部署任务」（EX-08） */
-    public boolean acquire(Long serverId, Integer port) {
-        Boolean ok = redis.opsForValue().setIfAbsent(key(serverId, port), "1", TTL_MINUTES, TimeUnit.MINUTES);
+    public boolean acquire(Long serviceId, Long versionId, Long serverId, Integer port) {
+        Boolean ok = redis.opsForValue().setIfAbsent(key(serviceId, versionId, serverId, port), "1",
+                TTL_MINUTES, TimeUnit.MINUTES);
         return Boolean.TRUE.equals(ok);
     }
 
-    public void release(Long serverId, Integer port) {
-        redis.delete(key(serverId, port));
+    public void release(Long serviceId, Long versionId, Long serverId, Integer port) {
+        redis.delete(key(serviceId, versionId, serverId, port));
     }
 
     /** 任务结束后按任务项释放锁 */
     public void release(DeployTask task, List<DeployItem> items) {
         for (DeployItem item : items) {
             try {
-                release(item.getServerId(), item.getPort());
+                release(task.getServiceId(), task.getVersionId(), item.getServerId(), item.getPort());
             } catch (Exception e) {
                 log.warn("释放部署锁失败 taskId={} serverId={} port={}：{}",
                         task.getId(), item.getServerId(), item.getPort(), e.getMessage());

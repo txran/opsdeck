@@ -20,7 +20,7 @@ public class DeployTask extends BaseEntity {
     /** 任务编号，展示用 */
     private String taskNo;
 
-    private Long appId;
+    private Long serviceId;
 
     /** 目标版本 ID */
     private Long versionId;

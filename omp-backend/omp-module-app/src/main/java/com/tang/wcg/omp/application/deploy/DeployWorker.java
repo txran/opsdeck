@@ -108,7 +108,7 @@ public class DeployWorker {
     private boolean processItem(DeployTask task, DeployItem item) {
         AppInstance instance = instanceMapper.selectById(item.getInstanceId());
         Server server = serverMapper.selectById(item.getServerId());
-        App app = appMapper.selectById(task.getAppId());
+        App app = appMapper.selectById(task.getServiceId());
         AppVersion version = versionMapper.selectById(task.getVersionId());
         if (instance == null || server == null || app == null || version == null) {
             failItem(item, "任务数据不完整，实例或版本已被删除");
@@ -200,7 +200,7 @@ public class DeployWorker {
             done.setEndTime(LocalDateTime.now().withNano(0));
             itemMapper.updateById(done);
 
-            releaseService.record(task.getAppId(), instance.getId(), version.getId(),
+            releaseService.record(task.getServiceId(), instance.getId(), version.getId(),
                     task.getTaskType() == DeployTask.TaskType.ROLLBACK
                             ? ReleaseRecord.ActionType.ROLLBACK : ReleaseRecord.ActionType.DEPLOY,
                     true, null);
@@ -217,7 +217,7 @@ public class DeployWorker {
             instanceMapper.updateById(update);
 
             failItem(item, reason);
-            releaseService.record(task.getAppId(), instance.getId(), task.getVersionId(),
+            releaseService.record(task.getServiceId(), instance.getId(), task.getVersionId(),
                     task.getTaskType() == DeployTask.TaskType.ROLLBACK
                             ? ReleaseRecord.ActionType.ROLLBACK : ReleaseRecord.ActionType.DEPLOY,
                     false, reason);

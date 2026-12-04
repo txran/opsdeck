@@ -13,9 +13,9 @@ public class DeployTaskVO {
 
     private Long id;
     private String taskNo;
-    private Long appId;
-    private String appCode;
-    private String appName;
+    private Long serviceId;
+    private String serviceCode;
+    private String serviceName;
     private Long versionId;
     private String versionNo;
     private String taskType;

@@ -46,7 +46,7 @@ public class DashboardService {
         long serverLost = count(serverMapper.selectCount(Wrappers.<Server>lambdaQuery()
                 .eq(Server::getOnlineStatus, OnlineStatus.LOST)));
 
-        long appTotal = count(appMapper.selectCount(Wrappers.<App>lambdaQuery()));
+        long serviceTotal = count(appMapper.selectCount(Wrappers.<App>lambdaQuery()));
         long instanceTotal = count(instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery()));
         long instanceRunning = count(instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery()
                 .eq(AppInstance::getInstStatus, AppInstance.InstanceStatus.RUNNING)));
@@ -68,7 +68,7 @@ public class DashboardService {
         abnormalQuery.setPageSize(10);
         List<AppInstanceVO> abnormalInstances = instanceService.page(abnormalQuery).getList();
 
-        return new DashboardSummary(serverTotal, serverOnline, serverOffline, serverLost, appTotal,
+        return new DashboardSummary(serverTotal, serverOnline, serverOffline, serverLost, serviceTotal,
                 instanceTotal, instanceRunning, instanceStopped, instanceAbnormal, instanceDeploying,
                 deployRunning, recentDeploys, abnormalInstances);
     }
@@ -80,7 +80,7 @@ public class DashboardService {
     /** 看板数据 */
     public record DashboardSummary(
             long serverTotal, long serverOnline, long serverOffline, long serverLost,
-            long appTotal,
+            long serviceTotal,
             long instanceTotal, long instanceRunning, long instanceStopped, long instanceAbnormal,
             long instanceDeploying,
             long deployRunning,
