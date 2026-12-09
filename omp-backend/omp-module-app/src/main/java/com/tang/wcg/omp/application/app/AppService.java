@@ -62,16 +62,16 @@ public class AppService {
         App app = getByIdOrThrow(id);
         checkCommandSafe(request.startCmdTemplate(), request.defaultJvmArgs(), request.defaultProgArgs());
 
-        App update = new App();
-        update.setId(app.getId());
-        update.setServiceName(request.serviceName());
-        update.setDefaultPort(request.defaultPort());
-        update.setStartCmdTemplate(StringUtils.hasText(request.startCmdTemplate())
-                ? request.startCmdTemplate().trim() : DEFAULT_START_CMD);
-        update.setDefaultJvmArgs(emptyToNull(request.defaultJvmArgs()));
-        update.setDefaultProgArgs(emptyToNull(request.defaultProgArgs()));
-        update.setEnvJson(emptyToNull(request.envJson()));
-        appMapper.updateById(update);
+        // updateById 会跳过 null，用户清空可选参数后保存无效；这里显式 SET，允许写回 NULL
+        appMapper.update(null, Wrappers.<App>lambdaUpdate()
+                .eq(App::getId, app.getId())
+                .set(App::getServiceName, request.serviceName())
+                .set(App::getDefaultPort, request.defaultPort())
+                .set(App::getStartCmdTemplate, StringUtils.hasText(request.startCmdTemplate())
+                        ? request.startCmdTemplate().trim() : DEFAULT_START_CMD)
+                .set(App::getDefaultJvmArgs, emptyToNull(request.defaultJvmArgs()))
+                .set(App::getDefaultProgArgs, emptyToNull(request.defaultProgArgs()))
+                .set(App::getEnvJson, emptyToNull(request.envJson())));
     }
 
     /** 删除服务：还有实例时拒绝，避免留下无法管理的进程 */
@@ -82,6 +82,11 @@ public class AppService {
         if (instances != null && instances > 0) {
             throw new BizException(AppErrorCode.INSTANCE_EXISTS,
                     "该服务下还有 " + instances + " 个实例，请先停止并删除实例后再删除服务");
+        }
+        Long versions = versionMapper.selectCount(Wrappers.<AppVersion>lambdaQuery().eq(AppVersion::getServiceId, id));
+        if (versions != null && versions > 0) {
+            throw BizException.paramError("该服务下还有 " + versions
+                    + " 个版本，请先禁用并清理文件、再删除版本记录，最后删除服务");
         }
         appMapper.deleteById(id);
         log.info("已删除服务 id={} code={}", id, app.getServiceCode());

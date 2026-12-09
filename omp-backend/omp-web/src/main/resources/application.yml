@@ -39,6 +39,11 @@ spring:
         pool:
           max-active: 16
           max-idle: 8
+  task:
+    scheduling:
+      # 探活/采集 tick 与小时聚合、指标清理分开跑，重任务不阻塞 10 秒一次的 tick
+      pool:
+        size: 3
   servlet:
     multipart:
       # 单个 jar 上限 500MB（技术设计 7.9）

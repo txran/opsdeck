@@ -12,7 +12,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 系统配置的读取、校验与保存（ADR-016）。
@@ -26,9 +25,10 @@ public class SysConfigService {
 
     private final SysConfigMapper configMapper;
 
-    private final Map<String, SysConfig> cache = new ConcurrentHashMap<>();
+    /** 整体替换而不是 clear+putAll：刷新窗口内读取方不会看到空缓存 */
+    private volatile Map<String, SysConfig> cache = Map.of();
 
-    /** 启动时加载；表不存在或读取失败会让平台启动失败，这是有意的——配置是运行前置。 */
+    /** 启动时加载；表不存在、读取失败或缺必需键都会让平台启动失败——配置是运行前置。 */
     @PostConstruct
     public void reload() {
         List<SysConfig> rows = configMapper.selectList(
@@ -37,8 +37,18 @@ public class SysConfigService {
         for (SysConfig row : rows) {
             next.put(row.getConfigKey(), row);
         }
-        cache.clear();
-        cache.putAll(next);
+        List<String> missing = SysConfigKeys.REQUIRED.stream()
+                .filter(key -> {
+                    SysConfig config = next.get(key);
+                    return config == null || config.getConfigValue() == null
+                            || config.getConfigValue().isBlank();
+                })
+                .toList();
+        if (!missing.isEmpty()) {
+            throw new IllegalStateException("系统配置缺少必需项：" + missing
+                    + "，请执行 upgrade/20261204-04-sys-config.sql");
+        }
+        cache = Map.copyOf(next);
         log.info("系统配置已加载 {} 项", next.size());
     }
 
@@ -51,15 +61,32 @@ public class SysConfigService {
     }
 
     public int getInt(String key) {
-        return Integer.parseInt(get(key).trim());
+        String raw = get(key);
+        try {
+            return Integer.parseInt(raw.trim());
+        } catch (NumberFormatException e) {
+            int fallback = SysConfigKeys.defaultInt(key);
+            log.error("配置项 {} 的值不是整数（{}），暂按默认值 {} 运行", key, raw, fallback);
+            return fallback;
+        }
     }
 
     public boolean getBool(String key) {
-        return Boolean.parseBoolean(get(key).trim());
+        String raw = get(key);
+        if ("true".equalsIgnoreCase(raw.trim())) {
+            return true;
+        }
+        if ("false".equalsIgnoreCase(raw.trim())) {
+            return false;
+        }
+        boolean fallback = SysConfigKeys.defaultBool();
+        log.error("配置项 {} 的值不是布尔值（{}），暂按默认值 {} 运行", key, raw, fallback);
+        return fallback;
     }
 
     public List<SysConfigVO> list() {
-        return cache.values().stream()
+        Map<String, SysConfig> snapshot = cache;
+        return snapshot.values().stream()
                 .sorted(Comparator.comparing(SysConfig::getId))
                 .map(config -> new SysConfigVO(config.getConfigKey(), config.getConfigValue(),
                         config.getValueType(), config.getConfigGroup(), config.getDescription(),

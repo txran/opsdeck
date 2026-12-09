@@ -209,12 +209,11 @@ public class DeployWorker {
             String reason = InstanceOperator.shorten(rootMessage(e));
             appendLog(item, "失败：" + reason);
             RecoveryAction action = recoveryAction(oldRunning, transferred, backedUp);
-            if (action != RecoveryAction.NONE) {
-                recover(task, item, server, instance, installDir, action);
-            }
+            boolean recovered = action != RecoveryAction.NONE
+                    && recover(task, item, server, instance, installDir, action);
             AppInstance update = new AppInstance();
             update.setId(instance.getId());
-            update.setInstStatus(AppInstance.InstanceStatus.DEPLOY_FAILED);
+            update.setInstStatus(statusAfterRecovery(recovered));
             instanceMapper.updateById(update);
 
             failItem(item, reason);
@@ -237,11 +236,17 @@ public class DeployWorker {
         return backedUp ? RecoveryAction.RESTORE_AND_RESTART : RecoveryAction.UNRECOVERABLE;
     }
 
-    private void recover(DeployTask task, DeployItem item, Server server, AppInstance instance,
-                         String installDir, RecoveryAction action) {
+    /** 恢复成功说明旧进程实际在跑，实例状态要回到运行中；否则保持部署失败。 */
+    static AppInstance.InstanceStatus statusAfterRecovery(boolean recovered) {
+        return recovered ? AppInstance.InstanceStatus.RUNNING : AppInstance.InstanceStatus.DEPLOY_FAILED;
+    }
+
+    /** @return true 表示旧实例已恢复并被确认存活 */
+    private boolean recover(DeployTask task, DeployItem item, Server server, AppInstance instance,
+                            String installDir, RecoveryAction action) {
         if (action == RecoveryAction.UNRECOVERABLE) {
             step(item, DeployItem.Step.RECOVER, "jar 已替换但没有可用备份，无法自动恢复");
-            return;
+            return false;
         }
         step(item, DeployItem.Step.RECOVER, "开始恢复原版本");
         try (RemoteChannel channel = channelFactory.open(server)) {
@@ -252,13 +257,13 @@ public class DeployWorker {
                 if ("MISSING".equalsIgnoreCase(restored)) {
                     // 首次部署时没有旧 jar 可回滚，不算异常，也不能覆盖掉真正的失败原因
                     step(item, DeployItem.Step.RECOVER, "没有可用备份（首次部署），跳过回滚");
-                    return;
+                    return false;
                 }
                 if (!restore.isOk() || !"OK".equalsIgnoreCase(restored)) {
                     String detail = restore.stderr() == null || restore.stderr().isBlank()
                             ? restored : InstanceOperator.shorten(restore.stderr());
                     step(item, DeployItem.Step.RECOVER, "恢复失败：" + detail);
-                    return;
+                    return false;
                 }
                 step(item, DeployItem.Step.RECOVER, "app.jar 已恢复");
             } else {
@@ -269,15 +274,11 @@ public class DeployWorker {
             operator.start(channel, instance);
             boolean alive = operator.confirmRunning(channel, installDir);
             step(item, DeployItem.Step.RECOVER, alive ? "原实例已重新启动" : "原实例重启后未检测到进程，请人工处理");
-            if (alive) {
-                AppInstance update = new AppInstance();
-                update.setId(instance.getId());
-                update.setInstStatus(AppInstance.InstanceStatus.RUNNING);
-                instanceMapper.updateById(update);
-            }
+            return alive;
         } catch (Exception e) {
             log.error("恢复原版本失败 taskId={} itemId={}", task.getId(), item.getId(), e);
             step(item, DeployItem.Step.RECOVER, "恢复过程出错：" + InstanceOperator.shorten(e.getMessage()));
+            return false;
         }
     }
 

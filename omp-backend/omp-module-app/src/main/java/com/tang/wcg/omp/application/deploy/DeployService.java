@@ -105,6 +105,8 @@ public class DeployService {
         Set<String> seen = new LinkedHashSet<>();
         List<DeployPrecheckResult.ItemResult> results = new ArrayList<>();
         long jarMb = version.getFileSize() == null ? 0 : version.getFileSize() / 1024 / 1024 + 1;
+        // 版本文件与目标无关，只查一次；REPO 模式下每次 exists 都是一次 SSH + md5sum
+        boolean versionFileExists = versionStorage.exists(version);
 
         for (DeployItemRequest item : request.items()) {
             List<String> errors = new ArrayList<>();
@@ -148,7 +150,7 @@ public class DeployService {
             if (!server.hasInstallRoot()) {
                 errors.add("请先为该服务器配置实例安装目录");
             }
-            if (!versionStorage.exists(version)) {
+            if (!versionFileExists) {
                 errors.add("版本文件不存在，请重新上传版本");
             }
             try {
@@ -439,7 +441,8 @@ public class DeployService {
         if (target.instance != null) {
             AppInstance update = new AppInstance();
             update.setId(target.instance.getId());
-            update.setVersionId(version.getId());
+            // version_id 不在这里改：部署失败并恢复旧实例时，库里必须仍指向实际运行的那一份；
+            // 新版本由 DeployWorker 在确认进程存活后写回。
             update.setInstStatus(AppInstance.InstanceStatus.DEPLOYING);
             update.setJdkPath(target.jdkPath);
             update.setStartCmd(target.startCmd);
@@ -447,7 +450,6 @@ public class DeployService {
             update.setProgArgs(target.progArgs);
             update.setEnvJson(target.envJson);
             instanceMapper.updateById(update);
-            target.instance.setVersionId(version.getId());
             return target.instance;
         }
         AppInstance instance = new AppInstance();

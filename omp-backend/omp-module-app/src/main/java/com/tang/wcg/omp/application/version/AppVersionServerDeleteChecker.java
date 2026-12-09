@@ -1,6 +1,5 @@
 package com.tang.wcg.omp.application.version;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tang.wcg.omp.server.manage.ServerDeleteChecker;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -21,11 +20,11 @@ public class AppVersionServerDeleteChecker implements ServerDeleteChecker {
 
     @Override
     public Optional<String> blockReason(Long serverId) {
-        Long count = versionMapper.selectCount(Wrappers.<AppVersion>lambdaQuery()
-                .eq(AppVersion::getStorageServerId, serverId));
+        Long count = versionMapper.countByStorageServerIncludingDeleted(serverId);
         if (count != null && count > 0) {
             return Optional.of("该服务器是版本库，仍有 " + count
-                    + " 个版本文件存放在这里；请先清理这些文件并切换版本库后再删除服务器");
+                    + " 条版本记录（含已删除记录）指向这里；请先清理物理文件、删除版本记录，"
+                    + "已删除记录留下的文件需在版本库服务器上手工清理后再删除服务器");
         }
         return Optional.empty();
     }

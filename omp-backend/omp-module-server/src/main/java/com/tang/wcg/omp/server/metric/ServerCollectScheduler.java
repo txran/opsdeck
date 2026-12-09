@@ -2,6 +2,7 @@ package com.tang.wcg.omp.server.metric;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tang.wcg.omp.common.concurrent.RoundGate;
+import com.tang.wcg.omp.common.concurrent.ScheduledTaskLock;
 import com.tang.wcg.omp.common.config.ExecutorConfig;
 import com.tang.wcg.omp.server.channel.RemoteChannel;
 import com.tang.wcg.omp.server.channel.RemoteChannelFactory;
@@ -16,6 +17,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -40,6 +42,7 @@ public class ServerCollectScheduler {
     private final MetricService metricService;
     private final SysConfigService sysConfigService;
     private final ThreadPoolTaskExecutor executor;
+    private final ScheduledTaskLock taskLock;
     private final RoundGate gate = new RoundGate();
     private volatile long lastRunAt;
 
@@ -47,12 +50,14 @@ public class ServerCollectScheduler {
                                   RemoteChannelFactory channelFactory,
                                   MetricService metricService,
                                   SysConfigService sysConfigService,
-                                  @Qualifier(ExecutorConfig.REMOTE_JOB_EXECUTOR) ThreadPoolTaskExecutor executor) {
+                                  @Qualifier(ExecutorConfig.REMOTE_JOB_EXECUTOR) ThreadPoolTaskExecutor executor,
+                                  ScheduledTaskLock taskLock) {
         this.serverMapper = serverMapper;
         this.channelFactory = channelFactory;
         this.metricService = metricService;
         this.sysConfigService = sysConfigService;
         this.executor = executor;
+        this.taskLock = taskLock;
     }
 
     @Scheduled(initialDelay = 15_000, fixedDelay = TICK_MS)
@@ -63,6 +68,9 @@ public class ServerCollectScheduler {
         int interval = Math.max(10, sysConfigService.getInt(SysConfigKeys.METRIC_COLLECT_INTERVAL_SEC));
         long now = System.currentTimeMillis();
         if (now - lastRunAt < interval * 1000L) {
+            return;
+        }
+        if (!taskLock.tryAcquire("metric-collect", Duration.ofSeconds(interval))) {
             return;
         }
         List<Server> servers = serverMapper.selectList(Wrappers.<Server>lambdaQuery()
@@ -106,6 +114,9 @@ public class ServerCollectScheduler {
     /** 每小时第 5 分钟聚合上一个小时 */
     @Scheduled(cron = "0 5 * * * ?")
     public void aggregateLastHour() {
+        if (!taskLock.tryAcquire("metric-aggregate", Duration.ofMinutes(30))) {
+            return;
+        }
         LocalDateTime lastHour = LocalDateTime.now().minusHours(1).truncatedTo(ChronoUnit.HOURS);
         try {
             metricService.aggregateHour(lastHour);
@@ -117,6 +128,9 @@ public class ServerCollectScheduler {
     /** 每天 02:10 清理原始值 */
     @Scheduled(cron = "0 10 2 * * ?")
     public void cleanupRaw() {
+        if (!taskLock.tryAcquire("metric-cleanup-raw", Duration.ofHours(2))) {
+            return;
+        }
         try {
             metricService.cleanupRaw();
         } catch (Exception e) {
@@ -127,6 +141,9 @@ public class ServerCollectScheduler {
     /** 每天 02:20 清理小时聚合 */
     @Scheduled(cron = "0 20 2 * * ?")
     public void cleanupHourly() {
+        if (!taskLock.tryAcquire("metric-cleanup-hourly", Duration.ofHours(1))) {
+            return;
+        }
         try {
             metricService.cleanupHourly();
         } catch (Exception e) {

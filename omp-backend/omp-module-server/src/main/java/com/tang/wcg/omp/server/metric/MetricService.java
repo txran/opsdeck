@@ -78,14 +78,22 @@ public class MetricService {
         }
         Map<Long, MetricLatest> result = new HashMap<>();
         List<Long> missing = new ArrayList<>();
-        for (Long serverId : serverIds) {
-            String json = redis.opsForValue().get(LATEST_KEY_PREFIX + serverId);
-            MetricLatest latest = parseLatest(json);
-            if (latest != null) {
-                result.put(serverId, latest);
-            } else {
-                missing.add(serverId);
+        try {
+            for (Long serverId : serverIds) {
+                String json = redis.opsForValue().get(LATEST_KEY_PREFIX + serverId);
+                MetricLatest latest = parseLatest(json);
+                if (latest != null) {
+                    result.put(serverId, latest);
+                } else {
+                    missing.add(serverId);
+                }
             }
+        } catch (Exception e) {
+            // 缓存只是加速层：Redis 故障时回退查库，不能让列表/看板整体不可用
+            log.warn("读取最新指标缓存失败，回退数据库：{}", e.getMessage());
+            result.clear();
+            missing.clear();
+            missing.addAll(serverIds);
         }
         if (!missing.isEmpty()) {
             List<ServerMetric> rows = metricMapper.selectList(Wrappers.<ServerMetric>query()

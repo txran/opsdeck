@@ -24,6 +24,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 /**
  * Agent 接入（技术设计 7.2，ADR-005）。
@@ -47,6 +48,7 @@ public class AgentService {
             Long.class);
 
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final Pattern HOST_PATTERN = Pattern.compile("[A-Za-z0-9._:%\\-\\[\\]]{1,255}");
 
     private final ServerMapper serverMapper;
     private final StringRedisTemplate redis;
@@ -87,7 +89,7 @@ public class AgentService {
 
         String agentId = UUID.randomUUID().toString();
         String token = agentId + TOKEN_SEPARATOR + randomToken();
-        String hostIp = hasText(request.hostIp()) ? request.hostIp().trim() : remoteAddr;
+        String hostIp = safeHost(hasText(request.hostIp()) ? request.hostIp().trim() : remoteAddr);
         int port = request.port() == null ? DEFAULT_AGENT_PORT : request.port();
         if (port < 1 || port > 65535) {
             throw BizException.paramError("Agent 监听端口必须在 1~65535 之间");
@@ -132,7 +134,7 @@ public class AgentService {
         Server update = new Server();
         update.setId(server.getId());
         if (hasText(request.hostIp())) {
-            update.setHostIp(request.hostIp().trim());
+            update.setHostIp(safeHost(request.hostIp().trim()));
         }
         if (request.port() != null && request.port() >= 1 && request.port() <= 65535) {
             update.setAccessPort(request.port());
@@ -242,5 +244,13 @@ public class AgentService {
 
     private static boolean hasText(String text) {
         return text != null && !text.isBlank();
+    }
+
+    /** hostIp 会拼进 http://{host}:{port}，不能让 / @ ? 等字符改变 URL 目标。 */
+    private static String safeHost(String host) {
+        if (host == null || !HOST_PATTERN.matcher(host).matches()) {
+            throw BizException.paramError("hostIp 格式不正确，只能包含 IP 或主机名字符");
+        }
+        return host;
     }
 }

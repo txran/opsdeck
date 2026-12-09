@@ -1,8 +1,10 @@
 package com.tang.wcg.omp.agent;
 
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 /**
  * Agent 的本地状态：注册后拿到的 agentId 与令牌。
@@ -43,16 +45,45 @@ public final class AgentState {
     }
 
     public void save(Path file) throws IOException {
-        Files.createDirectories(file.getParent());
+        Path target = file.toAbsolutePath();
+        Path parent = target.getParent();
+        Files.createDirectories(parent);
         String content = "agentId=" + nullToEmpty(agentId) + "\n"
                 + "token=" + nullToEmpty(token) + "\n";
-        Files.writeString(file, content);
-        // 令牌属于敏感信息，只给属主读写
+        // 先写临时文件再原子替换：进程在写盘中途被杀时，旧 state 仍然完整可读
+        Path temp = Files.createTempFile(parent, target.getFileName().toString(), ".tmp");
         try {
-            Files.setPosixFilePermissions(file,
-                    java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
-        } catch (Exception ignored) {
-            // 非 POSIX 文件系统忽略
+            Files.writeString(temp, content);
+            // 令牌属于敏感信息，只给属主读写
+            try {
+                Files.setPosixFilePermissions(temp,
+                        java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+            } catch (Exception ignored) {
+                // 非 POSIX 文件系统忽略
+            }
+            try {
+                Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+
+    /**
+     * 内存与磁盘一起替换令牌。写盘失败时回滚内存，避免 Agent 认新令牌而平台库还是旧的。
+     */
+    public boolean replaceToken(Path file, String newToken) {
+        String oldToken = token;
+        update(agentId, newToken);
+        try {
+            save(file);
+            return true;
+        } catch (IOException e) {
+            update(agentId, oldToken);
+            Log.warn("写入令牌失败，已回滚：" + e.getMessage());
+            return false;
         }
     }
 

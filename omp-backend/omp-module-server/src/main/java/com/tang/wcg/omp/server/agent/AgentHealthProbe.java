@@ -2,6 +2,7 @@ package com.tang.wcg.omp.server.agent;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tang.wcg.omp.common.concurrent.RoundGate;
+import com.tang.wcg.omp.common.concurrent.ScheduledTaskLock;
 import com.tang.wcg.omp.common.config.ExecutorConfig;
 import com.tang.wcg.omp.server.channel.RemoteChannel;
 import com.tang.wcg.omp.server.channel.RemoteChannelFactory;
@@ -17,6 +18,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -40,6 +42,7 @@ public class AgentHealthProbe {
     private final AgentHttpClient agentHttpClient;
     private final SysConfigService sysConfigService;
     private final ThreadPoolTaskExecutor executor;
+    private final ScheduledTaskLock taskLock;
 
     private final RoundGate gate = new RoundGate();
     private volatile long lastRunAt;
@@ -48,12 +51,14 @@ public class AgentHealthProbe {
                             RemoteChannelFactory channelFactory,
                             AgentHttpClient agentHttpClient,
                             SysConfigService sysConfigService,
-                            @Qualifier(ExecutorConfig.REMOTE_JOB_EXECUTOR) ThreadPoolTaskExecutor executor) {
+                            @Qualifier(ExecutorConfig.REMOTE_JOB_EXECUTOR) ThreadPoolTaskExecutor executor,
+                            ScheduledTaskLock taskLock) {
         this.serverMapper = serverMapper;
         this.channelFactory = channelFactory;
         this.agentHttpClient = agentHttpClient;
         this.sysConfigService = sysConfigService;
         this.executor = executor;
+        this.taskLock = taskLock;
     }
 
     @Scheduled(initialDelay = 30_000, fixedDelay = TICK_MS)
@@ -61,6 +66,9 @@ public class AgentHealthProbe {
         int interval = Math.max(10, sysConfigService.getInt(SysConfigKeys.SERVER_PROBE_INTERVAL_SEC));
         long now = System.currentTimeMillis();
         if (now - lastRunAt < interval * 1000L) {
+            return;
+        }
+        if (!taskLock.tryAcquire("server-probe", Duration.ofSeconds(interval))) {
             return;
         }
         List<Server> servers = serverMapper.selectList(Wrappers.<Server>lambdaQuery());

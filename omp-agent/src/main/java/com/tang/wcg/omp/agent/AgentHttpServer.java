@@ -1,5 +1,6 @@
 package com.tang.wcg.omp.agent;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -138,8 +139,10 @@ public final class AgentHttpServer {
             sendError(exchange, 400, "缺少 token");
             return;
         }
-        state.update(state.agentId(), newToken);
-        state.save(config.stateFile());
+        if (!state.replaceToken(config.stateFile(), newToken)) {
+            sendError(exchange, 500, "令牌写入失败，未生效");
+            return;
+        }
         ObjectNode result = JSON.createObjectNode();
         result.put("ok", true);
         sendJson(exchange, 200, result);
@@ -164,6 +167,12 @@ public final class AgentHttpServer {
             }
             JsonNode body = readBody ? readJsonBody(exchange) : JSON.createObjectNode();
             handler.handle(exchange, body);
+        } catch (JsonProcessingException e) {
+            try {
+                sendError(exchange, 400, "请求体不是合法 JSON");
+            } catch (IOException ignored) {
+                // 连接可能已断开
+            }
         } catch (Exception e) {
             Log.warn("HTTP 请求处理失败：" + e.getMessage());
             try {

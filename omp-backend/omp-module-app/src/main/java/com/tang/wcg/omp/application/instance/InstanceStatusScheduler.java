@@ -1,6 +1,7 @@
 package com.tang.wcg.omp.application.instance;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.tang.wcg.omp.common.concurrent.ScheduledTaskLock;
 import com.tang.wcg.omp.common.config.ExecutorConfig;
 import com.tang.wcg.omp.server.channel.ExecResult;
 import com.tang.wcg.omp.server.channel.RemoteChannel;
@@ -14,6 +15,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,8 +25,8 @@ import java.util.stream.Collectors;
 /**
  * 实例状态巡检（技术设计 7.7）。
  * <p>
- * SSH 模式每 30 秒一轮，每台服务器只发一条命令检查它上面所有实例，避免 500 个实例跑 500 条命令。
- * Agent 模式不走这里：心跳已经带了进程存活结果。
+ * 每 30 秒一轮，每台服务器只发一条命令检查它上面所有实例，避免 500 个实例跑 500 条命令。
+ * SSH 与 Agent 接入都走这里：RemoteChannelFactory 会按服务器的接入方式选择通道。
  * <p>
  * 有人在服务器上手工杀了进程，状态会在一个巡检周期内变成「异常退出」并写发布记录。
  */
@@ -37,22 +39,28 @@ public class InstanceStatusScheduler {
     private final RemoteChannelFactory channelFactory;
     private final InstanceService instanceService;
     private final ThreadPoolTaskExecutor executor;
+    private final ScheduledTaskLock taskLock;
     private final AtomicBoolean running = new AtomicBoolean(false);
 
     public InstanceStatusScheduler(AppInstanceMapper instanceMapper,
                                    ServerMapper serverMapper,
                                    RemoteChannelFactory channelFactory,
                                    InstanceService instanceService,
-                                   @Qualifier(ExecutorConfig.REMOTE_JOB_EXECUTOR) ThreadPoolTaskExecutor executor) {
+                                   @Qualifier(ExecutorConfig.REMOTE_JOB_EXECUTOR) ThreadPoolTaskExecutor executor,
+                                   ScheduledTaskLock taskLock) {
         this.instanceMapper = instanceMapper;
         this.serverMapper = serverMapper;
         this.channelFactory = channelFactory;
         this.instanceService = instanceService;
         this.executor = executor;
+        this.taskLock = taskLock;
     }
 
     @Scheduled(initialDelay = 20_000, fixedDelay = 30_000)
     public void check() {
+        if (!taskLock.tryAcquire("instance-status", Duration.ofSeconds(30))) {
+            return;
+        }
         if (!running.compareAndSet(false, true)) {
             return;
         }

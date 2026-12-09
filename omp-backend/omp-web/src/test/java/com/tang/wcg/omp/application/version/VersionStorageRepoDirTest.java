@@ -33,6 +33,7 @@ class VersionStorageRepoDirTest {
 
         ServerService serverService = mock(ServerService.class);
         when(serverService.findRepoServer()).thenReturn(repo);
+        when(serverService.getByIdOrThrow(1L)).thenReturn(repo);
 
         RemoteChannel channel = new RecordingChannel();
         RemoteChannelFactory channelFactory = mock(RemoteChannelFactory.class);
@@ -46,7 +47,8 @@ class VersionStorageRepoDirTest {
         MockMultipartFile file = new MockMultipartFile("file", "repo.jar",
                 "application/java-archive", "R".getBytes(StandardCharsets.UTF_8));
 
-        storage.store(file, app, "1.2.0", 1);
+        VersionStorage.StagedFile staged = storage.stage(file);
+        storage.promote(staged, "repo-e2e/repo-e2e-1.2.0-1.jar");
 
         List<RemoteCommand> commands = ((RecordingChannel) channel).commands;
         int dirIndex = -1;

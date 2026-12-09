@@ -164,17 +164,22 @@ public class InstanceService {
         AppService.checkOne(request.jvmArgs());
         AppService.checkOne(request.progArgs());
 
-        AppInstance update = new AppInstance();
-        update.setId(id);
+        // 显式 SET 才能把可选参数清空；updateById 会跳过 null 字段
+        var update = Wrappers.<AppInstance>lambdaUpdate()
+                .eq(AppInstance::getId, id)
+                .set(AppInstance::getStartCmd,
+                        StringUtils.hasText(request.startCmd()) ? request.startCmd().trim() : null)
+                .set(AppInstance::getJvmArgs,
+                        StringUtils.hasText(request.jvmArgs()) ? request.jvmArgs().trim() : null)
+                .set(AppInstance::getProgArgs,
+                        StringUtils.hasText(request.progArgs()) ? request.progArgs().trim() : null)
+                .set(AppInstance::getEnvJson,
+                        StringUtils.hasText(request.envJson()) ? request.envJson().trim() : null);
         if (StringUtils.hasText(request.jdkPath())) {
             Server server = getServer(instance.getServerId());
-            update.setJdkPath(jdkResolver.resolve(server, request.jdkPath()));
+            update.set(AppInstance::getJdkPath, jdkResolver.resolve(server, request.jdkPath()));
         }
-        update.setStartCmd(StringUtils.hasText(request.startCmd()) ? request.startCmd().trim() : null);
-        update.setJvmArgs(StringUtils.hasText(request.jvmArgs()) ? request.jvmArgs().trim() : null);
-        update.setProgArgs(StringUtils.hasText(request.progArgs()) ? request.progArgs().trim() : null);
-        update.setEnvJson(StringUtils.hasText(request.envJson()) ? request.envJson().trim() : null);
-        instanceMapper.updateById(update);
+        instanceMapper.update(null, update);
     }
 
     // ---------------- 启停 ----------------

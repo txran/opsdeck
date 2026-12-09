@@ -28,7 +28,7 @@ class AgentHealthProbeTest {
     @Test
     void probeUpdatesDoNotTouchUpdateTimeColumn() {
         ServerMapper serverMapper = mock(ServerMapper.class);
-        AgentHealthProbe probe = new AgentHealthProbe(serverMapper, null, null, null, null);
+        AgentHealthProbe probe = new AgentHealthProbe(serverMapper, null, null, null, null, null);
         Server server = new Server();
         server.setId(10L);
         server.setServerName("probe");

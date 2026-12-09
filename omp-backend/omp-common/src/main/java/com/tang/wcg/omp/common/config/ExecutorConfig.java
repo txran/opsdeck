@@ -18,7 +18,6 @@ public class ExecutorConfig {
     public static final String DEPLOY_TASK_EXECUTOR = "deployTaskExecutor";
     public static final String INSTANCE_OP_EXECUTOR = "instanceOpExecutor";
     public static final String REMOTE_JOB_EXECUTOR = "remoteJobExecutor";
-    public static final String AGENT_FILE_EXECUTOR = "agentFileExecutor";
 
     /** 部署任务：同时 5 个（PRD NFR-02） */
     @Bean(DEPLOY_TASK_EXECUTOR)
@@ -36,12 +35,6 @@ public class ExecutorConfig {
     @Bean(REMOTE_JOB_EXECUTOR)
     public ThreadPoolTaskExecutor remoteJobExecutor() {
         return build("omp-remote-", 16, 500);
-    }
-
-    /** Agent 下载 jar 时的传输（流式，仅占连接） */
-    @Bean(AGENT_FILE_EXECUTOR)
-    public ThreadPoolTaskExecutor agentFileExecutor() {
-        return build("omp-agent-file-", 4, 50);
     }
 
     private static ThreadPoolTaskExecutor build(String prefix, int size, int queueCapacity) {

@@ -4,7 +4,9 @@ import com.tang.wcg.omp.application.version.AppVersion;
 import com.tang.wcg.omp.application.version.AppVersionService;
 import com.tang.wcg.omp.application.version.AppVersionVO;
 import com.tang.wcg.omp.common.result.Result;
+import java.nio.charset.StandardCharsets;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -64,12 +66,16 @@ public class VersionController {
 
     @GetMapping("/download")
     public ResponseEntity<StreamingResponseBody> download(@RequestParam Long versionId) {
+        // 必须在提交响应头之前确认文件存在，否则会先发 200 再返回 0 字节
+        if (!versionService.exists(versionId)) {
+            return ResponseEntity.notFound().build();
+        }
         AppVersion version = versionService.getByIdOrThrow(versionId);
-        String fileName = version.getFileName() == null ? "version.jar" : version.getFileName()
-                .replace("\r", "").replace("\n", "").replace("\"", "");
+        String fileName = version.getFileName() == null ? "version.jar" : version.getFileName();
         StreamingResponseBody body = out -> versionService.download(versionId, out);
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + fileName + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(fileName, StandardCharsets.UTF_8).build().toString())
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .body(body);
     }
