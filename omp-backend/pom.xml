@@ -23,12 +23,13 @@
           omp-web      总项目：只做模块集成 + 提供 Controller，不含业务逻辑
           omp-module-* 功能模块：Service / Mapper / Entity / VO，只到 Service 层，不暴露 HTTP
           omp-common   公共：返回结构、异常、加解密、MyBatis 基类、线程池
-        依赖方向：omp-web → omp-module-app → omp-module-server → omp-common
+        依赖方向：omp-web → omp-module-app → omp-module-server → omp-module-system → omp-common
         业务模块之间、以及业务模块对 web 模块，都不得反向引用。
         Agent（omp-agent）是独立工程，不在本反应堆内。
     -->
     <modules>
         <module>omp-common</module>
+        <module>omp-module-system</module>
         <module>omp-module-server</module>
         <module>omp-module-app</module>
         <module>omp-web</module>
@@ -60,6 +61,11 @@
             <dependency>
                 <groupId>com.tang.wcg</groupId>
                 <artifactId>omp-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.tang.wcg</groupId>
+                <artifactId>omp-module-system</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
