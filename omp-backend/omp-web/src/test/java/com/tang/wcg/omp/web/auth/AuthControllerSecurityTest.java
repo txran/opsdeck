@@ -1,0 +1,73 @@
+package com.tang.wcg.omp.web.auth;
+
+import com.tang.wcg.omp.common.config.OmpProperties;
+import com.tang.wcg.omp.system.auth.AuthService;
+import com.tang.wcg.omp.system.auth.LoginResult;
+import com.tang.wcg.omp.web.config.RestAccessDeniedHandler;
+import com.tang.wcg.omp.web.config.RestAuthenticationEntryPoint;
+import com.tang.wcg.omp.web.config.SecurityConfig;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.session.FindByIndexNameSessionRepository;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(AuthController.class)
+@AutoConfigureMockMvc
+@Import({SecurityConfig.class, RestAuthenticationEntryPoint.class,
+        RestAccessDeniedHandler.class, AuthControllerSecurityTest.PropertiesConfig.class})
+class AuthControllerSecurityTest {
+
+    @TestConfiguration
+    static class PropertiesConfig {
+        @Bean
+        OmpProperties ompProperties() {
+            return new OmpProperties();
+        }
+    }
+
+    @Autowired
+    private MockMvc mvc;
+
+    @MockBean
+    private AuthService authService;
+
+    @MockBean
+    private FindByIndexNameSessionRepository<?> sessionRepository;
+
+    @Test
+    void unauthenticated_request_returns_401_json() throws Exception {
+        mvc.perform(get("/api/server/page"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40100));
+    }
+
+    @Test
+    void login_is_permit_all() throws Exception {
+        when(authService.login(any(), any()))
+                .thenReturn(new LoginResult(true, "token", List.of(), null, null));
+
+        mvc.perform(post("/api/auth/login")
+                        .contentType(APPLICATION_JSON)
+                        .content("""
+                                {"username":"admin","passwordCipher":"cipher","timestamp":1,"nonce":"n"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+    }
+}

@@ -24,11 +24,31 @@
             <groupId>com.tang.wcg</groupId>
             <artifactId>omp-module-server</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.tang.wcg</groupId>
+            <artifactId>omp-module-system</artifactId>
+        </dependency>
+
+        <!-- 认证与授权 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.session</groupId>
+            <artifactId>spring-session-data-redis</artifactId>
+        </dependency>
 
         <!-- 运行期监控，仅开放 /actuator/health 且只监听本机 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
         </dependency>
 
         <dependency>
