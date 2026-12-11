@@ -9,7 +9,8 @@ import { ElMessage } from 'element-plus'
  */
 const request = axios.create({
   baseURL: '/api',
-  timeout: 30000
+  timeout: 30000,
+  withCredentials: true
 })
 
 /** 上传 jar 单独用更长的超时（技术设计 9.4：默认 30 秒，上传 10 分钟） */
@@ -30,6 +31,17 @@ request.interceptors.response.use(
     return body
   },
   (error) => {
+    const status = error?.response?.status
+    if (status === 401) {
+      if (!window.location.pathname.startsWith('/login')) {
+        window.location.assign('/login')
+      }
+      return Promise.reject(error)
+    }
+    if (status === 403) {
+      ElMessage.error('无权限访问')
+      return Promise.reject(error)
+    }
     const message = error?.response?.data?.message || error.message || '网络异常'
     ElMessage.error(message)
     return Promise.reject(error)

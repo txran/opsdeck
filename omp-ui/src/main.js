@@ -6,6 +6,7 @@ import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import 'element-plus/dist/index.css'
 import App from './App.vue'
 import router from './router'
+import permission from './directives/permission'
 import './styles/index.css'
 
 const app = createApp(App)
@@ -15,6 +16,7 @@ for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
 }
 
 app.use(createPinia())
+app.directive('perm', permission)
 app.use(router)
 app.use(ElementPlus, { locale: zhCn })
 app.mount('#app')
