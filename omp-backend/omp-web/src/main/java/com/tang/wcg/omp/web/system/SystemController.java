@@ -9,6 +9,7 @@ import com.tang.wcg.omp.system.config.SysConfigVO;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -88,12 +89,14 @@ public class SystemController {
 
     /** 系统设置读取：采集开关、间隔、保留天数、探活间隔（ADR-016） */
     @GetMapping("/config")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public Result<List<SysConfigVO>> config() {
         return Result.ok(sysConfigService.list());
     }
 
     /** 系统设置保存：批量提交，写入后热生效 */
     @PostMapping("/config/update")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public Result<Void> updateConfig(@RequestBody ConfigUpdateRequest request) {
         sysConfigService.update(request == null ? null : request.items());
         return Result.ok();

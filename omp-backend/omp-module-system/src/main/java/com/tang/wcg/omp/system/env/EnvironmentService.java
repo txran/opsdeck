@@ -23,6 +23,13 @@ public class EnvironmentService {
     private final DepartmentService departmentService;
     private final List<EnvironmentReferenceChecker> referenceCheckers;
 
+    public List<Environment> listAll() {
+        return envMapper.selectList(Wrappers.<Environment>lambdaQuery()
+                .orderByAsc(Environment::getDepartmentId)
+                .orderByAsc(Environment::getSort)
+                .orderByAsc(Environment::getId));
+    }
+
     public List<Environment> listByDepartment(Long departmentId) {
         return envMapper.selectList(Wrappers.<Environment>lambdaQuery()
                 .eq(Environment::getDepartmentId, departmentId)

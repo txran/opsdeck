@@ -4,6 +4,7 @@ import com.tang.wcg.omp.application.instance.AppInstanceVO;
 import com.tang.wcg.omp.application.instance.InstanceService;
 import com.tang.wcg.omp.common.result.Result;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -18,6 +19,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/server")
 @RequiredArgsConstructor
+@PreAuthorize("hasAuthority('server:query')")
 public class ServerInstanceController {
 
     private final InstanceService instanceService;

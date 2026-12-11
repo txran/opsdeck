@@ -11,6 +11,7 @@ import com.tang.wcg.omp.common.result.PageResult;
 import com.tang.wcg.omp.common.result.Result;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -30,6 +31,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/instance")
 @RequiredArgsConstructor
+@PreAuthorize("hasAuthority('instance:query')")
 public class InstanceController {
 
     private final InstanceService instanceService;
@@ -59,6 +61,7 @@ public class InstanceController {
     }
 
     @PostMapping("/updateConfig")
+    @PreAuthorize("hasAuthority('instance:update')")
     public Result<Void> updateConfig(@RequestParam Long instanceId,
                                      @RequestBody InstanceConfigRequest request) {
         instanceService.updateConfig(instanceId, request);
@@ -83,29 +86,34 @@ public class InstanceController {
     }
 
     @PostMapping("/start")
+    @PreAuthorize("hasAuthority('instance:start')")
     public Result<Void> start(@RequestParam Long instanceId) {
         instanceService.start(instanceId);
         return Result.ok();
     }
 
     @PostMapping("/stop")
+    @PreAuthorize("hasAuthority('instance:stop')")
     public Result<Void> stop(@RequestParam Long instanceId) {
         instanceService.stop(instanceId);
         return Result.ok();
     }
 
     @PostMapping("/restart")
+    @PreAuthorize("hasAuthority('instance:start') or hasAuthority('instance:stop')")
     public Result<Void> restart(@RequestParam Long instanceId) {
         instanceService.restart(instanceId);
         return Result.ok();
     }
 
     @PostMapping("/batchStartStop")
+    @PreAuthorize("hasAuthority('instance:start') or hasAuthority('instance:stop')")
     public Result<InstanceService.BatchResult> batch(@RequestBody BatchRequest request) {
         return Result.ok(instanceService.batch(request.action(), request.instanceIds()));
     }
 
     @PostMapping("/adopt")
+    @PreAuthorize("hasAuthority('server:adopt')")
     public Result<String> adopt(@Valid @RequestBody InstanceAdoptRequest request) {
         return Result.ok(String.valueOf(instanceService.adopt(request)));
     }
@@ -116,6 +124,7 @@ public class InstanceController {
     }
 
     @PostMapping("/rollback")
+    @PreAuthorize("hasAuthority('deploy:rollback')")
     public Result<String> rollback(@RequestBody RollbackRequest request) {
         return Result.ok(String.valueOf(deployService.rollback(request.instanceId(), request.versionId())));
     }

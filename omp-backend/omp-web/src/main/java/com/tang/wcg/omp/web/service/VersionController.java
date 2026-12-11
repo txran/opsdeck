@@ -6,6 +6,7 @@ import com.tang.wcg.omp.application.version.AppVersionVO;
 import com.tang.wcg.omp.common.result.Result;
 import java.nio.charset.StandardCharsets;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -28,11 +29,13 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/service/version")
 @RequiredArgsConstructor
+@PreAuthorize("hasAuthority('service:query')")
 public class VersionController {
 
     private final AppVersionService versionService;
 
     @PostMapping("/upload")
+    @PreAuthorize("hasAuthority('version:upload')")
     public Result<String> upload(@RequestParam Long serviceId,
                                  @RequestParam String versionNo,
                                  @RequestParam(required = false) String changeNote,
@@ -46,12 +49,14 @@ public class VersionController {
     }
 
     @PostMapping("/setEnabled")
+    @PreAuthorize("hasAuthority('version:enable') or hasAuthority('version:disable')")
     public Result<Void> setEnabled(@RequestParam Long versionId, @RequestParam boolean enabled) {
         versionService.setEnabled(versionId, enabled);
         return Result.ok();
     }
 
     @PostMapping("/delete")
+    @PreAuthorize("hasAuthority('version:clean')")
     public Result<Void> delete(@RequestParam Long versionId) {
         versionService.delete(versionId);
         return Result.ok();
@@ -59,12 +64,14 @@ public class VersionController {
 
     /** 显式清理物理文件；仅禁用版本可清理（PRD FR-08） */
     @PostMapping("/cleanFile")
+    @PreAuthorize("hasAuthority('version:clean')")
     public Result<Void> cleanFile(@RequestParam Long versionId) {
         versionService.cleanFile(versionId);
         return Result.ok();
     }
 
     @GetMapping("/download")
+    @PreAuthorize("hasAuthority('version:download')")
     public ResponseEntity<StreamingResponseBody> download(@RequestParam Long versionId) {
         // 必须在提交响应头之前确认文件存在，否则会先发 200 再返回 0 字节
         if (!versionService.exists(versionId)) {

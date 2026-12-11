@@ -9,6 +9,7 @@ import com.tang.wcg.omp.common.result.PageResult;
 import com.tang.wcg.omp.common.result.Result;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -26,22 +27,26 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/service")
 @RequiredArgsConstructor
+@PreAuthorize("hasAuthority('service:query')")
 public class ServiceController {
 
     private final AppService appService;
 
     @PostMapping("/create")
+    @PreAuthorize("hasAuthority('service:create')")
     public Result<String> create(@Valid @RequestBody AppCreateRequest request) {
         return Result.ok(String.valueOf(appService.create(request)));
     }
 
     @PostMapping("/update")
+    @PreAuthorize("hasAuthority('service:update')")
     public Result<Void> update(@RequestParam Long id, @Valid @RequestBody AppUpdateRequest request) {
         appService.update(id, request);
         return Result.ok();
     }
 
     @PostMapping("/delete")
+    @PreAuthorize("hasAuthority('service:delete')")
     public Result<Void> delete(@RequestParam Long id) {
         appService.delete(id);
         return Result.ok();

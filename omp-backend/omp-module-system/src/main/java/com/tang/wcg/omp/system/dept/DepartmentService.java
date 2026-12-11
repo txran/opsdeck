@@ -122,6 +122,38 @@ public class DepartmentService {
                 .orderByAsc(Department::getId));
     }
 
+    public List<DeptVO> tree() {
+        List<Department> all = listAll();
+        Map<Long, DeptVO> nodes = new HashMap<>();
+        for (Department dept : all) {
+            nodes.put(dept.getId(), toVO(dept));
+        }
+        List<DeptVO> roots = new ArrayList<>();
+        for (Department dept : all) {
+            DeptVO node = nodes.get(dept.getId());
+            if (dept.getParentId() == null) {
+                roots.add(node);
+            } else {
+                DeptVO parent = nodes.get(dept.getParentId());
+                if (parent != null) {
+                    parent.getChildren().add(node);
+                }
+            }
+        }
+        return roots;
+    }
+
+    private DeptVO toVO(Department dept) {
+        DeptVO vo = new DeptVO();
+        vo.setId(dept.getId());
+        vo.setParentId(dept.getParentId());
+        vo.setDeptCode(dept.getDeptCode());
+        vo.setDeptName(dept.getDeptName());
+        vo.setSort(dept.getSort());
+        vo.setStatus(dept.getStatus());
+        return vo;
+    }
+
     /** 当前部门及其所有后代 ID */
     public Set<Long> subtreeIds(Long departmentId) {
         if (departmentId == null) {

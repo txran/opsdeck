@@ -14,6 +14,7 @@ import com.tang.wcg.omp.server.manage.ServerUpdateRequest;
 import com.tang.wcg.omp.server.metric.MetricService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,6 +32,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/server")
 @RequiredArgsConstructor
+@PreAuthorize("hasAuthority('server:query')")
 public class ServerController {
 
     private final ServerService serverService;
@@ -39,17 +41,20 @@ public class ServerController {
     private final MetricService metricService;
 
     @PostMapping("/create")
+    @PreAuthorize("hasAuthority('server:create')")
     public Result<String> create(@Valid @RequestBody ServerCreateRequest request) {
         return Result.ok(String.valueOf(serverService.create(request)));
     }
 
     @PostMapping("/update")
+    @PreAuthorize("hasAuthority('server:update')")
     public Result<Void> update(@RequestParam Long id, @Valid @RequestBody ServerUpdateRequest request) {
         serverService.update(id, request);
         return Result.ok();
     }
 
     @PostMapping("/delete")
+    @PreAuthorize("hasAuthority('server:delete')")
     public Result<Void> delete(@RequestParam Long id) {
         serverService.delete(id);
         return Result.ok();
@@ -72,23 +77,27 @@ public class ServerController {
     }
 
     @PostMapping("/testConnection")
+    @PreAuthorize("hasAuthority('server:update')")
     public Result<Void> testConnection(@Valid @RequestBody ServerTestConnectionRequest request) {
         serverService.testConnection(request);
         return Result.ok();
     }
 
     @PostMapping("/createRegisterCode")
+    @PreAuthorize("hasAuthority('server:agent:install')")
     public Result<String> createRegisterCode() {
         return Result.ok(agentService.createRegisterCode());
     }
 
     @PostMapping("/resetToken")
+    @PreAuthorize("hasAuthority('server:update')")
     public Result<Void> resetToken(@RequestParam Long id) {
         agentService.resetToken(id);
         return Result.ok();
     }
 
     @PostMapping("/scanJdk")
+    @PreAuthorize("hasAuthority('server:agent:install')")
     public Result<JdkScanService.ScanState> scanJdk(@RequestParam Long id) {
         return Result.ok(jdkScanService.scan(id));
     }
@@ -104,6 +113,7 @@ public class ServerController {
     }
 
     @PostMapping("/setDefaultJdk")
+    @PreAuthorize("hasAuthority('server:update')")
     public Result<Void> setDefaultJdk(@RequestParam Long id, @RequestParam int defaultJdkMajor) {
         jdkScanService.setDefault(id, defaultJdkMajor);
         return Result.ok();

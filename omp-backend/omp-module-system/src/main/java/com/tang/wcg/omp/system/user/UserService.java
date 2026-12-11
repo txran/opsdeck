@@ -150,6 +150,30 @@ public class UserService {
         return user;
     }
 
+    public UserDetailVO detail(Long id) {
+        User user = getByIdOrThrow(id);
+        UserDetailVO vo = new UserDetailVO();
+        copy(user, vo);
+        vo.setRoleIds(rolesOf(id));
+        vo.setScopes(userScopeService.scopesOf(id));
+        return vo;
+    }
+
+    public UserVO toVO(User user) {
+        UserVO vo = new UserVO();
+        copy(user, vo);
+        return vo;
+    }
+
+    private void copy(User user, UserVO vo) {
+        vo.setId(user.getId());
+        vo.setUsername(user.getUsername());
+        vo.setDisplayName(user.getDisplayName());
+        vo.setStatus(user.getStatus());
+        vo.setMustChangePassword(user.getMustChangePassword());
+        vo.setLastLoginTime(user.getLastLoginTime());
+    }
+
     public boolean hasSuperAdminRole(Long userId) {
         Long count = userMapper.countUserRole(userId, "SUPER_ADMIN");
         return count != null && count > 0;

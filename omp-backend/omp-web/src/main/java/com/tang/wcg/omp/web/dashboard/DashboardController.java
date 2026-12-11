@@ -3,6 +3,7 @@ package com.tang.wcg.omp.web.dashboard;
 import com.tang.wcg.omp.application.dashboard.DashboardService;
 import com.tang.wcg.omp.common.result.Result;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/dashboard")
 @RequiredArgsConstructor
+@PreAuthorize("hasAuthority('menu:dashboard')")
 public class DashboardController {
 
     private final DashboardService dashboardService;
