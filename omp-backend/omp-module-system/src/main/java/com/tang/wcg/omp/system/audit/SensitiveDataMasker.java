@@ -19,13 +19,14 @@ public class SensitiveDataMasker {
 
     private static final int MAX_LENGTH = 4096;
     private static final Set<String> SENSITIVE = Set.of(
-            "password", "oldpassword", "newpassword", "authsecret", "keypassphrase",
+            "password", "oldpassword", "newpassword", "passwordcipher",
+            "oldpasswordcipher", "newpasswordcipher", "authsecret", "keypassphrase",
             "agenttoken", "token", "secret", "accesstoken", "refreshtoken");
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String JSON_PATTERN =
-            "(?i)(\"(?:password|oldPassword|newPassword|authSecret|keyPassphrase|agentToken|token|secret|accessToken|refreshToken)\"\\s*:\\s*\")([^\"]*)(\")";
+            "(?i)(\"(?:password|oldPassword|newPassword|passwordCipher|oldPasswordCipher|newPasswordCipher|authSecret|keyPassphrase|agentToken|token|secret|accessToken|refreshToken)\"\\s*:\\s*\")([^\"]*)(\")";
     private static final String QUERY_PATTERN =
-            "(?i)(password|oldPassword|newPassword|authSecret|keyPassphrase|agentToken|token|secret)=([^&]*)";
+            "(?i)(password|oldPassword|newPassword|passwordCipher|oldPasswordCipher|newPasswordCipher|authSecret|keyPassphrase|agentToken|token|secret)=([^&]*)";
 
     public String mask(String text) {
         if (text == null || text.isBlank()) {

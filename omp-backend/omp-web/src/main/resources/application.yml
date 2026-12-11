@@ -11,6 +11,10 @@ server:
   # 只监听本机，由 Nginx 对外（技术设计 7.11）
   address: ${OMP_SERVER_ADDRESS:127.0.0.1}
   shutdown: graceful
+  servlet:
+    session:
+      # 空闲超时；绝对超时与并发数见 omp.auth.session
+      timeout: 30m
   tomcat:
     max-swallow-size: -1
     # Agent 长轮询会占住请求线程，线程数要留足：100 台 Agent + 页面请求
@@ -21,6 +25,11 @@ server:
 spring:
   application:
     name: omp
+  session:
+    store-type: redis
+    redis:
+      namespace: omp:session
+      flush-mode: on_save
   datasource:
     url: ${OMP_DB_URL:jdbc:mysql://192.168.5.200:18306/omp?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&rewriteBatchedStatements=true}
     username: ${OMP_DB_USER:root}
@@ -70,8 +79,20 @@ omp:
     sm2-private-key: ${OMP_SM2_PRIVATE_KEY:}
     sm2-public-key: ${OMP_SM2_PUBLIC_KEY:}
   auth:
-    # 登录鉴权，一期固定关闭（二期接入）
-    enabled: false
+    # 两步登录的预认证令牌有效期
+    pre-auth-minutes: 5
+    # 首次启动无用户时创建 admin；为空则随机生成并打印一次日志
+    bootstrap-password: ${OMP_BOOTSTRAP_PASSWORD:}
+    session:
+      idle-timeout: 30m
+      absolute-timeout: 12h
+      max-sessions: 3
+    login:
+      max-failures: 5
+      lock-minutes: 15
+  audit:
+    # 操作台账保留天数，到期物理清理
+    retain-days: 90
   ssh:
     connect-timeout-sec: 10
     auth-timeout-sec: 10

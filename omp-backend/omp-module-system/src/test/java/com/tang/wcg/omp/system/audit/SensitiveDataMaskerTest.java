@@ -10,9 +10,10 @@ class SensitiveDataMaskerTest {
 
     @Test
     void masks_passwords_and_tokens_in_json() {
-        String out = masker.mask("{\"username\":\"a\",\"password\":\"x\",\"agentToken\":\"t\"}");
+        String out = masker.mask("{\"username\":\"a\",\"password\":\"x\",\"passwordCipher\":\"c\",\"agentToken\":\"t\"}");
 
         assertTrue(out.contains("\"password\":\"***\""), out);
+        assertTrue(out.contains("\"passwordCipher\":\"***\""), out);
         assertTrue(out.contains("\"agentToken\":\"***\""), out);
         assertTrue(out.contains("\"username\":\"a\""), out);
     }

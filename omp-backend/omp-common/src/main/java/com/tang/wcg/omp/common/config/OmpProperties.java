@@ -13,7 +13,6 @@ public class OmpProperties {
     /** 凭证加密相关配置（国密） */
     private final Crypto crypto = new Crypto();
 
-    private final Auth auth = new Auth();
     private final Ssh ssh = new Ssh();
     private final Deploy deploy = new Deploy();
     private final Metric metric = new Metric();
@@ -30,12 +29,6 @@ public class OmpProperties {
 
         /** SM2 公钥（04 开头的 130 位十六进制）；为空时由私钥推导 */
         private String sm2PublicKey;
-    }
-
-    @Data
-    public static class Auth {
-        /** 登录鉴权开关，一期固定关闭 */
-        private boolean enabled = false;
     }
 
     @Data
