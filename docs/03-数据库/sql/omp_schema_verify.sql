@@ -16,15 +16,24 @@ SELECT e.table_name,
        IFNULL(a.column_count, 0) AS actual_columns,
        IF(e.column_count = IFNULL(a.column_count, 0), 'OK', 'MISMATCH') AS result
 FROM (
-    SELECT 'omp_server'              AS table_name, 28 AS column_count
+    SELECT 'omp_server'              AS table_name, 30 AS column_count
     UNION ALL SELECT 'omp_server_metric',         19
     UNION ALL SELECT 'omp_server_metric_hourly',  19
-    UNION ALL SELECT 'omp_services',              11
-    UNION ALL SELECT 'omp_service_version',       15
-    UNION ALL SELECT 'omp_service_instance',      19
-    UNION ALL SELECT 'omp_deploy_task',           15
+    UNION ALL SELECT 'omp_department',             9
+    UNION ALL SELECT 'omp_environment',            9
+    UNION ALL SELECT 'omp_user',                  10
+    UNION ALL SELECT 'omp_role',                  10
+    UNION ALL SELECT 'omp_permission',            14
+    UNION ALL SELECT 'omp_user_role',              6
+    UNION ALL SELECT 'omp_user_scope',             7
+    UNION ALL SELECT 'omp_role_permission',        6
+    UNION ALL SELECT 'omp_audit_log',             21
+    UNION ALL SELECT 'omp_services',              13
+    UNION ALL SELECT 'omp_service_version',       17
+    UNION ALL SELECT 'omp_service_instance',      21
+    UNION ALL SELECT 'omp_deploy_task',           17
     UNION ALL SELECT 'omp_deploy_item',           14
-    UNION ALL SELECT 'omp_release_record',        11
+    UNION ALL SELECT 'omp_release_record',        13
     UNION ALL SELECT 'omp_sys_config',            10
 ) e
 LEFT JOIN (

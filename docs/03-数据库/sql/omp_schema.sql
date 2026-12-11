@@ -1,8 +1,8 @@
 -- ----------------------------------------------------------------------------
--- OMP 微服务运维管理平台 一期 建库建表脚本
--- 版本：v1.3.1    日期：2026-12-04
--- 说明：本脚本反映当前完整结构，供全新建库使用。存量库请勿重跑本脚本（全是 IF NOT EXISTS，
---       不会改已存在的表），按序执行 upgrade/ 下的增量脚本。
+-- OMP 微服务运维管理平台 建库建表脚本
+-- 版本：v1.4.0    日期：2026-12-11
+-- 说明：本脚本反映当前完整结构（含二期权限管理），供全新建库使用。存量库请勿重跑本脚本
+--       （全是 IF NOT EXISTS，不会改已存在的表），按序执行 upgrade/ 下的增量脚本。
 -- 依据：docs/03-数据库/数据库表设计.md（表结构的唯一权威描述；本脚本是它的落地实现）
 --       架构决策见 docs/02-设计/微服务运维管理平台-技术设计文档.md 第六章
 --
@@ -32,6 +32,8 @@ SET NAMES utf8mb4;
 -- 服务器
 CREATE TABLE IF NOT EXISTS omp_server (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    department_id        BIGINT        NOT NULL COMMENT '归属部门',
+    environment_id       BIGINT        NOT NULL COMMENT '归属环境(必须属于该部门子树)',
     server_name          VARCHAR(64)   NOT NULL COMMENT '服务器名称',
     host_ip              VARCHAR(64)   NOT NULL COMMENT 'IP或主机名',
     server_type          VARCHAR(16)   NOT NULL DEFAULT 'APP' COMMENT '服务器类型: APP服务运行/REPO版本库',
@@ -60,8 +62,9 @@ CREATE TABLE IF NOT EXISTS omp_server (
     update_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '更新时间(业务更新时由应用显式写入, 探活不刷新)',
     deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
     PRIMARY KEY (id),
-    UNIQUE KEY uk_server_name (server_name, deleted),
+    UNIQUE KEY uk_server_name (server_name, department_id, environment_id, deleted),
     UNIQUE KEY uk_agent_id (agent_id),
+    KEY idx_dept_env (department_id, environment_id),
     CONSTRAINT ck_default_jdk_major CHECK (default_jdk_major IS NULL OR default_jdk_major IN (8, 11, 17, 21)),
     CONSTRAINT ck_server_type CHECK (server_type IN ('APP', 'REPO')),
     CONSTRAINT ck_access_port CHECK (access_port BETWEEN 1 AND 65535),
@@ -130,6 +133,8 @@ CREATE TABLE IF NOT EXISTS omp_server_metric_hourly (
 -- 服务定义
 CREATE TABLE IF NOT EXISTS omp_services (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    department_id        BIGINT        NOT NULL COMMENT '归属部门',
+    environment_id       BIGINT        NOT NULL COMMENT '归属环境(必须属于该部门子树)',
     service_code         VARCHAR(64)   NOT NULL COMMENT '服务编码, 创建后不可改',
     service_name         VARCHAR(128)  NOT NULL COMMENT '服务名称',
     default_port         INT           NULL COMMENT '默认端口(default为关键字)',
@@ -141,12 +146,15 @@ CREATE TABLE IF NOT EXISTS omp_services (
     update_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
     PRIMARY KEY (id),
-    UNIQUE KEY uk_service_code (service_code, deleted)
+    UNIQUE KEY uk_service_code (service_code, department_id, environment_id, deleted),
+    KEY idx_dept_env (department_id, environment_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '服务定义';
 
 -- 服务版本库（同一版本号可多次上传，build_no 区分）
 CREATE TABLE IF NOT EXISTS omp_service_version (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    department_id        BIGINT        NOT NULL COMMENT '归属部门(冗余自服务)',
+    environment_id       BIGINT        NOT NULL COMMENT '归属环境(冗余自服务)',
     service_id           BIGINT        NOT NULL COMMENT '服务ID',
     version_no           VARCHAR(64)   NOT NULL COMMENT '版本号(version为关键字)',
     build_no             INT           NOT NULL DEFAULT 1 COMMENT '小版本号: 同一版本号的第N次上传, 从1自增',
@@ -163,12 +171,15 @@ CREATE TABLE IF NOT EXISTS omp_service_version (
     deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
     PRIMARY KEY (id),
     UNIQUE KEY uk_service_version_no (service_id, version_no, build_no, deleted),
-    KEY idx_service_id (service_id)
+    KEY idx_service_id (service_id),
+    KEY idx_dept_env (department_id, environment_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '服务版本库';
 
 -- 服务实例
 CREATE TABLE IF NOT EXISTS omp_service_instance (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    department_id        BIGINT        NOT NULL COMMENT '归属部门(冗余自服务器)',
+    environment_id       BIGINT        NOT NULL COMMENT '归属环境(冗余自服务器)',
     service_id           BIGINT        NOT NULL COMMENT '服务ID',
     server_id            BIGINT        NOT NULL COMMENT '服务器ID',
     version_id           BIGINT        NULL COMMENT '当前版本ID',
@@ -190,12 +201,15 @@ CREATE TABLE IF NOT EXISTS omp_service_instance (
     PRIMARY KEY (id),
     UNIQUE KEY uk_server_port (server_id, port, deleted),
     KEY idx_service_status (service_id, inst_status),
-    KEY idx_version_id (version_id)
+    KEY idx_version_id (version_id),
+    KEY idx_dept_env (department_id, environment_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '服务实例';
 
 -- 部署任务
 CREATE TABLE IF NOT EXISTS omp_deploy_task (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    department_id        BIGINT        NOT NULL COMMENT '归属部门(创建时当前上下文快照)',
+    environment_id       BIGINT        NOT NULL COMMENT '归属环境(创建时当前上下文快照)',
     task_no              VARCHAR(32)   NOT NULL COMMENT '任务编号',
     service_id           BIGINT        NOT NULL COMMENT '服务ID',
     version_id           BIGINT        NOT NULL COMMENT '目标版本ID',
@@ -213,7 +227,8 @@ CREATE TABLE IF NOT EXISTS omp_deploy_task (
     PRIMARY KEY (id),
     UNIQUE KEY uk_task_no (task_no),
     KEY idx_service_time (service_id, create_time),
-    KEY idx_service_version (service_id, version_id, task_status)
+    KEY idx_service_version (service_id, version_id, task_status),
+    KEY idx_dept_env_time (department_id, environment_id, create_time)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '部署任务';
 
 -- 部署任务项（每个实例一行）
@@ -240,6 +255,8 @@ CREATE TABLE IF NOT EXISTS omp_deploy_item (
 -- 发布记录
 CREATE TABLE IF NOT EXISTS omp_release_record (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    department_id        BIGINT        NOT NULL COMMENT '归属部门(操作时当前上下文快照)',
+    environment_id       BIGINT        NOT NULL COMMENT '归属环境(操作时当前上下文快照)',
     service_id           BIGINT        NOT NULL COMMENT '服务ID',
     instance_id          BIGINT        NULL COMMENT '实例ID',
     version_id           BIGINT        NULL COMMENT '版本ID',
@@ -252,7 +269,8 @@ CREATE TABLE IF NOT EXISTS omp_release_record (
     deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
     PRIMARY KEY (id),
     KEY idx_service_time (service_id, create_time),
-    KEY idx_instance_time (instance_id, create_time)
+    KEY idx_instance_time (instance_id, create_time),
+    KEY idx_dept_env_time (department_id, environment_id, create_time)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '发布记录';
 
 -- ----------------------------------------------------------------------------
@@ -282,3 +300,183 @@ VALUES
     (3, 'metric.raw.retain.days',      '7',    'INT',  'METRIC', '原始指标保留天数, 允许 1~90', 1),
     (4, 'metric.agg.retain.days',      '90',   'INT',  'METRIC', '聚合指标保留天数, 允许 7~3650', 1),
     (5, 'server.probe.interval.sec',   '30',   'INT',  'SERVER', '服务器探活间隔(秒), 允许 10~600', 1);
+
+-- ----------------------------------------------------------------------------
+-- 权限管理（二期，ADR-0001）
+-- ----------------------------------------------------------------------------
+
+-- 部门（树，顶级为总部）
+CREATE TABLE IF NOT EXISTS omp_department (
+    id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    parent_id            BIGINT        NULL COMMENT '父部门ID, 顶级为NULL',
+    dept_code            VARCHAR(64)   NOT NULL COMMENT '部门编码, 创建后不可改',
+    dept_name            VARCHAR(128)  NOT NULL COMMENT '部门名称',
+    sort                 INT           NOT NULL DEFAULT 0 COMMENT '同级排序',
+    status               VARCHAR(16)   NOT NULL DEFAULT 'ENABLED' COMMENT 'ENABLED/DISABLED',
+    create_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_dept_code (dept_code, deleted),
+    UNIQUE KEY uk_dept_name (dept_name, deleted),
+    KEY idx_parent (parent_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '部门';
+
+-- 环境（归属部门，创建部门时自动生成 dev）
+CREATE TABLE IF NOT EXISTS omp_environment (
+    id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    department_id        BIGINT        NOT NULL COMMENT '归属部门',
+    env_code             VARCHAR(64)   NOT NULL COMMENT '环境编码, 部门内唯一',
+    env_name             VARCHAR(128)  NOT NULL COMMENT '环境名称, 部门内唯一',
+    sort                 INT           NOT NULL DEFAULT 0 COMMENT '排序',
+    status               VARCHAR(16)   NOT NULL DEFAULT 'ENABLED' COMMENT 'ENABLED/DISABLED',
+    create_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_env_dept_code (department_id, env_code, deleted),
+    UNIQUE KEY uk_env_dept_name (department_id, env_name, deleted),
+    KEY idx_department (department_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '环境';
+
+-- 用户（本地账号）
+CREATE TABLE IF NOT EXISTS omp_user (
+    id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    username             VARCHAR(64)   NOT NULL COMMENT '登录名, 全局唯一',
+    display_name         VARCHAR(128)  NOT NULL COMMENT '姓名/展示名',
+    password_hash        VARCHAR(255)  NOT NULL COMMENT 'PBKDF2-HMAC-SM3摘要, 格式{pbkdf2-sm3}$迭代$盐$哈希',
+    status               VARCHAR(16)   NOT NULL DEFAULT 'ENABLED' COMMENT 'ENABLED/DISABLED',
+    must_change_password TINYINT       NOT NULL DEFAULT 0 COMMENT '1=下次登录强制改密',
+    last_login_time      DATETIME      NULL COMMENT '最后登录成功时间',
+    create_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_username (username),
+    KEY idx_status (status)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '用户';
+
+-- 角色（全局）
+CREATE TABLE IF NOT EXISTS omp_role (
+    id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    role_code            VARCHAR(64)   NOT NULL COMMENT '角色编码, 创建后不可改',
+    role_name            VARCHAR(128)  NOT NULL COMMENT '角色名称',
+    role_desc            VARCHAR(255)  NULL COMMENT '说明',
+    built_in             TINYINT       NOT NULL DEFAULT 0 COMMENT '1=内置, 不可删除/改编码',
+    sort                 INT           NOT NULL DEFAULT 0 COMMENT '排序',
+    status               VARCHAR(16)   NOT NULL DEFAULT 'ENABLED' COMMENT 'ENABLED/DISABLED',
+    create_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_role_code (role_code, deleted),
+    UNIQUE KEY uk_role_name (role_name, deleted)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '角色';
+
+-- 权限（代码定义，启动同步）
+CREATE TABLE IF NOT EXISTS omp_permission (
+    id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    parent_id            BIGINT        NULL COMMENT '父节点, 顶级为NULL',
+    perm_code            VARCHAR(128)  NOT NULL COMMENT '权限码, 全局唯一',
+    perm_name            VARCHAR(128)  NOT NULL COMMENT '显示名称',
+    perm_type            VARCHAR(16)   NOT NULL COMMENT 'DIR目录/MENU菜单/BUTTON按钮',
+    route_path           VARCHAR(255)  NULL COMMENT '菜单路由, 仅MENU',
+    component            VARCHAR(255)  NULL COMMENT '前端组件标识, 仅MENU',
+    icon                 VARCHAR(64)   NULL COMMENT '图标',
+    sort                 INT           NOT NULL DEFAULT 0 COMMENT '同级排序',
+    visible              TINYINT       NOT NULL DEFAULT 1 COMMENT '1显示 0隐藏',
+    built_in             TINYINT       NOT NULL DEFAULT 1 COMMENT '1=代码定义, 页面不可增删',
+    create_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_perm_code (perm_code, deleted),
+    KEY idx_parent (parent_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '权限';
+
+-- 用户角色
+CREATE TABLE IF NOT EXISTS omp_user_role (
+    id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    user_id              BIGINT        NOT NULL COMMENT '用户ID',
+    role_id              BIGINT        NOT NULL COMMENT '角色ID',
+    create_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_user_role (user_id, role_id, deleted),
+    KEY idx_role (role_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '用户角色';
+
+-- 用户授权范围（部门, 环境）
+CREATE TABLE IF NOT EXISTS omp_user_scope (
+    id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    user_id              BIGINT        NOT NULL COMMENT '用户ID',
+    department_id        BIGINT        NOT NULL COMMENT '部门ID',
+    environment_id       BIGINT        NOT NULL COMMENT '环境ID, 必须属于该部门子树',
+    create_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_user_scope (user_id, department_id, environment_id, deleted),
+    KEY idx_user (user_id),
+    KEY idx_dept_env (department_id, environment_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '用户授权范围';
+
+-- 角色权限
+CREATE TABLE IF NOT EXISTS omp_role_permission (
+    id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    role_id              BIGINT        NOT NULL COMMENT '角色ID',
+    permission_id        BIGINT        NOT NULL COMMENT '权限ID',
+    create_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted              BIGINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除: 0未删除, 删除时写入本行主键',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_role_permission (role_id, permission_id, deleted),
+    KEY idx_permission (permission_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '角色权限';
+
+-- 操作台账（追加型，90天物理清理；无 update_time / deleted）
+CREATE TABLE IF NOT EXISTS omp_audit_log (
+    id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
+    trace_id             VARCHAR(64)   NOT NULL COMMENT '链路ID',
+    user_id              BIGINT        NULL COMMENT '用户ID, 登录失败等可为空',
+    username             VARCHAR(64)   NULL COMMENT '用户名快照',
+    department_id        BIGINT        NULL COMMENT '当前部门ID快照',
+    department_name      VARCHAR(128)  NULL COMMENT '当前部门名称快照',
+    environment_id       BIGINT        NULL COMMENT '当前环境ID快照',
+    environment_name     VARCHAR(128)  NULL COMMENT '当前环境名称快照',
+    request_method       VARCHAR(16)   NOT NULL COMMENT 'HTTP方法',
+    request_uri          VARCHAR(500)  NOT NULL COMMENT '请求路径(不含变量)',
+    query_string         VARCHAR(2000) NULL COMMENT '查询串(脱敏)',
+    request_body         MEDIUMTEXT    NULL COMMENT '请求体(脱敏, 截断4KB)',
+    http_status          INT           NOT NULL COMMENT 'HTTP状态码',
+    business_code        INT           NULL COMMENT '业务码',
+    duration_ms          BIGINT        NOT NULL COMMENT '耗时毫秒',
+    client_ip            VARCHAR(64)   NULL COMMENT '客户端IP',
+    user_agent           VARCHAR(500)  NULL COMMENT 'UA(截断)',
+    success              TINYINT       NOT NULL COMMENT '1成功 0失败',
+    error_msg            VARCHAR(1000) NULL COMMENT '错误信息',
+    request_time         DATETIME      NOT NULL COMMENT '请求开始时间',
+    create_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '落库时间',
+    PRIMARY KEY (id),
+    KEY idx_user_time (user_id, request_time),
+    KEY idx_dept_env_time (department_id, environment_id, request_time),
+    KEY idx_time (request_time),
+    KEY idx_uri (request_uri)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '操作台账';
+
+-- 初始部门、环境、内置角色（admin 用户由应用启动时创建）
+INSERT IGNORE INTO omp_department
+    (id, parent_id, dept_code, dept_name, sort, status)
+VALUES
+    (1, NULL, 'HQ', '总部', 0, 'ENABLED');
+
+INSERT IGNORE INTO omp_environment
+    (id, department_id, env_code, env_name, sort, status)
+VALUES
+    (1, 1, 'dev', 'dev', 0, 'ENABLED');
+
+INSERT IGNORE INTO omp_role
+    (id, role_code, role_name, role_desc, built_in, sort, status)
+VALUES
+    (1, 'SUPER_ADMIN', '超级管理员', '内置角色, 拥有全部权限', 1, 0, 'ENABLED');
