@@ -14,6 +14,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.session.FindByIndexNameSessionRepository;
@@ -26,7 +28,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(UserController.class)
+@WebMvcTest(controllers = UserController.class,
+        excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = com.tang.wcg.omp.web.config.AuditLogFilter.class))
 @AutoConfigureMockMvc
 @Import({SecurityConfig.class, RestAuthenticationEntryPoint.class,
         RestAccessDeniedHandler.class, SystemControllerSecurityTest.PropertiesConfig.class})
@@ -48,6 +51,7 @@ class SystemControllerSecurityTest {
 
     @MockBean
     private FindByIndexNameSessionRepository<?> sessionRepository;
+
 
     @Test
     @WithMockUser(authorities = "menu:server")

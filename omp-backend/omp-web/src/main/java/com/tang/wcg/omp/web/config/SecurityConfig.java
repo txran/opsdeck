@@ -1,7 +1,10 @@
 package com.tang.wcg.omp.web.config;
 
 import com.tang.wcg.omp.system.auth.Pbkdf2Sm3PasswordEncoder;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -12,6 +15,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.session.security.SpringSessionBackedSessionRegistry;
 
@@ -28,6 +32,15 @@ public class SecurityConfig {
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new Pbkdf2Sm3PasswordEncoder();
+    }
+
+    /** 台账过滤器只挂在 Security 过滤链里，禁止 Servlet 容器再自动注册一次 */
+    @Bean
+    @ConditionalOnBean(AuditLogFilter.class)
+    public FilterRegistrationBean<AuditLogFilter> auditLogFilterRegistration(AuditLogFilter filter) {
+        FilterRegistrationBean<AuditLogFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
     }
 
     /**
@@ -53,7 +66,8 @@ public class SecurityConfig {
             HttpSecurity http,
             RestAuthenticationEntryPoint authenticationEntryPoint,
             RestAccessDeniedHandler accessDeniedHandler,
-            SpringSessionBackedSessionRegistry<?> sessionRegistry) throws Exception {
+            SpringSessionBackedSessionRegistry<?> sessionRegistry,
+            ObjectProvider<AuditLogFilter> auditLogFilterProvider) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
@@ -77,6 +91,10 @@ public class SecurityConfig {
                                 "/error"
                         ).permitAll()
                         .anyRequest().authenticated());
+        AuditLogFilter auditLogFilter = auditLogFilterProvider.getIfAvailable();
+        if (auditLogFilter != null) {
+            http.addFilterAfter(auditLogFilter, SecurityContextHolderFilter.class);
+        }
         return http.build();
     }
 }

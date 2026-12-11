@@ -37,6 +37,7 @@ public class AuthController {
     @PostMapping("/login")
     public Result<LoginResult> login(@Valid @RequestBody LoginRequest request,
                                      HttpServletRequest httpRequest) {
+        httpRequest.setAttribute("audit.username", request.username());
         LoginResult result = authService.login(request, clientIp(httpRequest));
         if (result.principal() != null) {
             establishSession(result.principal(), httpRequest);
