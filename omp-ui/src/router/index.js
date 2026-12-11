@@ -64,12 +64,7 @@ const routes = [
         redirect: { path: '/apps', query: { view: 'instances' } }
       },
       {
-        path: 'deploy-tasks',
-        name: 'deploy-task-list',
-        component: () => import('../views/deploy/DeployListView.vue'),
-        meta: { title: '部署任务' }
-      },
-      {
+        // 部署任务列表已收进服务详情；详情路由保留，供创建/重试后跳转
         path: 'deploy-tasks/:id',
         name: 'deploy-task-detail',
         component: () => import('../views/deploy/DeployDetailView.vue'),

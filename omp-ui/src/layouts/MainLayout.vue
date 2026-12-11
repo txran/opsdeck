@@ -15,10 +15,6 @@
           <el-icon><Box /></el-icon>
           <span>服务</span>
         </el-menu-item>
-        <el-menu-item index="/deploy-tasks">
-          <el-icon><Upload /></el-icon>
-          <span>部署任务</span>
-        </el-menu-item>
       </el-menu>
     </el-aside>
     <el-container>
@@ -48,7 +44,8 @@ const activeMenu = computed(() => {
   if (route.path.startsWith('/servers')) return '/servers'
   // 实例已并入服务域，旧的 /instances 链接也归到服务菜单
   if (route.path.startsWith('/apps') || route.path.startsWith('/instances')) return '/apps'
-  if (route.path.startsWith('/deploy-tasks')) return '/deploy-tasks'
+  // 部署任务详情属于服务域，高亮「服务」菜单
+  if (route.path.startsWith('/deploy-tasks')) return '/apps'
   if (route.path.startsWith('/settings')) return '/settings'
   return route.path
 })

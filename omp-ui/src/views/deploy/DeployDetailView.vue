@@ -19,7 +19,7 @@
           </div>
         </div>
         <div class="actions">
-          <el-button :icon="Back" @click="$router.push('/deploy-tasks')">返回列表</el-button>
+          <el-button :icon="Back" @click="backToService">返回服务</el-button>
           <el-button
             v-if="task.taskStatus === 'FAIL' || task.taskStatus === 'PARTIAL_FAIL'"
             type="warning"
@@ -50,7 +50,7 @@
 
       <div class="item-foot">
         <span>{{ item.startTime || '-' }} → {{ item.endTime || '-' }}</span>
-        <el-button link type="primary" @click="$router.push(`/apps/${task.serviceId}`)">查看服务</el-button>
+        <el-button link type="primary" @click="$router.push(`/apps/${task.serviceId}?tab=deployTasks`)">查看服务</el-button>
       </div>
     </el-card>
   </div>
@@ -99,6 +99,14 @@ async function load() {
     task.value = await getDeploy(taskId)
   } finally {
     loading.value = false
+  }
+}
+
+function backToService() {
+  if (task.value.serviceId) {
+    router.push(`/apps/${task.value.serviceId}?tab=deployTasks`)
+  } else {
+    router.push('/apps')
   }
 }
 

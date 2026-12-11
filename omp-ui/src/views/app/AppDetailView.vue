@@ -98,6 +98,11 @@
           </el-table>
         </el-tab-pane>
 
+        <el-tab-pane name="deployTasks">
+          <template #label>部署任务</template>
+          <DeployTaskTable :service-id="serviceId" />
+        </el-tab-pane>
+
         <el-tab-pane name="releases">
           <template #label>发布记录</template>
           <el-table :data="releases" border stripe size="small">
@@ -155,6 +160,7 @@ import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Back, Upload } from '@element-plus/icons-vue'
 import InstanceTable from '../instance/InstanceTable.vue'
+import DeployTaskTable from '../deploy/DeployTaskTable.vue'
 import { getService, listReleases } from '../../api/service'
 import {
   cleanVersionFile,
@@ -172,7 +178,7 @@ const serviceId = route.params.id
 const defaultCmd = '{jdk}/bin/java {jvm} -jar {jar} --server.port={port} {args}'
 
 const loading = ref(false)
-const VALID_TABS = ['instances', 'versions', 'releases']
+const VALID_TABS = ['instances', 'versions', 'deployTasks', 'releases']
 const tab = ref(VALID_TABS.includes(route.query.tab) ? route.query.tab : 'instances')
 const service = ref({})
 const versions = ref([])

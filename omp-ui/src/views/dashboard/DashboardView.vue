@@ -72,7 +72,6 @@
       <template #header>
         <div class="toolbar">
           <span class="grow">最近部署任务</span>
-          <el-button link type="primary" @click="$router.push('/deploy-tasks')">全部任务</el-button>
           <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
         </div>
       </template>
