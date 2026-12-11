@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.tang.wcg.omp.application.instance.AppInstanceMapper;
+import com.tang.wcg.omp.system.scope.DataScopeService;
 import com.tang.wcg.omp.application.version.AppVersionMapper;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
@@ -41,7 +42,7 @@ class AppServiceUpdateNullTest {
         when(appMapper.selectById(1L)).thenReturn(app);
 
         AppService service = new AppService(appMapper, mock(AppVersionMapper.class),
-                mock(AppInstanceMapper.class));
+                mock(AppInstanceMapper.class), mock(DataScopeService.class));
         AppUpdateRequest request = new AppUpdateRequest("demo", 8080, AppService.DEFAULT_START_CMD,
                 "  ", null, "");
 

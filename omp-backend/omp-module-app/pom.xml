@@ -20,5 +20,9 @@
             <groupId>com.tang.wcg</groupId>
             <artifactId>omp-module-server</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.tang.wcg</groupId>
+            <artifactId>omp-module-system</artifactId>
+        </dependency>
     </dependencies>
 </project>

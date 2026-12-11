@@ -10,6 +10,8 @@ import com.tang.wcg.omp.application.version.AppVersionMapper;
 import com.tang.wcg.omp.common.exception.BizException;
 import com.tang.wcg.omp.common.result.PageResult;
 import com.tang.wcg.omp.common.util.CommandGuard;
+import com.tang.wcg.omp.system.scope.DataScope;
+import com.tang.wcg.omp.system.scope.DataScopeService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -38,13 +40,17 @@ public class AppService {
     private final AppMapper appMapper;
     private final AppVersionMapper versionMapper;
     private final AppInstanceMapper instanceMapper;
+    private final DataScopeService dataScopeService;
 
     @Transactional(rollbackFor = Exception.class)
     public Long create(AppCreateRequest request) {
-        checkCodeUnique(request.serviceCode());
+        DataScope scope = dataScopeService.current();
+        checkCodeUnique(request.serviceCode(), scope);
         checkCommandSafe(request.startCmdTemplate(), request.defaultJvmArgs(), request.defaultProgArgs());
 
         App app = new App();
+        app.setDepartmentId(scope.departmentId());
+        app.setEnvironmentId(scope.environmentId());
         app.setServiceCode(request.serviceCode());
         app.setServiceName(request.serviceName());
         app.setDefaultPort(request.defaultPort());
@@ -59,7 +65,7 @@ public class AppService {
 
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, AppUpdateRequest request) {
-        App app = getByIdOrThrow(id);
+        App app = getByIdInScopeOrThrow(id);
         checkCommandSafe(request.startCmdTemplate(), request.defaultJvmArgs(), request.defaultProgArgs());
 
         // updateById 会跳过 null，用户清空可选参数后保存无效；这里显式 SET，允许写回 NULL
@@ -77,7 +83,7 @@ public class AppService {
     /** 删除服务：还有实例时拒绝，避免留下无法管理的进程 */
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
-        App app = getByIdOrThrow(id);
+        App app = getByIdInScopeOrThrow(id);
         Long instances = instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery().eq(AppInstance::getServiceId, id));
         if (instances != null && instances > 0) {
             throw new BizException(AppErrorCode.INSTANCE_EXISTS,
@@ -93,13 +99,16 @@ public class AppService {
     }
 
     public AppVO detail(Long id) {
-        return toVO(getByIdOrThrow(id));
+        return toVO(getByIdInScopeOrThrow(id));
     }
 
     public PageResult<AppVO> page(AppQuery query) {
+        DataScope scope = dataScopeService.current();
         String code = StringUtils.hasText(query.getServiceCode()) ? query.getServiceCode().trim() : null;
         String name = StringUtils.hasText(query.getServiceName()) ? query.getServiceName().trim() : null;
         var wrapper = Wrappers.<App>lambdaQuery()
+                .in(App::getDepartmentId, scope.departmentIds())
+                .eq(App::getEnvironmentId, scope.environmentId())
                 .eq(code != null, App::getServiceCode, code)
                 .like(name != null, App::getServiceName, name)
                 .orderByDesc(App::getId);
@@ -116,10 +125,19 @@ public class AppService {
         return app;
     }
 
+    public App getByIdInScopeOrThrow(Long id) {
+        App app = getByIdOrThrow(id);
+        dataScopeService.requireInScope(app.getDepartmentId(), app.getEnvironmentId());
+        return app;
+    }
+
     // ---- 校验 ----
 
-    private void checkCodeUnique(String code) {
-        Long count = appMapper.selectCount(Wrappers.<App>lambdaQuery().eq(App::getServiceCode, code));
+    private void checkCodeUnique(String code, DataScope scope) {
+        Long count = appMapper.selectCount(Wrappers.<App>lambdaQuery()
+                .eq(App::getServiceCode, code)
+                .eq(App::getDepartmentId, scope.departmentId())
+                .eq(App::getEnvironmentId, scope.environmentId()));
         if (count != null && count > 0) {
             throw new BizException(AppErrorCode.APP_CODE_DUPLICATED);
         }

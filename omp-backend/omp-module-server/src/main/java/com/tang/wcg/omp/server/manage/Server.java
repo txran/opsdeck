@@ -18,6 +18,12 @@ import java.time.LocalDateTime;
 @TableName("omp_server")
 public class Server extends BaseEntity {
 
+    /** 归属部门 */
+    private Long departmentId;
+
+    /** 归属环境 */
+    private Long environmentId;
+
     private String serverName;
     private String hostIp;
 

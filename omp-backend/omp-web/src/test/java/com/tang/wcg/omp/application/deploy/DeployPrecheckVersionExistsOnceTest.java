@@ -12,10 +12,13 @@ import com.tang.wcg.omp.server.manage.OnlineStatus;
 import com.tang.wcg.omp.server.manage.Server;
 import com.tang.wcg.omp.server.manage.ServerMapper;
 import com.tang.wcg.omp.server.manage.ServerType;
+import com.tang.wcg.omp.system.scope.DataScope;
+import com.tang.wcg.omp.system.scope.DataScopeService;
 import org.junit.jupiter.api.Test;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -40,7 +43,12 @@ class DeployPrecheckVersionExistsOnceTest {
         App app = new App();
         app.setId(10L);
         app.setServiceCode("demo");
+        app.setDepartmentId(1L);
+        app.setEnvironmentId(1L);
         when(appMapper.selectById(10L)).thenReturn(app);
+
+        DataScopeService scopeService = mock(DataScopeService.class);
+        when(scopeService.current()).thenReturn(new DataScope(1L, 1L, Set.of(1L), false));
 
         AppVersion version = new AppVersion();
         version.setId(30L);
@@ -57,7 +65,7 @@ class DeployPrecheckVersionExistsOnceTest {
         DeployService service = new DeployService(taskMapper, itemMapper, appMapper, versionMapper,
                 instanceMapper, serverMapper, mock(RemoteChannelFactory.class), mock(JdkResolver.class),
                 mock(DeployLockService.class), mock(DeployWorker.class), versionStorage,
-                mock(ThreadPoolTaskExecutor.class));
+                scopeService, mock(ThreadPoolTaskExecutor.class));
 
         service.precheck(new DeployPrecheckRequest(10L, 30L, List.of(
                 new DeployItemRequest(null, 1L, 8080, null, null, null, null, null),
@@ -74,6 +82,8 @@ class DeployPrecheckVersionExistsOnceTest {
         server.setServerType(ServerType.APP);
         server.setOnlineStatus(OnlineStatus.ONLINE);
         server.setInstallRoot("/opt/omp");
+        server.setDepartmentId(1L);
+        server.setEnvironmentId(1L);
         return server;
     }
 }

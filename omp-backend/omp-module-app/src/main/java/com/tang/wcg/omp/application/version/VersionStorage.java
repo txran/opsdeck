@@ -44,8 +44,8 @@ public class VersionStorage {
     private final RemoteChannelFactory channelFactory;
 
     /** 写入临时位置；返回临时路径、落点服务器、大小与 MD5 */
-    public StagedFile stage(MultipartFile file) throws IOException {
-        Server repo = serverService.findRepoServer();
+    public StagedFile stage(MultipartFile file, Long departmentId, Long environmentId) throws IOException {
+        Server repo = serverService.findRepoServer(departmentId, environmentId);
         return repo == null ? stageLocal(file) : stageRepo(repo, file);
     }
 

@@ -17,6 +17,12 @@ import java.time.LocalDateTime;
 @TableName("omp_deploy_task")
 public class DeployTask extends BaseEntity {
 
+    /** 归属部门（创建时快照） */
+    private Long departmentId;
+
+    /** 归属环境（创建时快照） */
+    private Long environmentId;
+
     /** 任务编号，展示用 */
     private String taskNo;
 

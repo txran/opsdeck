@@ -19,6 +19,12 @@ import java.time.LocalDateTime;
 @TableName("omp_service_instance")
 public class AppInstance extends BaseEntity {
 
+    /** 归属部门（冗余自服务器） */
+    private Long departmentId;
+
+    /** 归属环境（冗余自服务器） */
+    private Long environmentId;
+
     private Long serviceId;
     private Long serverId;
 

@@ -19,6 +19,10 @@
             <groupId>com.tang.wcg</groupId>
             <artifactId>omp-common</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.tang.wcg</groupId>
+            <artifactId>omp-module-system</artifactId>
+        </dependency>
 
         <!-- SSH 客户端与 SFTP -->
         <dependency>

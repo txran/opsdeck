@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -32,7 +33,7 @@ class VersionStorageRepoDirTest {
         repo.setRepoRoot("/repo");
 
         ServerService serverService = mock(ServerService.class);
-        when(serverService.findRepoServer()).thenReturn(repo);
+        when(serverService.findRepoServer(any(), any())).thenReturn(repo);
         when(serverService.getByIdOrThrow(1L)).thenReturn(repo);
 
         RemoteChannel channel = new RecordingChannel();
@@ -47,7 +48,7 @@ class VersionStorageRepoDirTest {
         MockMultipartFile file = new MockMultipartFile("file", "repo.jar",
                 "application/java-archive", "R".getBytes(StandardCharsets.UTF_8));
 
-        VersionStorage.StagedFile staged = storage.stage(file);
+        VersionStorage.StagedFile staged = storage.stage(file, 1L, 1L);
         storage.promote(staged, "repo-e2e/repo-e2e-1.2.0-1.jar");
 
         List<RemoteCommand> commands = ((RecordingChannel) channel).commands;

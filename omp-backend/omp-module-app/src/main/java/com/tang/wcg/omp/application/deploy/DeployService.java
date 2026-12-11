@@ -23,6 +23,8 @@ import com.tang.wcg.omp.server.channel.RemoteCommand;
 import com.tang.wcg.omp.server.manage.OnlineStatus;
 import com.tang.wcg.omp.server.manage.Server;
 import com.tang.wcg.omp.server.manage.ServerMapper;
+import com.tang.wcg.omp.system.scope.DataScope;
+import com.tang.wcg.omp.system.scope.DataScopeService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
@@ -65,6 +67,7 @@ public class DeployService {
     private final DeployLockService lockService;
     private final DeployWorker worker;
     private final VersionStorage versionStorage;
+    private final DataScopeService dataScopeService;
     private final ThreadPoolTaskExecutor executor;
 
     public DeployService(DeployTaskMapper taskMapper,
@@ -78,6 +81,7 @@ public class DeployService {
                          DeployLockService lockService,
                          DeployWorker worker,
                          VersionStorage versionStorage,
+                         DataScopeService dataScopeService,
                          @Qualifier(ExecutorConfig.DEPLOY_TASK_EXECUTOR) ThreadPoolTaskExecutor executor) {
         this.taskMapper = taskMapper;
         this.itemMapper = itemMapper;
@@ -90,6 +94,7 @@ public class DeployService {
         this.lockService = lockService;
         this.worker = worker;
         this.versionStorage = versionStorage;
+        this.dataScopeService = dataScopeService;
         this.executor = executor;
     }
 
@@ -102,6 +107,7 @@ public class DeployService {
     public DeployPrecheckResult precheck(DeployPrecheckRequest request) {
         App app = getService(request.serviceId());
         AppVersion version = getVersion(app.getId(), request.versionId());
+        DataScope scope = dataScopeService.current();
         Set<String> seen = new LinkedHashSet<>();
         List<DeployPrecheckResult.ItemResult> results = new ArrayList<>();
         long jarMb = version.getFileSize() == null ? 0 : version.getFileSize() / 1024 / 1024 + 1;
@@ -122,6 +128,9 @@ public class DeployService {
                             false, List.of("实例不存在或不属于该服务"), List.of()));
                     continue;
                 }
+                if (!scope.allows(instance.getDepartmentId(), instance.getEnvironmentId())) {
+                    errors.add("实例不在当前部门/环境");
+                }
                 port = instance.getPort();
                 server = serverMapper.selectById(instance.getServerId());
             } else if (item.serverId() != null) {
@@ -136,6 +145,13 @@ public class DeployService {
                 results.add(new DeployPrecheckResult.ItemResult(server.getId().toString(), server.getServerName(),
                         null, false, List.of("端口不能为空"), List.of()));
                 continue;
+            }
+            if (!scope.allows(server.getDepartmentId(), server.getEnvironmentId())) {
+                errors.add("服务器不在当前部门/环境");
+            }
+            if (!java.util.Objects.equals(app.getDepartmentId(), server.getDepartmentId())
+                    || !java.util.Objects.equals(app.getEnvironmentId(), server.getEnvironmentId())) {
+                errors.add("服务与服务器不在同一部门+环境");
             }
             if (!seen.add(server.getId() + ":" + port)) {
                 errors.add("同一台服务器上端口 " + port + " 重复");
@@ -242,6 +258,7 @@ public class DeployService {
         if (instance == null) {
             throw new BizException(AppErrorCode.INSTANCE_NOT_FOUND);
         }
+        dataScopeService.requireInScope(instance.getDepartmentId(), instance.getEnvironmentId());
         App app = getService(instance.getServiceId());
         AppVersion version = getVersion(app.getId(), versionId);
         requireEnabled(version);
@@ -255,6 +272,7 @@ public class DeployService {
         if (server == null) {
             throw new BizException(com.tang.wcg.omp.server.manage.ServerErrorCode.SERVER_NOT_FOUND);
         }
+        checkDeployable(server, app, instance.getPort());
 
         Target target = new Target(server, instance, instance.getPort(), instance.getJdkPath(),
                 instance.getStartCmd(), instance.getJvmArgs(), instance.getProgArgs(), instance.getEnvJson());
@@ -278,6 +296,7 @@ public class DeployService {
         if (task == null) {
             throw BizException.paramError("任务不存在");
         }
+        dataScopeService.requireInScope(task.getDepartmentId(), task.getEnvironmentId());
         if (task.getTaskStatus() == DeployTask.TaskStatus.RUNNING) {
             throw BizException.paramError("任务正在执行中，请稍候");
         }
@@ -323,7 +342,10 @@ public class DeployService {
     // ---------------- 查询 ----------------
 
     public PageResult<DeployTaskVO> page(DeployQuery query) {
+        DataScope scope = dataScopeService.current();
         var wrapper = Wrappers.<DeployTask>lambdaQuery()
+                .in(DeployTask::getDepartmentId, scope.departmentIds())
+                .eq(DeployTask::getEnvironmentId, scope.environmentId())
                 .eq(query.getServiceId() != null, DeployTask::getServiceId, query.getServiceId())
                 .eq(query.getStatus() != null, DeployTask::getTaskStatus, query.getStatus())
                 .orderByDesc(DeployTask::getId);
@@ -337,6 +359,7 @@ public class DeployService {
         if (task == null) {
             throw BizException.paramError("任务不存在");
         }
+        dataScopeService.requireInScope(task.getDepartmentId(), task.getEnvironmentId());
         List<DeployItem> items = itemMapper.selectList(Wrappers.<DeployItem>lambdaQuery()
                 .eq(DeployItem::getTaskId, taskId)
                 .orderByAsc(DeployItem::getId));
@@ -347,6 +370,8 @@ public class DeployService {
 
     private DeployTask newTask(App app, AppVersion version, DeployTask.TaskType type, int total) {
         DeployTask task = new DeployTask();
+        task.setDepartmentId(app.getDepartmentId());
+        task.setEnvironmentId(app.getEnvironmentId());
         task.setTaskNo("D" + LocalDateTime.now().format(TASK_NO_FORMAT)
                 + String.format("%03d", ThreadLocalRandom.current().nextInt(1000)));
         task.setServiceId(app.getId());
@@ -377,6 +402,7 @@ public class DeployService {
                 if (instance == null || !app.getId().equals(instance.getServiceId())) {
                     throw BizException.paramError("实例不存在或不属于该服务");
                 }
+                dataScopeService.requireInScope(instance.getDepartmentId(), instance.getEnvironmentId());
                 Server server = serverMapper.selectById(instance.getServerId());
                 if (server == null) {
                     throw new BizException(com.tang.wcg.omp.server.manage.ServerErrorCode.SERVER_NOT_FOUND);
@@ -422,6 +448,16 @@ public class DeployService {
     }
 
     private void checkDeployable(Server server, App app, int port) {
+        DataScope scope = dataScopeService.current();
+        if (!scope.allows(server.getDepartmentId(), server.getEnvironmentId())) {
+            throw new BizException(com.tang.wcg.omp.system.SystemErrorCode.CONTEXT_FORBIDDEN,
+                    "服务器不在当前部门/环境");
+        }
+        if (!java.util.Objects.equals(app.getDepartmentId(), server.getDepartmentId())
+                || !java.util.Objects.equals(app.getEnvironmentId(), server.getEnvironmentId())) {
+            throw new BizException(com.tang.wcg.omp.system.SystemErrorCode.CONTEXT_FORBIDDEN,
+                    "服务与服务器不在同一部门+环境");
+        }
         if (!server.isApp()) {
             throw BizException.paramError("该服务器是版本库类型，不能部署服务");
         }
@@ -453,6 +489,8 @@ public class DeployService {
             return target.instance;
         }
         AppInstance instance = new AppInstance();
+        instance.setDepartmentId(target.server.getDepartmentId());
+        instance.setEnvironmentId(target.server.getEnvironmentId());
         instance.setServiceId(app.getId());
         instance.setServerId(target.server.getId());
         instance.setVersionId(version.getId());
@@ -522,6 +560,7 @@ public class DeployService {
         if (app == null) {
             throw new BizException(AppErrorCode.APP_NOT_FOUND);
         }
+        dataScopeService.requireInScope(app.getDepartmentId(), app.getEnvironmentId());
         return app;
     }
 
@@ -530,6 +569,7 @@ public class DeployService {
         if (version == null || !serviceId.equals(version.getServiceId())) {
             throw BizException.paramError("版本不存在或不属于该服务");
         }
+        dataScopeService.requireInScope(version.getDepartmentId(), version.getEnvironmentId());
         return version;
     }
 

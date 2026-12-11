@@ -3,6 +3,8 @@ package com.tang.wcg.omp.application.release;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tang.wcg.omp.common.result.PageResult;
+import com.tang.wcg.omp.system.scope.DataScope;
+import com.tang.wcg.omp.system.scope.DataScopeService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -20,10 +22,14 @@ import java.util.List;
 public class ReleaseRecordService {
 
     private final ReleaseRecordMapper releaseMapper;
+    private final DataScopeService dataScopeService;
 
-    public void record(Long serviceId, Long instanceId, Long versionId,
+    public void record(Long departmentId, Long environmentId,
+                       Long serviceId, Long instanceId, Long versionId,
                        ReleaseRecord.ActionType action, boolean success, String failReason) {
         ReleaseRecord record = new ReleaseRecord();
+        record.setDepartmentId(departmentId);
+        record.setEnvironmentId(environmentId);
         record.setServiceId(serviceId);
         record.setInstanceId(instanceId);
         record.setVersionId(versionId);
@@ -34,7 +40,10 @@ public class ReleaseRecordService {
     }
 
     public List<ReleaseRecord> listByService(Long serviceId, int limit) {
+        DataScope scope = dataScopeService.current();
         return releaseMapper.selectList(Wrappers.<ReleaseRecord>lambdaQuery()
+                .in(ReleaseRecord::getDepartmentId, scope.departmentIds())
+                .eq(ReleaseRecord::getEnvironmentId, scope.environmentId())
                 .eq(ReleaseRecord::getServiceId, serviceId)
                 .orderByDesc(ReleaseRecord::getId)
                 .last("LIMIT " + Math.min(500, Math.max(1, limit))));
@@ -42,9 +51,12 @@ public class ReleaseRecordService {
 
     /** 服务维度的发布记录分页（技术设计 8.4） */
     public PageResult<ReleaseRecord> page(Long serviceId, int pageNum, int pageSize) {
+        DataScope scope = dataScopeService.current();
         Page<ReleaseRecord> page = releaseMapper.selectPage(
                 Page.of(Math.max(1, pageNum), Math.min(200, Math.max(1, pageSize))),
                 Wrappers.<ReleaseRecord>lambdaQuery()
+                        .in(ReleaseRecord::getDepartmentId, scope.departmentIds())
+                        .eq(ReleaseRecord::getEnvironmentId, scope.environmentId())
                         .eq(ReleaseRecord::getServiceId, serviceId)
                         .orderByDesc(ReleaseRecord::getId));
         return PageResult.of(page, page.getRecords());

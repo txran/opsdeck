@@ -18,6 +18,12 @@ import java.time.LocalDateTime;
 @TableName("omp_service_version")
 public class AppVersion extends BaseEntity {
 
+    /** 归属部门（冗余自服务） */
+    private Long departmentId;
+
+    /** 归属环境（冗余自服务） */
+    private Long environmentId;
+
     private Long serviceId;
 
     /** 版本号，如 1.2.0 */

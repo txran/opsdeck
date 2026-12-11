@@ -3,6 +3,7 @@ package com.tang.wcg.omp.application.version;
 import com.tang.wcg.omp.application.app.App;
 import com.tang.wcg.omp.application.app.AppMapper;
 import com.tang.wcg.omp.application.instance.AppInstanceMapper;
+import com.tang.wcg.omp.system.scope.DataScopeService;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.mock.web.MockMultipartFile;
@@ -48,10 +49,10 @@ class AppVersionUploadFlowTest {
         }).when(versionMapper).insert(any(AppVersion.class));
 
         VersionStorage.StagedFile staged = new VersionStorage.StagedFile("temp-1", null, 5L, "md5-1");
-        when(storage.stage(any())).thenReturn(staged);
+        when(storage.stage(any(), any(), any())).thenReturn(staged);
 
         AppVersionService service = new AppVersionService(appMapper, versionMapper,
-                mock(AppInstanceMapper.class), storage, transactionTemplate());
+                mock(AppInstanceMapper.class), storage, transactionTemplate(), mock(DataScopeService.class));
 
         MockMultipartFile file = new MockMultipartFile("file", "demo.jar",
                 "application/java-archive", "hello".getBytes(StandardCharsets.UTF_8));
@@ -80,10 +81,10 @@ class AppVersionUploadFlowTest {
         doThrow(new RuntimeException("db down")).when(versionMapper).insert(any(AppVersion.class));
 
         VersionStorage.StagedFile staged = new VersionStorage.StagedFile("temp-1", null, 5L, "md5-1");
-        when(storage.stage(any())).thenReturn(staged);
+        when(storage.stage(any(), any(), any())).thenReturn(staged);
 
         AppVersionService service = new AppVersionService(appMapper, versionMapper,
-                mock(AppInstanceMapper.class), storage, transactionTemplate());
+                mock(AppInstanceMapper.class), storage, transactionTemplate(), mock(DataScopeService.class));
 
         MockMultipartFile file = new MockMultipartFile("file", "demo.jar",
                 "application/java-archive", "hello".getBytes(StandardCharsets.UTF_8));

@@ -16,6 +16,12 @@ import lombok.Setter;
 @TableName("omp_services")
 public class App extends BaseEntity {
 
+    /** 归属部门 */
+    private Long departmentId;
+
+    /** 归属环境 */
+    private Long environmentId;
+
     /** 服务编码，创建后不可改，作为部署目录名的一部分 */
     private String serviceCode;
 

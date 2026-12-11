@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -35,13 +36,13 @@ class VersionStorageStageLocalTest {
         when(workDirs.getTmpDir()).thenReturn(tmp);
         when(workDirs.getStorageDir()).thenReturn(storageDir);
         ServerService serverService = mock(ServerService.class);
-        when(serverService.findRepoServer()).thenReturn(null);
+        when(serverService.findRepoServer(any(), any())).thenReturn(null);
 
         VersionStorage storage = new VersionStorage(workDirs, serverService, mock(RemoteChannelFactory.class));
         MockMultipartFile file = new MockMultipartFile("file", "demo.jar",
                 "application/java-archive", "hello".getBytes(StandardCharsets.UTF_8));
 
-        VersionStorage.StagedFile staged = storage.stage(file);
+        VersionStorage.StagedFile staged = storage.stage(file, 1L, 1L);
         Path finalFile = storageDir.resolve("demo/demo-1.0.0-1.jar");
 
         assertTrue(Files.isRegularFile(Path.of(staged.tempPath())));

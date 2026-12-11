@@ -200,7 +200,7 @@ public class DeployWorker {
             done.setEndTime(LocalDateTime.now().withNano(0));
             itemMapper.updateById(done);
 
-            releaseService.record(task.getServiceId(), instance.getId(), version.getId(),
+            releaseService.record(task.getDepartmentId(), task.getEnvironmentId(), task.getServiceId(), instance.getId(), version.getId(),
                     task.getTaskType() == DeployTask.TaskType.ROLLBACK
                             ? ReleaseRecord.ActionType.ROLLBACK : ReleaseRecord.ActionType.DEPLOY,
                     true, null);
@@ -217,7 +217,7 @@ public class DeployWorker {
             instanceMapper.updateById(update);
 
             failItem(item, reason);
-            releaseService.record(task.getServiceId(), instance.getId(), task.getVersionId(),
+            releaseService.record(task.getDepartmentId(), task.getEnvironmentId(), task.getServiceId(), instance.getId(), task.getVersionId(),
                     task.getTaskType() == DeployTask.TaskType.ROLLBACK
                             ? ReleaseRecord.ActionType.ROLLBACK : ReleaseRecord.ActionType.DEPLOY,
                     false, reason);

@@ -2,6 +2,7 @@ package com.tang.wcg.omp.application.version;
 
 import com.tang.wcg.omp.application.app.AppMapper;
 import com.tang.wcg.omp.application.instance.AppInstanceMapper;
+import com.tang.wcg.omp.system.scope.DataScopeService;
 import com.tang.wcg.omp.common.exception.BizException;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -24,7 +25,8 @@ class AppVersionEnableFileCheckTest {
         AppVersionMapper versionMapper = mock(AppVersionMapper.class);
         VersionStorage storage = mock(VersionStorage.class);
         AppVersionService service = new AppVersionService(mock(AppMapper.class), versionMapper,
-                mock(AppInstanceMapper.class), storage, mock(TransactionTemplate.class));
+                mock(AppInstanceMapper.class), storage, mock(TransactionTemplate.class),
+                mock(DataScopeService.class));
 
         AppVersion version = new AppVersion();
         version.setId(1L);
@@ -41,7 +43,8 @@ class AppVersionEnableFileCheckTest {
         AppVersionMapper versionMapper = mock(AppVersionMapper.class);
         VersionStorage storage = mock(VersionStorage.class);
         AppVersionService service = new AppVersionService(mock(AppMapper.class), versionMapper,
-                mock(AppInstanceMapper.class), storage, mock(TransactionTemplate.class));
+                mock(AppInstanceMapper.class), storage, mock(TransactionTemplate.class),
+                mock(DataScopeService.class));
 
         AppVersion version = new AppVersion();
         version.setId(1L);

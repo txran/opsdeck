@@ -13,11 +13,14 @@ import com.tang.wcg.omp.server.manage.OnlineStatus;
 import com.tang.wcg.omp.server.manage.Server;
 import com.tang.wcg.omp.server.manage.ServerMapper;
 import com.tang.wcg.omp.server.manage.ServerType;
+import com.tang.wcg.omp.system.scope.DataScope;
+import com.tang.wcg.omp.system.scope.DataScopeService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -47,7 +50,12 @@ class DeployCreateKeepsOldVersionTest {
         App app = new App();
         app.setId(10L);
         app.setServiceCode("demo");
+        app.setDepartmentId(1L);
+        app.setEnvironmentId(1L);
         when(appMapper.selectById(10L)).thenReturn(app);
+
+        DataScopeService scopeService = mock(DataScopeService.class);
+        when(scopeService.current()).thenReturn(new DataScope(1L, 1L, Set.of(1L), false));
 
         AppVersion version = new AppVersion();
         version.setId(30L);
@@ -63,6 +71,8 @@ class DeployCreateKeepsOldVersionTest {
         instance.setServerId(20L);
         instance.setPort(8080);
         instance.setVersionId(99L);
+        instance.setDepartmentId(1L);
+        instance.setEnvironmentId(1L);
         instance.setJdkPath("/usr/lib/jvm/jdk-21");
         when(instanceMapper.selectById(5L)).thenReturn(instance);
 
@@ -73,12 +83,14 @@ class DeployCreateKeepsOldVersionTest {
         server.setServerType(ServerType.APP);
         server.setOnlineStatus(OnlineStatus.ONLINE);
         server.setInstallRoot("/opt/omp");
+        server.setDepartmentId(1L);
+        server.setEnvironmentId(1L);
         when(serverMapper.selectById(20L)).thenReturn(server);
 
         DeployService service = new DeployService(taskMapper, itemMapper, appMapper, versionMapper,
                 instanceMapper, serverMapper, mock(RemoteChannelFactory.class), mock(JdkResolver.class),
                 lockService, mock(DeployWorker.class), versionStorage,
-                mock(ThreadPoolTaskExecutor.class));
+                scopeService, mock(ThreadPoolTaskExecutor.class));
 
         DeployCreateRequest request = new DeployCreateRequest(10L, 30L,
                 List.of(new DeployItemRequest(5L, null, null, null, null, null, null, null)));

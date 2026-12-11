@@ -23,6 +23,8 @@ import com.tang.wcg.omp.server.manage.OnlineStatus;
 import com.tang.wcg.omp.server.manage.Server;
 import com.tang.wcg.omp.server.manage.ServerErrorCode;
 import com.tang.wcg.omp.server.manage.ServerMapper;
+import com.tang.wcg.omp.system.scope.DataScope;
+import com.tang.wcg.omp.system.scope.DataScopeService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
@@ -56,6 +58,7 @@ public class InstanceService {
     private final InstanceOperator operator;
     private final JdkResolver jdkResolver;
     private final ReleaseRecordService releaseService;
+    private final DataScopeService dataScopeService;
     private final ThreadPoolTaskExecutor executor;
 
     public InstanceService(AppInstanceMapper instanceMapper,
@@ -67,6 +70,7 @@ public class InstanceService {
                            InstanceOperator operator,
                            JdkResolver jdkResolver,
                            ReleaseRecordService releaseService,
+                           DataScopeService dataScopeService,
                            @Qualifier(ExecutorConfig.INSTANCE_OP_EXECUTOR) ThreadPoolTaskExecutor executor) {
         this.instanceMapper = instanceMapper;
         this.appMapper = appMapper;
@@ -77,13 +81,17 @@ public class InstanceService {
         this.operator = operator;
         this.jdkResolver = jdkResolver;
         this.releaseService = releaseService;
+        this.dataScopeService = dataScopeService;
         this.executor = executor;
     }
 
     // ---------------- 查询 ----------------
 
     public PageResult<AppInstanceVO> page(InstanceQuery query) {
+        DataScope scope = dataScopeService.current();
         var wrapper = Wrappers.<AppInstance>lambdaQuery()
+                .in(AppInstance::getDepartmentId, scope.departmentIds())
+                .eq(AppInstance::getEnvironmentId, scope.environmentId())
                 .eq(query.getServiceId() != null, AppInstance::getServiceId, query.getServiceId())
                 .eq(query.getServerId() != null, AppInstance::getServerId, query.getServerId())
                 .eq(query.getStatus() != null, AppInstance::getInstStatus, query.getStatus());
@@ -91,10 +99,14 @@ public class InstanceService {
         if (StringUtils.hasText(query.getKeyword())) {
             String keyword = query.getKeyword().trim();
             List<Long> appIds = appMapper.selectList(Wrappers.<App>lambdaQuery()
-                            .like(App::getServiceName, keyword).or().like(App::getServiceCode, keyword))
+                            .in(App::getDepartmentId, scope.departmentIds())
+                            .eq(App::getEnvironmentId, scope.environmentId())
+                            .and(w -> w.like(App::getServiceName, keyword).or().like(App::getServiceCode, keyword)))
                     .stream().map(App::getId).toList();
             List<Long> serverIds = serverMapper.selectList(Wrappers.<Server>lambdaQuery()
-                            .like(Server::getServerName, keyword).or().like(Server::getHostIp, keyword))
+                            .in(Server::getDepartmentId, scope.departmentIds())
+                            .eq(Server::getEnvironmentId, scope.environmentId())
+                            .and(w -> w.like(Server::getServerName, keyword).or().like(Server::getHostIp, keyword)))
                     .stream().map(Server::getId).toList();
             if (appIds.isEmpty() && serverIds.isEmpty()) {
                 return PageResult.empty();
@@ -118,19 +130,25 @@ public class InstanceService {
     }
 
     public List<AppInstanceVO> listByService(Long serviceId) {
+        DataScope scope = dataScopeService.current();
         return toVOList(instanceMapper.selectList(Wrappers.<AppInstance>lambdaQuery()
+                .in(AppInstance::getDepartmentId, scope.departmentIds())
+                .eq(AppInstance::getEnvironmentId, scope.environmentId())
                 .eq(AppInstance::getServiceId, serviceId)
                 .orderByAsc(AppInstance::getServerId, AppInstance::getPort)));
     }
 
     public List<AppInstanceVO> listByServer(Long serverId) {
+        DataScope scope = dataScopeService.current();
         return toVOList(instanceMapper.selectList(Wrappers.<AppInstance>lambdaQuery()
+                .in(AppInstance::getDepartmentId, scope.departmentIds())
+                .eq(AppInstance::getEnvironmentId, scope.environmentId())
                 .eq(AppInstance::getServerId, serverId)
                 .orderByAsc(AppInstance::getPort)));
     }
 
     public AppInstanceVO detail(Long id) {
-        return toVOList(List.of(getByIdOrThrow(id))).get(0);
+        return toVOList(List.of(getByIdInScopeOrThrow(id))).get(0);
     }
 
     public AppInstance getByIdOrThrow(Long id) {
@@ -141,12 +159,18 @@ public class InstanceService {
         return instance;
     }
 
+    public AppInstance getByIdInScopeOrThrow(Long id) {
+        AppInstance instance = getByIdOrThrow(id);
+        dataScopeService.requireInScope(instance.getDepartmentId(), instance.getEnvironmentId());
+        return instance;
+    }
+
     /**
      * 可回滚的历史版本：该服务下已启用、且不是当前版本的版本，按上传时间倒序。
      * 查询放在这里而不是 Controller，接口层不碰 Mapper。
      */
     public List<AppVersion> rollbackTargets(Long id) {
-        AppInstance instance = getByIdOrThrow(id);
+        AppInstance instance = getByIdInScopeOrThrow(id);
         return versionMapper.selectList(Wrappers.<AppVersion>lambdaQuery()
                 .eq(AppVersion::getServiceId, instance.getServiceId())
                 .eq(AppVersion::getEnabled, true)
@@ -159,7 +183,7 @@ public class InstanceService {
     /** 编辑实例的启动配置。启动命令与参数仍走字符黑名单（EX-17）。 */
     @Transactional(rollbackFor = Exception.class)
     public void updateConfig(Long id, InstanceConfigRequest request) {
-        AppInstance instance = getByIdOrThrow(id);
+        AppInstance instance = getByIdInScopeOrThrow(id);
         AppService.checkOne(request.startCmd());
         AppService.checkOne(request.jvmArgs());
         AppService.checkOne(request.progArgs());
@@ -185,7 +209,7 @@ public class InstanceService {
     // ---------------- 启停 ----------------
 
     public void start(Long id) {
-        AppInstance instance = getByIdOrThrow(id);
+        AppInstance instance = getByIdInScopeOrThrow(id);
         if (instance.getInstStatus() == AppInstance.InstanceStatus.RUNNING
                 || instance.getInstStatus() == AppInstance.InstanceStatus.STARTING) {
             throw new BizException(AppErrorCode.INSTANCE_ALREADY_RUNNING);
@@ -195,7 +219,7 @@ public class InstanceService {
     }
 
     public void stop(Long id) {
-        AppInstance instance = getByIdOrThrow(id);
+        AppInstance instance = getByIdInScopeOrThrow(id);
         if (instance.getInstStatus() == AppInstance.InstanceStatus.STOPPED) {
             throw new BizException(AppErrorCode.INSTANCE_NOT_RUNNING);
         }
@@ -204,7 +228,7 @@ public class InstanceService {
     }
 
     public void restart(Long id) {
-        AppInstance instance = getByIdOrThrow(id);
+        AppInstance instance = getByIdInScopeOrThrow(id);
         patchStatus(id, AppInstance.InstanceStatus.STOPPING);
         executor.execute(() -> {
             if (!doStop(instance)) {
@@ -229,7 +253,7 @@ public class InstanceService {
         List<String> rejected = new ArrayList<>();
         for (Long id : instanceIds) {
             try {
-                AppInstance instance = getByIdOrThrow(id);
+                AppInstance instance = getByIdInScopeOrThrow(id);
                 switch (action == null ? "" : action.toUpperCase(java.util.Locale.ROOT)) {
                     case "START" -> {
                         if (instance.getInstStatus() == AppInstance.InstanceStatus.RUNNING) {
@@ -263,6 +287,13 @@ public class InstanceService {
     public Long adopt(InstanceAdoptRequest request) {
         Server server = getServer(request.serverId());
         App app = appService.getByIdOrThrow(request.serviceId());
+        dataScopeService.requireInScope(server.getDepartmentId(), server.getEnvironmentId());
+        dataScopeService.requireInScope(app.getDepartmentId(), app.getEnvironmentId());
+        if (!java.util.Objects.equals(app.getDepartmentId(), server.getDepartmentId())
+                || !java.util.Objects.equals(app.getEnvironmentId(), server.getEnvironmentId())) {
+            throw new BizException(com.tang.wcg.omp.system.SystemErrorCode.CONTEXT_FORBIDDEN,
+                    "服务与服务器不在同一部门+环境");
+        }
         if (!PathUtil.isSafeAbsolutePath(request.installDir())) {
             throw BizException.paramError("安装目录必须是安全的绝对路径");
         }
@@ -287,6 +318,8 @@ public class InstanceService {
         }
 
         AppInstance instance = new AppInstance();
+        instance.setDepartmentId(server.getDepartmentId());
+        instance.setEnvironmentId(server.getEnvironmentId());
         instance.setServiceId(app.getId());
         instance.setServerId(server.getId());
         instance.setVersionId(request.versionId());
@@ -303,7 +336,7 @@ public class InstanceService {
         instance.setStartTime(LocalDateTime.now().withNano(0));
         instanceMapper.insert(instance);
 
-        releaseService.record(app.getId(), instance.getId(), request.versionId(),
+        releaseService.record(instance.getDepartmentId(), instance.getEnvironmentId(), app.getId(), instance.getId(), request.versionId(),
                 ReleaseRecord.ActionType.ADOPT, true, null);
         return instance.getId();
     }
@@ -311,7 +344,7 @@ public class InstanceService {
     // ---------------- 日志 ----------------
 
     public String log(Long id, int lines) {
-        AppInstance instance = getByIdOrThrow(id);
+        AppInstance instance = getByIdInScopeOrThrow(id);
         Server server = getServer(instance.getServerId());
         try (RemoteChannel channel = channelFactory.open(server)) {
             channel.connect();
@@ -356,7 +389,7 @@ public class InstanceService {
                 .set(AppInstance::getInstStatus, AppInstance.InstanceStatus.ABNORMAL_EXIT)
                 .set(AppInstance::getPid, null)
                 .eq(AppInstance::getId, instance.getId()));
-        releaseService.record(instance.getServiceId(), instance.getId(), instance.getVersionId(),
+        releaseService.record(instance.getDepartmentId(), instance.getEnvironmentId(), instance.getServiceId(), instance.getId(), instance.getVersionId(),
                 ReleaseRecord.ActionType.STOP, false, reason);
         log.warn("实例异常退出 instanceId={} port={}：{}", instance.getId(), instance.getPort(), reason);
     }
@@ -379,18 +412,18 @@ public class InstanceService {
             Integer pid = operator.start(channel, instance);
             if (!operator.confirmRunning(channel, instance.getInstallDir())) {
                 markStopped(instance.getId());
-                releaseService.record(instance.getServiceId(), instance.getId(), instance.getVersionId(),
+                releaseService.record(instance.getDepartmentId(), instance.getEnvironmentId(), instance.getServiceId(), instance.getId(), instance.getVersionId(),
                         ReleaseRecord.ActionType.START, false, "启动后 60 秒内未检测到进程");
                 return false;
             }
             markRunning(instance.getId(), pid);
-            releaseService.record(instance.getServiceId(), instance.getId(), instance.getVersionId(),
+            releaseService.record(instance.getDepartmentId(), instance.getEnvironmentId(), instance.getServiceId(), instance.getId(), instance.getVersionId(),
                     ReleaseRecord.ActionType.START, true, null);
             return true;
         } catch (Exception e) {
             log.warn("启动实例失败 instanceId={}：{}", instance.getId(), e.getMessage());
             markStopped(instance.getId());
-            releaseService.record(instance.getServiceId(), instance.getId(), instance.getVersionId(),
+            releaseService.record(instance.getDepartmentId(), instance.getEnvironmentId(), instance.getServiceId(), instance.getId(), instance.getVersionId(),
                     ReleaseRecord.ActionType.START, false, e.getMessage());
             return false;
         }
@@ -403,14 +436,14 @@ public class InstanceService {
             boolean forced = operator.stop(channel, instance);
             markStopped(instance.getId());
             String reason = forced ? "已强制结束（优雅停机超时）" : null;
-            releaseService.record(instance.getServiceId(), instance.getId(), instance.getVersionId(),
+            releaseService.record(instance.getDepartmentId(), instance.getEnvironmentId(), instance.getServiceId(), instance.getId(), instance.getVersionId(),
                     ReleaseRecord.ActionType.STOP, true, reason);
             return true;
         } catch (Exception e) {
             log.warn("停止实例失败 instanceId={}：{}", instance.getId(), e.getMessage());
             // 停止失败时状态回到未知，避免页面显示“已停止”但进程还在
             patchStatus(instance.getId(), AppInstance.InstanceStatus.UNKNOWN);
-            releaseService.record(instance.getServiceId(), instance.getId(), instance.getVersionId(),
+            releaseService.record(instance.getDepartmentId(), instance.getEnvironmentId(), instance.getServiceId(), instance.getId(), instance.getVersionId(),
                     ReleaseRecord.ActionType.STOP, false, e.getMessage());
             return false;
         }

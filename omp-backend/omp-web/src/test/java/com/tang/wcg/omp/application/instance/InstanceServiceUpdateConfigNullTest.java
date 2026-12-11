@@ -46,7 +46,8 @@ class InstanceServiceUpdateConfigNullTest {
         InstanceService service = new InstanceService(instanceMapper, mock(AppMapper.class),
                 mock(AppVersionMapper.class), mock(ServerMapper.class), mock(AppService.class),
                 mock(RemoteChannelFactory.class), mock(InstanceOperator.class), mock(JdkResolver.class),
-                mock(ReleaseRecordService.class), mock(ThreadPoolTaskExecutor.class));
+                mock(ReleaseRecordService.class), mock(com.tang.wcg.omp.system.scope.DataScopeService.class),
+                mock(ThreadPoolTaskExecutor.class));
 
         service.updateConfig(1L, new InstanceConfigRequest(null, " ", null, "", "  "));
 

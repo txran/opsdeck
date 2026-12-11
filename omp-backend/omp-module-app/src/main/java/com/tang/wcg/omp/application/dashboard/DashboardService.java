@@ -16,6 +16,8 @@ import com.tang.wcg.omp.application.instance.InstanceService;
 import com.tang.wcg.omp.server.manage.OnlineStatus;
 import com.tang.wcg.omp.server.manage.Server;
 import com.tang.wcg.omp.server.manage.ServerMapper;
+import com.tang.wcg.omp.system.scope.DataScope;
+import com.tang.wcg.omp.system.scope.DataScopeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -36,27 +38,51 @@ public class DashboardService {
     private final DeployTaskMapper taskMapper;
     private final InstanceService instanceService;
     private final DeployService deployService;
+    private final DataScopeService dataScopeService;
 
     public DashboardSummary summary() {
-        long serverTotal = count(serverMapper.selectCount(Wrappers.<Server>lambdaQuery()));
+        DataScope scope = dataScopeService.current();
+        long serverTotal = count(serverMapper.selectCount(Wrappers.<Server>lambdaQuery()
+                .in(Server::getDepartmentId, scope.departmentIds())
+                .eq(Server::getEnvironmentId, scope.environmentId())));
         long serverOnline = count(serverMapper.selectCount(Wrappers.<Server>lambdaQuery()
+                .in(Server::getDepartmentId, scope.departmentIds())
+                .eq(Server::getEnvironmentId, scope.environmentId())
                 .eq(Server::getOnlineStatus, OnlineStatus.ONLINE)));
         long serverOffline = count(serverMapper.selectCount(Wrappers.<Server>lambdaQuery()
+                .in(Server::getDepartmentId, scope.departmentIds())
+                .eq(Server::getEnvironmentId, scope.environmentId())
                 .eq(Server::getOnlineStatus, OnlineStatus.OFFLINE)));
         long serverLost = count(serverMapper.selectCount(Wrappers.<Server>lambdaQuery()
+                .in(Server::getDepartmentId, scope.departmentIds())
+                .eq(Server::getEnvironmentId, scope.environmentId())
                 .eq(Server::getOnlineStatus, OnlineStatus.LOST)));
 
-        long serviceTotal = count(appMapper.selectCount(Wrappers.<App>lambdaQuery()));
-        long instanceTotal = count(instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery()));
+        long serviceTotal = count(appMapper.selectCount(Wrappers.<App>lambdaQuery()
+                .in(App::getDepartmentId, scope.departmentIds())
+                .eq(App::getEnvironmentId, scope.environmentId())));
+        long instanceTotal = count(instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery()
+                .in(AppInstance::getDepartmentId, scope.departmentIds())
+                .eq(AppInstance::getEnvironmentId, scope.environmentId())));
         long instanceRunning = count(instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery()
+                .in(AppInstance::getDepartmentId, scope.departmentIds())
+                .eq(AppInstance::getEnvironmentId, scope.environmentId())
                 .eq(AppInstance::getInstStatus, AppInstance.InstanceStatus.RUNNING)));
         long instanceStopped = count(instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery()
+                .in(AppInstance::getDepartmentId, scope.departmentIds())
+                .eq(AppInstance::getEnvironmentId, scope.environmentId())
                 .eq(AppInstance::getInstStatus, AppInstance.InstanceStatus.STOPPED)));
         long instanceAbnormal = count(instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery()
+                .in(AppInstance::getDepartmentId, scope.departmentIds())
+                .eq(AppInstance::getEnvironmentId, scope.environmentId())
                 .eq(AppInstance::getInstStatus, AppInstance.InstanceStatus.ABNORMAL_EXIT)));
         long instanceDeploying = count(instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery()
+                .in(AppInstance::getDepartmentId, scope.departmentIds())
+                .eq(AppInstance::getEnvironmentId, scope.environmentId())
                 .eq(AppInstance::getInstStatus, AppInstance.InstanceStatus.DEPLOYING)));
         long deployRunning = count(taskMapper.selectCount(Wrappers.<DeployTask>lambdaQuery()
+                .in(DeployTask::getDepartmentId, scope.departmentIds())
+                .eq(DeployTask::getEnvironmentId, scope.environmentId())
                 .eq(DeployTask::getTaskStatus, DeployTask.TaskStatus.RUNNING)));
 
         DeployQuery deployQuery = new DeployQuery();

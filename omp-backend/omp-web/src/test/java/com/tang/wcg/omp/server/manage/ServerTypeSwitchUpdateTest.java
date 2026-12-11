@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.tang.wcg.omp.server.channel.RemoteChannelFactory;
 import com.tang.wcg.omp.server.metric.MetricService;
+import com.tang.wcg.omp.system.scope.DataScope;
+import com.tang.wcg.omp.system.scope.DataScopeService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -13,6 +15,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -53,8 +56,10 @@ class ServerTypeSwitchUpdateTest {
         when(serverMapper.selectById(10L)).thenReturn(existing);
         when(serverMapper.selectCount(any(Wrapper.class))).thenReturn(0L);
 
+        DataScopeService scopeService = mock(DataScopeService.class);
+        when(scopeService.current()).thenReturn(new DataScope(1L, 1L, Set.of(1L), false));
         ServerService service = new ServerService(serverMapper, mock(RemoteChannelFactory.class),
-                List.of(), null, mock(MetricService.class), mock(ApplicationEventPublisher.class));
+                List.of(), null, mock(MetricService.class), scopeService, mock(ApplicationEventPublisher.class));
         ServerUpdateRequest request = new ServerUpdateRequest();
         request.setServerName("172.16.49.128");
         request.setHostIp("172.16.49.128");
@@ -101,8 +106,10 @@ class ServerTypeSwitchUpdateTest {
         ObjectProvider<ServerInstanceStatsProvider> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(stats);
 
+        DataScopeService scopeService2 = mock(DataScopeService.class);
+        when(scopeService2.current()).thenReturn(new DataScope(1L, 1L, Set.of(1L), false));
         ServerService service = new ServerService(serverMapper, mock(RemoteChannelFactory.class),
-                List.of(), provider, mock(MetricService.class), mock(ApplicationEventPublisher.class));
+                List.of(), provider, mock(MetricService.class), scopeService2, mock(ApplicationEventPublisher.class));
         ServerUpdateRequest request = new ServerUpdateRequest();
         request.setServerName("172.16.49.128");
         request.setHostIp("172.16.49.128");

@@ -8,6 +8,7 @@ import com.tang.wcg.omp.application.instance.JdkResolver;
 import com.tang.wcg.omp.application.version.AppVersion;
 import com.tang.wcg.omp.application.version.AppVersionMapper;
 import com.tang.wcg.omp.application.version.VersionStorage;
+import com.tang.wcg.omp.system.scope.DataScopeService;
 import com.tang.wcg.omp.common.exception.BizException;
 import com.tang.wcg.omp.server.channel.RemoteChannelFactory;
 import com.tang.wcg.omp.server.manage.Server;
@@ -62,7 +63,7 @@ class DeployRollbackMissingFileTest {
         DeployService service = new DeployService(taskMapper, itemMapper, appMapper, versionMapper,
                 instanceMapper, serverMapper, mock(RemoteChannelFactory.class), mock(JdkResolver.class),
                 lockService, mock(DeployWorker.class), versionStorage,
-                mock(ThreadPoolTaskExecutor.class));
+                mock(DataScopeService.class), mock(ThreadPoolTaskExecutor.class));
 
         assertThrows(BizException.class, () -> service.rollback(1L, 30L));
     }

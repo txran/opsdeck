@@ -2,6 +2,7 @@ package com.tang.wcg.omp.application.app;
 
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.tang.wcg.omp.application.instance.AppInstanceMapper;
+import com.tang.wcg.omp.system.scope.DataScopeService;
 import com.tang.wcg.omp.application.version.AppVersionMapper;
 import com.tang.wcg.omp.common.exception.BizException;
 import org.junit.jupiter.api.Test;
@@ -31,7 +32,8 @@ class AppServiceDeleteVersionCheckTest {
         when(instanceMapper.selectCount(any(Wrapper.class))).thenReturn(0L);
         when(versionMapper.selectCount(any(Wrapper.class))).thenReturn(2L);
 
-        AppService service = new AppService(appMapper, versionMapper, instanceMapper);
+        AppService service = new AppService(appMapper, versionMapper, instanceMapper,
+                mock(DataScopeService.class));
 
         assertThrows(BizException.class, () -> service.delete(1L));
         verify(appMapper, never()).deleteById(1L);

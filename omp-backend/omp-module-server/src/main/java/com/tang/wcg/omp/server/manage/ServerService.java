@@ -13,6 +13,8 @@ import com.tang.wcg.omp.server.channel.RemoteCommand;
 import com.tang.wcg.omp.server.channel.SshConnectInfo;
 import com.tang.wcg.omp.server.metric.MetricLatest;
 import com.tang.wcg.omp.server.metric.MetricService;
+import com.tang.wcg.omp.system.scope.DataScope;
+import com.tang.wcg.omp.system.scope.DataScopeService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -38,6 +40,7 @@ public class ServerService {
     private final List<ServerDeleteChecker> deleteCheckers;
     private final ObjectProvider<ServerInstanceStatsProvider> statsProvider;
     private final MetricService metricService;
+    private final DataScopeService dataScopeService;
     private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     /**
@@ -46,10 +49,13 @@ public class ServerService {
     @Transactional(rollbackFor = Exception.class)
     public Long create(ServerCreateRequest request) {
         ServerType type = request.getServerType() == null ? ServerType.APP : request.getServerType();
-        checkNameUnique(request.getServerName(), null);
+        DataScope scope = dataScopeService.current();
+        checkNameUnique(request.getServerName(), null, scope);
         SshConnectInfo info = request.toSshInfo();
 
         Server server = new Server();
+        server.setDepartmentId(scope.departmentId());
+        server.setEnvironmentId(scope.environmentId());
         server.setServerName(request.getServerName());
         server.setHostIp(request.getHostIp());
         server.setServerType(type);
@@ -63,7 +69,7 @@ public class ServerService {
 
         if (type == ServerType.REPO) {
             checkRepoSshOnly(request.getAccessType());
-            checkRepoUnique(null);
+            checkRepoUnique(null, scope);
             checkRootFormat(request.getRepoRoot(), "版本库存放根目录");
             checkPathWritable(info, PathUtil.normalizeDir(request.getRepoRoot()), request.getServerName(), false);
             server.setRepoRoot(PathUtil.normalizeDir(request.getRepoRoot()));
@@ -84,10 +90,11 @@ public class ServerService {
     /** 编辑。密码或私钥留空表示不修改；类型切换时按 ck_repo_no_jdk 清空角色专属字段。 */
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, ServerUpdateRequest request) {
-        Server server = getByIdOrThrow(id);
+        Server server = getByIdInScopeOrThrow(id);
+        DataScope scope = dataScopeService.current();
         ServerType newType = request.getServerType() == null ? server.getServerType() : request.getServerType();
         ServerType oldType = server.getServerType();
-        checkNameUnique(request.getServerName(), id);
+        checkNameUnique(request.getServerName(), id, scope);
 
         boolean ssh = server.getAccessType() != null && server.getAccessType().isSsh();
         boolean remoteCheck = request.hasNewSecret()
@@ -103,7 +110,7 @@ public class ServerService {
 
         if (newType == ServerType.REPO) {
             checkRepoSshOnly(server.getAccessType());
-            checkRepoUnique(id);
+            checkRepoUnique(id, scope);
             checkRootFormat(request.getRepoRoot(), "版本库存放根目录");
             boolean repoChanged = !PathUtil.normalizeDir(request.getRepoRoot()).equals(server.getRepoRoot());
             if (ssh && (remoteCheck || repoChanged)) {
@@ -173,7 +180,7 @@ public class ServerService {
     /** 删除。存在运行中或部署中实例的服务器禁止删除，并提示原因（EX-15）。 */
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
-        Server server = getByIdOrThrow(id);
+        Server server = getByIdInScopeOrThrow(id);
         for (ServerDeleteChecker checker : deleteCheckers) {
             Optional<String> reason = checker.blockReason(id);
             if (reason.isPresent()) {
@@ -185,12 +192,15 @@ public class ServerService {
     }
 
     public ServerDetailVO detail(Long id) {
-        return toDetailVO(getByIdOrThrow(id));
+        return toDetailVO(getByIdInScopeOrThrow(id));
     }
 
     public PageResult<ServerListVO> page(ServerPageQuery query) {
+        DataScope scope = dataScopeService.current();
         String keyword = StringUtils.hasText(query.getKeyword()) ? query.getKeyword().trim() : null;
         LambdaQueryWrapper<Server> wrapper = Wrappers.<Server>lambdaQuery()
+                .in(Server::getDepartmentId, scope.departmentIds())
+                .eq(Server::getEnvironmentId, scope.environmentId())
                 .and(keyword != null, w -> w.like(Server::getServerName, keyword).or().like(Server::getHostIp, keyword))
                 .eq(query.getServerType() != null, Server::getServerType, query.getServerType())
                 .eq(query.getAccessType() != null, Server::getAccessType, query.getAccessType())
@@ -205,7 +215,11 @@ public class ServerService {
 
     /** 下拉用：全部服务器，只返回列表所需的身份与状态字段 */
     public List<ServerListVO> list() {
-        List<Server> servers = serverMapper.selectList(Wrappers.<Server>lambdaQuery().orderByAsc(Server::getId));
+        DataScope scope = dataScopeService.current();
+        List<Server> servers = serverMapper.selectList(Wrappers.<Server>lambdaQuery()
+                .in(Server::getDepartmentId, scope.departmentIds())
+                .eq(Server::getEnvironmentId, scope.environmentId())
+                .orderByAsc(Server::getId));
         List<ServerListVO> list = servers.stream().map(ServerService::toListVO).toList();
         fillInstanceStats(list);
         fillMetrics(list);
@@ -227,10 +241,24 @@ public class ServerService {
         return server;
     }
 
-    /** 全局唯一的版本库服务器；未配置返回 null */
+    /** 业务接口按 ID 取数：必须落在当前数据范围内 */
+    public Server getByIdInScopeOrThrow(Long id) {
+        Server server = getByIdOrThrow(id);
+        dataScopeService.requireInScope(server.getDepartmentId(), server.getEnvironmentId());
+        return server;
+    }
+
+    /** 当前部门+环境下的版本库服务器；未配置返回 null */
     public Server findRepoServer() {
+        DataScope scope = dataScopeService.current();
+        return findRepoServer(scope.departmentId(), scope.environmentId());
+    }
+
+    public Server findRepoServer(Long departmentId, Long environmentId) {
         List<Server> repos = serverMapper.selectList(Wrappers.<Server>lambdaQuery()
                 .eq(Server::getServerType, ServerType.REPO)
+                .eq(Server::getDepartmentId, departmentId)
+                .eq(Server::getEnvironmentId, environmentId)
                 .orderByAsc(Server::getId)
                 .last("LIMIT 1"));
         return repos.isEmpty() ? null : repos.get(0);
@@ -279,21 +307,25 @@ public class ServerService {
         }
     }
 
-    private void checkNameUnique(String name, Long excludeId) {
+    private void checkNameUnique(String name, Long excludeId, DataScope scope) {
         Long count = serverMapper.selectCount(Wrappers.<Server>lambdaQuery()
                 .eq(Server::getServerName, name)
+                .eq(Server::getDepartmentId, scope.departmentId())
+                .eq(Server::getEnvironmentId, scope.environmentId())
                 .ne(excludeId != null, Server::getId, excludeId));
         if (count != null && count > 0) {
             throw new BizException(ServerErrorCode.SERVER_NAME_DUPLICATED);
         }
     }
 
-    private void checkRepoUnique(Long excludeId) {
+    private void checkRepoUnique(Long excludeId, DataScope scope) {
         Long count = serverMapper.selectCount(Wrappers.<Server>lambdaQuery()
                 .eq(Server::getServerType, ServerType.REPO)
+                .eq(Server::getDepartmentId, scope.departmentId())
+                .eq(Server::getEnvironmentId, scope.environmentId())
                 .ne(excludeId != null, Server::getId, excludeId));
         if (count != null && count > 0) {
-            throw BizException.paramError("版本库服务器只能有一台");
+            throw BizException.paramError("当前部门+环境下版本库服务器只能有一台");
         }
     }
 

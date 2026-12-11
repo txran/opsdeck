@@ -8,6 +8,7 @@ import com.tang.wcg.omp.application.instance.AppInstance;
 import com.tang.wcg.omp.application.instance.AppInstanceMapper;
 import com.tang.wcg.omp.common.exception.BizException;
 import com.tang.wcg.omp.common.util.PathUtil;
+import com.tang.wcg.omp.system.scope.DataScopeService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -42,6 +43,7 @@ public class AppVersionService {
     private final AppInstanceMapper instanceMapper;
     private final VersionStorage storage;
     private final TransactionTemplate transactionTemplate;
+    private final DataScopeService dataScopeService;
 
     /** 上传新版本；MD5 相同返回 30012，文件未变。 */
     public Long upload(Long serviceId, MultipartFile file, String versionNo, String changeNote) {
@@ -49,6 +51,7 @@ public class AppVersionService {
         if (app == null) {
             throw new BizException(AppErrorCode.APP_NOT_FOUND);
         }
+        dataScopeService.requireInScope(app.getDepartmentId(), app.getEnvironmentId());
         if (file == null || file.isEmpty()) {
             throw BizException.paramError("请选择要上传的 jar 文件");
         }
@@ -62,7 +65,7 @@ public class AppVersionService {
         // 先落临时位置：文件传输可能很慢，不能占着服务行锁，也不能在插库前进正式目录
         VersionStorage.StagedFile staged;
         try {
-            staged = storage.stage(file);
+            staged = storage.stage(file, app.getDepartmentId(), app.getEnvironmentId());
         } catch (IOException e) {
             throw new IllegalStateException("保存 jar 失败：" + e.getMessage(), e);
         }
@@ -110,6 +113,8 @@ public class AppVersionService {
         String relPath = VersionFileName.relPath(app.getServiceCode(), versionNo, buildNo);
 
         AppVersion version = new AppVersion();
+        version.setDepartmentId(app.getDepartmentId());
+        version.setEnvironmentId(app.getEnvironmentId());
         version.setServiceId(app.getId());
         version.setVersionNo(versionNo);
         version.setBuildNo(buildNo);
@@ -155,6 +160,11 @@ public class AppVersionService {
     }
 
     public List<AppVersionVO> list(Long serviceId) {
+        App app = appMapper.selectById(serviceId);
+        if (app == null) {
+            throw new BizException(AppErrorCode.APP_NOT_FOUND);
+        }
+        dataScopeService.requireInScope(app.getDepartmentId(), app.getEnvironmentId());
         return versionMapper.selectList(Wrappers.<AppVersion>lambdaQuery()
                         .eq(AppVersion::getServiceId, serviceId)
                         .orderByDesc(AppVersion::getVersionNo)
@@ -163,7 +173,7 @@ public class AppVersionService {
     }
 
     public void setEnabled(Long versionId, boolean enabled) {
-        AppVersion version = getByIdOrThrow(versionId);
+        AppVersion version = getByIdInScopeOrThrow(versionId);
         if (enabled && !storage.exists(version)) {
             throw BizException.paramError("版本文件已被清理，无法启用；请重新上传该版本");
         }
@@ -175,7 +185,7 @@ public class AppVersionService {
 
     /** 删除版本只删库记录；被实例引用时拒绝（EX-14/FR-08） */
     public void delete(Long versionId) {
-        getByIdOrThrow(versionId);
+        getByIdInScopeOrThrow(versionId);
         Long used = instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery()
                 .eq(AppInstance::getVersionId, versionId));
         if (used != null && used > 0) {
@@ -186,7 +196,7 @@ public class AppVersionService {
 
     /** 清理物理文件：仅禁用版本；被实例引用时拒绝；记录保留 */
     public void cleanFile(Long versionId) {
-        AppVersion version = getByIdOrThrow(versionId);
+        AppVersion version = getByIdInScopeOrThrow(versionId);
         Long used = instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery()
                 .eq(AppInstance::getVersionId, versionId));
         if (used != null && used > 0) {
@@ -204,13 +214,13 @@ public class AppVersionService {
 
     /** 文件是否仍在存储上；记录存在但文件被清理时返回 false */
     public boolean exists(Long versionId) {
-        AppVersion version = versionMapper.selectById(versionId);
-        return version != null && storage.exists(version);
+        AppVersion version = getByIdInScopeOrThrow(versionId);
+        return storage.exists(version);
     }
 
     /** 下载某一份制品，流式写出 */
     public void download(Long versionId, OutputStream out) {
-        AppVersion version = getByIdOrThrow(versionId);
+        AppVersion version = getByIdInScopeOrThrow(versionId);
         try (InputStream in = storage.open(version)) {
             in.transferTo(out);
         } catch (IOException e) {
@@ -223,6 +233,12 @@ public class AppVersionService {
         if (version == null) {
             throw BizException.paramError("版本不存在：" + versionId);
         }
+        return version;
+    }
+
+    public AppVersion getByIdInScopeOrThrow(Long versionId) {
+        AppVersion version = getByIdOrThrow(versionId);
+        dataScopeService.requireInScope(version.getDepartmentId(), version.getEnvironmentId());
         return version;
     }
 
