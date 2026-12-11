@@ -7,5 +7,5 @@ package com.tang.wcg.omp.system.dept;
 public interface DepartmentReferenceChecker {
 
     /** 该部门（含子树）是否还存在业务数据引用 */
-    boolean hasReferences(Long departmentId);
+    boolean hasDepartmentReferences(Long departmentId);
 }

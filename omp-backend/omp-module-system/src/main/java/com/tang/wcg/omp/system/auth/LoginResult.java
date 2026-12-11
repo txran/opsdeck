@@ -1,5 +1,7 @@
 package com.tang.wcg.omp.system.auth;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.util.List;
 
 /**
@@ -9,7 +11,7 @@ public record LoginResult(
         boolean needScope,
         String preAuthToken,
         List<ScopeOption> scopes,
-        UserPrincipal principal,
+        @JsonIgnore UserPrincipal principal,
         MeVO me
 ) {
 }

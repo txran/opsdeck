@@ -4,6 +4,7 @@ import com.tang.wcg.omp.common.exception.BizException;
 import com.tang.wcg.omp.system.EnabledStatus;
 import com.tang.wcg.omp.system.dept.Department;
 import com.tang.wcg.omp.system.dept.DepartmentService;
+import com.tang.wcg.omp.system.scope.UserScopeMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -31,7 +33,7 @@ class EnvironmentServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new EnvironmentService(envMapper, departmentService, List.of());
+        service = new EnvironmentService(envMapper, departmentService, mock(UserScopeMapper.class), List.of());
     }
 
     @Test

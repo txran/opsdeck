@@ -5,5 +5,5 @@ package com.tang.wcg.omp.system.env;
  */
 public interface EnvironmentReferenceChecker {
 
-    boolean hasReferences(Long environmentId);
+    boolean hasEnvironmentReferences(Long environmentId);
 }

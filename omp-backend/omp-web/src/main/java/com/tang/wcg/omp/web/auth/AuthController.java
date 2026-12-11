@@ -81,8 +81,21 @@ public class AuthController {
 
     @PostMapping("/changePassword")
     public Result<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request,
-                                       @AuthenticationPrincipal UserPrincipal principal) {
+                                       @AuthenticationPrincipal UserPrincipal principal,
+                                       HttpServletRequest httpRequest) {
         authService.changePassword(principal, request);
+        UserPrincipal updated = new UserPrincipal(
+                principal.getUserId(),
+                principal.getUsername(),
+                principal.getDisplayName(),
+                principal.getDepartmentId(),
+                principal.getEnvironmentId(),
+                principal.getDepartmentIds(),
+                principal.isSuperAdmin(),
+                false,
+                principal.getPermissions()
+        );
+        establishSession(updated, httpRequest);
         return Result.ok();
     }
 

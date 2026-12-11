@@ -1,6 +1,7 @@
 package com.tang.wcg.omp.web.config;
 
 import com.tang.wcg.omp.system.auth.Pbkdf2Sm3PasswordEncoder;
+import com.tang.wcg.omp.system.auth.UserPrincipal;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -10,7 +11,9 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -90,7 +93,20 @@ public class SecurityConfig {
                                 "/actuator/health",
                                 "/error"
                         ).permitAll()
-                        .anyRequest().authenticated());
+                        .anyRequest().access((authentication, context) -> {
+                            Authentication current = authentication.get();
+                            if (current == null || !(current.getPrincipal() instanceof UserPrincipal principal)) {
+                                return new AuthorizationDecision(false);
+                            }
+                            if (!principal.isMustChangePassword()) {
+                                return new AuthorizationDecision(true);
+                            }
+                            String uri = context.getRequest().getRequestURI();
+                            boolean allowed = uri.equals("/api/auth/changePassword")
+                                    || uri.equals("/api/auth/logout")
+                                    || uri.equals("/api/auth/me");
+                            return new AuthorizationDecision(allowed);
+                        }));
         AuditLogFilter auditLogFilter = auditLogFilterProvider.getIfAvailable();
         if (auditLogFilter != null) {
             http.addFilterAfter(auditLogFilter, SecurityContextHolderFilter.class);

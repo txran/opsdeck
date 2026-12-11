@@ -6,6 +6,8 @@ import com.tang.wcg.omp.system.EnabledStatus;
 import com.tang.wcg.omp.system.SystemErrorCode;
 import com.tang.wcg.omp.system.env.Environment;
 import com.tang.wcg.omp.system.env.EnvironmentMapper;
+import com.tang.wcg.omp.system.scope.UserScope;
+import com.tang.wcg.omp.system.scope.UserScopeMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +29,7 @@ public class DepartmentService {
 
     private final DepartmentMapper deptMapper;
     private final EnvironmentMapper envMapper;
+    private final UserScopeMapper userScopeMapper;
     private final List<DepartmentReferenceChecker> referenceCheckers;
 
     @Transactional
@@ -91,8 +94,12 @@ public class DepartmentService {
                 .eq(Environment::getDepartmentId, id)))) {
             throw new BizException(SystemErrorCode.DEPT_HAS_REFERENCES);
         }
+        if (exists(userScopeMapper.selectCount(Wrappers.<UserScope>lambdaQuery()
+                .eq(UserScope::getDepartmentId, id)))) {
+            throw new BizException(SystemErrorCode.DEPT_HAS_REFERENCES);
+        }
         for (DepartmentReferenceChecker checker : referenceCheckers) {
-            if (checker.hasReferences(id)) {
+            if (checker.hasDepartmentReferences(id)) {
                 throw new BizException(SystemErrorCode.DEPT_HAS_REFERENCES);
             }
         }

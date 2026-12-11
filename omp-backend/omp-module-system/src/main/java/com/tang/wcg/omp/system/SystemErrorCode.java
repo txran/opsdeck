@@ -14,6 +14,7 @@ public enum SystemErrorCode implements ErrorCode {
     AUTH_DISABLED(40003, "账号已禁用"),
     AUTH_NO_SCOPE(40004, "没有可用的授权范围"),
     AUTH_SCOPE_INVALID(40005, "部门/环境不属于用户授权范围"),
+    MUST_CHANGE_PASSWORD(40006, "请先修改密码"),
 
     DEPT_CODE_EXISTS(40011, "部门编码已存在"),
     DEPT_HAS_REFERENCES(40012, "部门下存在子部门/环境/用户/数据，不能删除"),
