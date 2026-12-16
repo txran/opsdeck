@@ -25,10 +25,11 @@ import java.util.HexFormat;
 import java.util.UUID;
 
 /**
- * 版本库存储（技术设计 7.3、7.9、ADR-008/014）。
+ * 版本库存储（技术设计 7.3、7.9、ADR-008/014、权限管理 v0.17）。
  * <p>
- * 有 REPO 服务器时落该机 repo_root（SFTP），否则落平台本机 .work/storage；
- * 两边相对路径一致：{service_code}/{service_code}-{version_no}-{build_no}.jar。
+ * 上传必须落在当前部门+环境在线的 REPO 服务器的 repo_root（SFTP）；
+ * 相对路径：{service_code}/{service_code}-{version_no}-{build_no}.jar。
+ * 存量 storage_server_id 为 NULL 的版本仍可从平台本机 .work/storage 读取。
  * <p>
  * 上传分两步：{@link #stage} 先把文件写到临时目录并算 MD5，数据库记录插入成功后
  * 才由 {@link #promote} 挪到正式目录。插库失败只会留下可回收的临时文件，
@@ -46,7 +47,10 @@ public class VersionStorage {
     /** 写入临时位置；返回临时路径、落点服务器、大小与 MD5 */
     public StagedFile stage(MultipartFile file, Long departmentId, Long environmentId) throws IOException {
         Server repo = serverService.findRepoServer(departmentId, environmentId);
-        return repo == null ? stageLocal(file) : stageRepo(repo, file);
+        if (repo == null) {
+            throw BizException.paramError("当前部门/环境未配置在线的版本库服务器，无法上传版本");
+        }
+        return stageRepo(repo, file);
     }
 
     /** 数据库插入成功后，把临时文件挪到 relPath 对应的正式位置 */
@@ -175,17 +179,6 @@ public class VersionStorage {
         return serverService.findRepoServer() != null;
     }
 
-    private StagedFile stageLocal(MultipartFile file) throws IOException {
-        Path temp = Files.createTempFile(workDirs.getTmpDir(), "upload-", ".part");
-        try {
-            String md5 = copyWithDigest(file.getInputStream(), temp);
-            return new StagedFile(temp.toString(), null, Files.size(temp), md5);
-        } catch (IOException | RuntimeException e) {
-            Files.deleteIfExists(temp);
-            throw e;
-        }
-    }
-
     private StagedFile stageRepo(Server repo, MultipartFile file) throws IOException {
         if (repo.getAccessType() == null || !repo.getAccessType().isSsh()) {
             throw BizException.paramError("版本库服务器必须配置 SSH 凭证，上传走 SFTP");
@@ -234,19 +227,6 @@ public class VersionStorage {
             throw BizException.paramError("版本库服务器未配置存放根目录");
         }
         return repo.getRepoRoot();
-    }
-
-    private static String copyWithDigest(InputStream in, Path target) throws IOException {
-        try (InputStream source = in) {
-            MessageDigest digest = MessageDigest.getInstance("MD5");
-            try (DigestInputStream digestIn = new DigestInputStream(source, digest);
-                 var out = Files.newOutputStream(target)) {
-                digestIn.transferTo(out);
-            }
-            return HexFormat.of().formatHex(digest.digest());
-        } catch (java.security.NoSuchAlgorithmException e) {
-            throw new IOException("MD5 不可用", e);
-        }
     }
 
     private static void moveWithOrphan(Path temp, Path target) throws IOException {

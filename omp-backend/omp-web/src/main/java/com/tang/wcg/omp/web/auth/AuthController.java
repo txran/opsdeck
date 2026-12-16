@@ -9,13 +9,17 @@ import com.tang.wcg.omp.system.auth.MeVO;
 import com.tang.wcg.omp.system.auth.SelectScopeRequest;
 import com.tang.wcg.omp.system.auth.SwitchScopeRequest;
 import com.tang.wcg.omp.system.auth.UserPrincipal;
+import com.tang.wcg.omp.web.config.ClientIpResolver;
+import com.tang.wcg.omp.web.config.SecurityConfig;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,34 +37,38 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 public class AuthController {
 
     private final AuthService authService;
+    private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
 
     @PostMapping("/login")
     public Result<LoginResult> login(@Valid @RequestBody LoginRequest request,
-                                     HttpServletRequest httpRequest) {
+                                     HttpServletRequest httpRequest,
+                                     HttpServletResponse httpResponse) {
         httpRequest.setAttribute("audit.username", request.username());
-        LoginResult result = authService.login(request, clientIp(httpRequest));
+        LoginResult result = authService.login(request, ClientIpResolver.resolve(httpRequest));
         if (result.principal() != null) {
-            establishSession(result.principal(), httpRequest);
+            establishSession(result.principal(), httpRequest, httpResponse, true);
         }
         return Result.ok(result);
     }
 
     @PostMapping("/selectScope")
     public Result<MeVO> selectScope(@Valid @RequestBody SelectScopeRequest request,
-                                    HttpServletRequest httpRequest) {
+                                    HttpServletRequest httpRequest,
+                                    HttpServletResponse httpResponse) {
         UserPrincipal principal = authService.selectScope(
                 request.preAuthToken(), request.departmentId(), request.environmentId());
-        establishSession(principal, httpRequest);
+        establishSession(principal, httpRequest, httpResponse, true);
         return Result.ok(authService.me(principal));
     }
 
     @PostMapping("/switchScope")
     public Result<MeVO> switchScope(@Valid @RequestBody SwitchScopeRequest request,
                                     @AuthenticationPrincipal UserPrincipal principal,
-                                    HttpServletRequest httpRequest) {
+                                    HttpServletRequest httpRequest,
+                                    HttpServletResponse httpResponse) {
         UserPrincipal updated = authService.switchScope(
                 principal, request.departmentId(), request.environmentId());
-        establishSession(updated, httpRequest);
+        establishSession(updated, httpRequest, httpResponse, false);
         return Result.ok(authService.me(updated));
     }
 
@@ -82,7 +90,8 @@ public class AuthController {
     @PostMapping("/changePassword")
     public Result<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request,
                                        @AuthenticationPrincipal UserPrincipal principal,
-                                       HttpServletRequest httpRequest) {
+                                       HttpServletRequest httpRequest,
+                                       HttpServletResponse httpResponse) {
         authService.changePassword(principal, request);
         UserPrincipal updated = new UserPrincipal(
                 principal.getUserId(),
@@ -95,24 +104,29 @@ public class AuthController {
                 false,
                 principal.getPermissions()
         );
-        establishSession(updated, httpRequest);
+        establishSession(updated, httpRequest, httpResponse, false);
         return Result.ok();
     }
 
-    private void establishSession(UserPrincipal principal, HttpServletRequest request) {
+    /**
+     * 建立或刷新会话。仅登录/选范围走会话认证策略（改会话 ID、并发控制）；
+     * 切换范围与改密沿用当前会话，只刷新 SecurityContext 里的用户信息。
+     */
+    private void establishSession(UserPrincipal principal, HttpServletRequest request,
+                                  HttpServletResponse response, boolean newLogin) {
+        HttpSession session = request.getSession(true);
+        UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                principal, null, principal.getAuthorities());
         SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(new UsernamePasswordAuthenticationToken(
-                principal, null, principal.getAuthorities()));
+        context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
-        request.getSession(true).setAttribute(
-                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
-    }
-
-    private String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
+        if (newLogin) {
+            sessionAuthenticationStrategy.onAuthentication(authentication, request, response);
         }
-        return request.getRemoteAddr();
+        session.setAttribute(
+                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
+        if (newLogin || session.getAttribute(SecurityConfig.LOGIN_AT_ATTRIBUTE) == null) {
+            session.setAttribute(SecurityConfig.LOGIN_AT_ATTRIBUTE, System.currentTimeMillis());
+        }
     }
 }

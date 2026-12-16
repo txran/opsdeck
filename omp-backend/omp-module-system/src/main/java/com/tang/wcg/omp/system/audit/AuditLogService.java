@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tang.wcg.omp.common.concurrent.ScheduledTaskLock;
+import com.tang.wcg.omp.system.scope.DataScope;
+import com.tang.wcg.omp.system.scope.DataScopeService;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +35,7 @@ public class AuditLogService {
 
     private final AuditLogMapper auditLogMapper;
     private final ScheduledTaskLock scheduledTaskLock;
+    private final DataScopeService dataScopeService;
 
     private final BlockingQueue<AuditLog> queue = new ArrayBlockingQueue<>(QUEUE_CAPACITY);
     private Thread writer;
@@ -69,8 +72,13 @@ public class AuditLogService {
                 .le(query.getEndTime() != null, AuditLog::getRequestTime, query.getEndTime())
                 .orderByDesc(AuditLog::getRequestTime);
         if (!query.isAll()) {
-            wrapper.eq(query.getDepartmentId() != null, AuditLog::getDepartmentId, query.getDepartmentId())
-                    .eq(query.getEnvironmentId() != null, AuditLog::getEnvironmentId, query.getEnvironmentId());
+            DataScope scope = dataScopeService.current();
+            Long departmentId = query.getDepartmentId() != null
+                    ? query.getDepartmentId() : scope.departmentId();
+            Long environmentId = query.getEnvironmentId() != null
+                    ? query.getEnvironmentId() : scope.environmentId();
+            wrapper.eq(AuditLog::getDepartmentId, departmentId)
+                    .eq(AuditLog::getEnvironmentId, environmentId);
         }
         return auditLogMapper.selectPage(
                 Page.of(Math.max(1, query.getPageNum()), Math.min(200, Math.max(1, query.getPageSize()))),

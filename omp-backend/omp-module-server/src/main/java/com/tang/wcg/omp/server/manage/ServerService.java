@@ -259,6 +259,7 @@ public class ServerService {
                 .eq(Server::getServerType, ServerType.REPO)
                 .eq(Server::getDepartmentId, departmentId)
                 .eq(Server::getEnvironmentId, environmentId)
+                .eq(Server::getOnlineStatus, OnlineStatus.ONLINE)
                 .orderByAsc(Server::getId)
                 .last("LIMIT 1"));
         return repos.isEmpty() ? null : repos.get(0);

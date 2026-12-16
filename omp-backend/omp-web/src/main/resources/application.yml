@@ -14,7 +14,7 @@ server:
   servlet:
     session:
       # 空闲超时；绝对超时与并发数见 omp.auth.session
-      timeout: 30m
+      timeout: ${omp.auth.session.idle-timeout:30m}
   tomcat:
     max-swallow-size: -1
     # Agent 长轮询会占住请求线程，线程数要留足：100 台 Agent + 页面请求
@@ -27,7 +27,11 @@ spring:
     name: omp
   session:
     store-type: redis
+    # 空闲超时（Spring Session 按最后访问时间续期）；绝对超时在 SecurityConfig 校验
+    timeout: ${omp.auth.session.idle-timeout:30m}
     redis:
+      # indexed：按用户名建立索引，用于会话失效与并发登录控制
+      repository-type: indexed
       namespace: omp:session
       flush-mode: on_save
   datasource:

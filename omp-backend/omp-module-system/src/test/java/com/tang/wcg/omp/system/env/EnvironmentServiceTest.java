@@ -64,6 +64,7 @@ class EnvironmentServiceTest {
 
     @Test
     void scope_pair_accepts_subtree_environment() {
+        when(departmentService.getByIdOrThrow(1L)).thenReturn(dept(1L, EnabledStatus.ENABLED));
         when(departmentService.subtreeIds(1L)).thenReturn(Set.of(1L, 2L));
         when(envMapper.selectById(5L)).thenReturn(env(5L, 2L, EnabledStatus.ENABLED));
 
@@ -72,6 +73,7 @@ class EnvironmentServiceTest {
 
     @Test
     void scope_pair_rejects_environment_outside_subtree() {
+        when(departmentService.getByIdOrThrow(1L)).thenReturn(dept(1L, EnabledStatus.ENABLED));
         when(departmentService.subtreeIds(1L)).thenReturn(Set.of(1L));
         when(envMapper.selectById(5L)).thenReturn(env(5L, 2L, EnabledStatus.ENABLED));
 
@@ -80,10 +82,27 @@ class EnvironmentServiceTest {
 
     @Test
     void scope_pair_rejects_disabled_environment() {
+        when(departmentService.getByIdOrThrow(1L)).thenReturn(dept(1L, EnabledStatus.ENABLED));
         when(departmentService.subtreeIds(1L)).thenReturn(Set.of(1L));
         when(envMapper.selectById(5L)).thenReturn(env(5L, 1L, EnabledStatus.DISABLED));
 
         assertThrows(BizException.class, () -> service.validateScopePair(1L, 5L));
+    }
+
+    @Test
+    void scope_pair_rejects_disabled_department() {
+        when(departmentService.getByIdOrThrow(1L)).thenReturn(dept(1L, EnabledStatus.DISABLED));
+        when(departmentService.subtreeIds(1L)).thenReturn(Set.of(1L));
+        when(envMapper.selectById(5L)).thenReturn(env(5L, 1L, EnabledStatus.ENABLED));
+
+        assertThrows(BizException.class, () -> service.validateScopePair(1L, 5L));
+    }
+
+    private Department dept(Long id, EnabledStatus status) {
+        Department dept = new Department();
+        dept.setId(id);
+        dept.setStatus(status);
+        return dept;
     }
 
     private Environment env(Long id, Long departmentId, EnabledStatus status) {

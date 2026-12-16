@@ -26,4 +26,11 @@ class SensitiveDataMaskerTest {
         assertTrue(out.contains("token=***"), out);
         assertTrue(out.contains("username=a"), out);
     }
+
+    @Test
+    void masks_pre_auth_token() {
+        String out = masker.mask("{\"preAuthToken\":\"secret-token\"}");
+
+        assertTrue(out.contains("\"preAuthToken\":\"***\""), out);
+    }
 }

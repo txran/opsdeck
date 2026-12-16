@@ -5,6 +5,8 @@ import com.tang.wcg.omp.system.dept.DeptCreateRequest;
 import com.tang.wcg.omp.system.dept.DeptUpdateRequest;
 import com.tang.wcg.omp.system.dept.DeptVO;
 import com.tang.wcg.omp.system.dept.DepartmentService;
+import com.tang.wcg.omp.system.user.UserService;
+import com.tang.wcg.omp.web.config.SessionInvalidationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,6 +29,8 @@ import java.util.List;
 public class DeptController {
 
     private final DepartmentService departmentService;
+    private final UserService userService;
+    private final SessionInvalidationService sessionInvalidationService;
 
     @GetMapping("/tree")
     public Result<List<DeptVO>> tree() {
@@ -53,6 +57,10 @@ public class DeptController {
     @PostMapping("/setStatus")
     public Result<Void> setStatus(@RequestParam Long id, @RequestParam boolean enabled) {
         departmentService.setStatus(id, enabled);
+        if (!enabled) {
+            sessionInvalidationService.invalidateUsernames(
+                    userService.usernamesOfDepartments(departmentService.subtreeIds(id)));
+        }
         return Result.ok();
     }
 }

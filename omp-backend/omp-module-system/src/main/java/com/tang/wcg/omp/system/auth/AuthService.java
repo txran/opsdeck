@@ -134,8 +134,7 @@ public class AuthService {
 
     public void changePassword(UserPrincipal principal, ChangePasswordRequest request) {
         String oldPassword = Sm2Util.unwrap(request.oldPasswordCipher());
-        String newPassword = Sm2Util.unwrap(request.newPasswordCipher());
-        validatePassword(newPassword);
+        String newPassword = PasswordPolicy.decodeCipher(request.newPasswordCipher());
         userService.changePassword(principal.getUserId(), oldPassword, newPassword);
     }
 
@@ -222,27 +221,5 @@ public class AuthService {
         Department dept = departmentService.getByIdOrThrow(departmentId);
         Environment env = environmentService.getByIdOrThrow(environmentId);
         return new ScopeOption(dept.getId(), dept.getDeptName(), env.getId(), env.getEnvName());
-    }
-
-    private void validatePassword(String password) {
-        if (password == null || password.length() < 10) {
-            throw BizException.paramError("密码至少 10 位");
-        }
-        int classes = 0;
-        if (password.matches(".*[a-z].*")) {
-            classes++;
-        }
-        if (password.matches(".*[A-Z].*")) {
-            classes++;
-        }
-        if (password.matches(".*[0-9].*")) {
-            classes++;
-        }
-        if (password.matches(".*[^a-zA-Z0-9].*")) {
-            classes++;
-        }
-        if (classes < 3) {
-            throw BizException.paramError("密码需包含大小写字母、数字、特殊字符中的至少 3 类");
-        }
     }
 }

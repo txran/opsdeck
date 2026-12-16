@@ -12,6 +12,8 @@ import com.tang.wcg.omp.server.manage.ServerErrorCode;
 import com.tang.wcg.omp.server.manage.ServerMapper;
 import com.tang.wcg.omp.server.manage.ServerRegisteredEvent;
 import com.tang.wcg.omp.server.manage.ServerType;
+import com.tang.wcg.omp.system.scope.DataScope;
+import com.tang.wcg.omp.system.scope.DataScopeService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -42,10 +44,10 @@ public class AgentService {
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int DEFAULT_AGENT_PORT = 9781;
 
-    /** 校验并删除注册码，保证一次性（键存在且值为 1 时删除） */
-    private static final DefaultRedisScript<Long> VERIFY_AND_DELETE = new DefaultRedisScript<>(
-            "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) else return 0 end",
-            Long.class);
+    /** 原子取出并删除注册码，保证一次性；值里带生成时的部门与环境 */
+    private static final DefaultRedisScript<String> CONSUME_REGISTER_CODE = new DefaultRedisScript<>(
+            "local v = redis.call('GET', KEYS[1]); if v then redis.call('DEL', KEYS[1]) end; return v",
+            String.class);
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Pattern HOST_PATTERN = Pattern.compile("[A-Za-z0-9._:%\\-\\[\\]]{1,255}");
@@ -55,23 +57,28 @@ public class AgentService {
     private final OmpProperties properties;
     private final AgentHttpClient agentHttpClient;
     private final ApplicationEventPublisher eventPublisher;
+    private final DataScopeService dataScopeService;
 
     public AgentService(ServerMapper serverMapper,
                         StringRedisTemplate redis,
                         OmpProperties properties,
                         AgentHttpClient agentHttpClient,
-                        ApplicationEventPublisher eventPublisher) {
+                        ApplicationEventPublisher eventPublisher,
+                        DataScopeService dataScopeService) {
         this.serverMapper = serverMapper;
         this.redis = redis;
         this.properties = properties;
         this.agentHttpClient = agentHttpClient;
         this.eventPublisher = eventPublisher;
+        this.dataScopeService = dataScopeService;
     }
 
     /** 生成一次性注册码，页面上给用户执行安装命令用。Redis 里只存 SM3 摘要。 */
     public String createRegisterCode() {
+        DataScope scope = dataScopeService.current();
         String code = randomCode(12);
-        redis.opsForValue().set(registerKey(code), "1",
+        redis.opsForValue().set(registerKey(code),
+                scope.departmentId() + ":" + scope.environmentId(),
                 properties.getAgent().getRegisterCodeTtlHours(), TimeUnit.HOURS);
         return code;
     }
@@ -81,11 +88,17 @@ public class AgentService {
      */
     @Transactional(rollbackFor = Exception.class)
     public AgentRegisterResponse register(AgentRegisterRequest request, String remoteAddr) {
-        Long consumed = redis.execute(VERIFY_AND_DELETE,
-                List.of(registerKey(request.code())), "1");
-        if (consumed == null || consumed == 0) {
+        String scopeValue = redis.execute(CONSUME_REGISTER_CODE,
+                List.of(registerKey(request.code())));
+        if (scopeValue == null || scopeValue.isBlank()) {
             throw new BizException(ServerErrorCode.REGISTER_CODE_INVALID);
         }
+        String[] scopeParts = scopeValue.split(":");
+        if (scopeParts.length != 2) {
+            throw new BizException(ServerErrorCode.REGISTER_CODE_INVALID);
+        }
+        Long departmentId = Long.valueOf(scopeParts[0]);
+        Long environmentId = Long.valueOf(scopeParts[1]);
 
         String agentId = UUID.randomUUID().toString();
         String token = agentId + TOKEN_SEPARATOR + randomToken();
@@ -103,6 +116,8 @@ public class AgentService {
         }
 
         Server server = new Server();
+        server.setDepartmentId(departmentId);
+        server.setEnvironmentId(environmentId);
         server.setServerName(uniqueName(request));
         server.setHostIp(hostIp);
         server.setServerType(ServerType.APP);

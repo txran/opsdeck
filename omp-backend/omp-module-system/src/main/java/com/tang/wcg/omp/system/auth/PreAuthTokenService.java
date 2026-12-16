@@ -32,11 +32,11 @@ public class PreAuthTokenService {
 
     public Long consume(String token) {
         String key = KEY_PREFIX + token;
-        String value = redis.opsForValue().get(key);
+        // 原子读取并删除，防止同一预认证令牌被并发重复消费
+        String value = redis.opsForValue().getAndDelete(key);
         if (value == null) {
             throw BizException.paramError("登录已过期，请重新输入用户名密码");
         }
-        redis.delete(key);
         return Long.valueOf(value);
     }
 }

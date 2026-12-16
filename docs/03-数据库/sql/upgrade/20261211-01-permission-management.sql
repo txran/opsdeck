@@ -202,45 +202,87 @@ VALUES
 -- 3. 六张业务主表增加归属列（先 NULL，回填后改 NOT NULL）
 -- ---------------------------------------------------------------------------
 
+-- omp_server
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
            WHERE table_schema = 'omp' AND table_name = 'omp_server' AND column_name = 'department_id');
 SET @s := IF(@c = 0,
-    'ALTER TABLE `omp_server` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门'' AFTER `id`, ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境'' AFTER `department_id`',
+    'ALTER TABLE `omp_server` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门'' AFTER `id`',
+    'DO 0');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'omp' AND table_name = 'omp_server' AND column_name = 'environment_id');
+SET @s := IF(@c = 0,
+    'ALTER TABLE `omp_server` ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境'' AFTER `department_id`',
     'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
+-- omp_services
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
            WHERE table_schema = 'omp' AND table_name = 'omp_services' AND column_name = 'department_id');
 SET @s := IF(@c = 0,
-    'ALTER TABLE `omp_services` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门'' AFTER `id`, ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境'' AFTER `department_id`',
+    'ALTER TABLE `omp_services` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门'' AFTER `id`',
+    'DO 0');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'omp' AND table_name = 'omp_services' AND column_name = 'environment_id');
+SET @s := IF(@c = 0,
+    'ALTER TABLE `omp_services` ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境'' AFTER `department_id`',
     'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
+-- omp_service_version
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
            WHERE table_schema = 'omp' AND table_name = 'omp_service_version' AND column_name = 'department_id');
 SET @s := IF(@c = 0,
-    'ALTER TABLE `omp_service_version` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门(冗余自服务)'' AFTER `id`, ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境(冗余自服务)'' AFTER `department_id`',
+    'ALTER TABLE `omp_service_version` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门(冗余自服务)'' AFTER `id`',
+    'DO 0');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'omp' AND table_name = 'omp_service_version' AND column_name = 'environment_id');
+SET @s := IF(@c = 0,
+    'ALTER TABLE `omp_service_version` ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境(冗余自服务)'' AFTER `department_id`',
     'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
+-- omp_service_instance
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
            WHERE table_schema = 'omp' AND table_name = 'omp_service_instance' AND column_name = 'department_id');
 SET @s := IF(@c = 0,
-    'ALTER TABLE `omp_service_instance` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门(冗余自服务器)'' AFTER `id`, ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境(冗余自服务器)'' AFTER `department_id`',
+    'ALTER TABLE `omp_service_instance` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门(冗余自服务器)'' AFTER `id`',
+    'DO 0');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'omp' AND table_name = 'omp_service_instance' AND column_name = 'environment_id');
+SET @s := IF(@c = 0,
+    'ALTER TABLE `omp_service_instance` ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境(冗余自服务器)'' AFTER `department_id`',
     'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
+-- omp_deploy_task
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
            WHERE table_schema = 'omp' AND table_name = 'omp_deploy_task' AND column_name = 'department_id');
 SET @s := IF(@c = 0,
-    'ALTER TABLE `omp_deploy_task` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门(创建时快照)'' AFTER `id`, ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境(创建时快照)'' AFTER `department_id`',
+    'ALTER TABLE `omp_deploy_task` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门(创建时快照)'' AFTER `id`',
+    'DO 0');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'omp' AND table_name = 'omp_deploy_task' AND column_name = 'environment_id');
+SET @s := IF(@c = 0,
+    'ALTER TABLE `omp_deploy_task` ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境(创建时快照)'' AFTER `department_id`',
     'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
+-- omp_release_record
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
            WHERE table_schema = 'omp' AND table_name = 'omp_release_record' AND column_name = 'department_id');
 SET @s := IF(@c = 0,
-    'ALTER TABLE `omp_release_record` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门(操作时快照)'' AFTER `id`, ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境(操作时快照)'' AFTER `department_id`',
+    'ALTER TABLE `omp_release_record` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门(操作时快照)'' AFTER `id`',
+    'DO 0');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'omp' AND table_name = 'omp_release_record' AND column_name = 'environment_id');
+SET @s := IF(@c = 0,
+    'ALTER TABLE `omp_release_record` ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境(操作时快照)'' AFTER `department_id`',
     'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 

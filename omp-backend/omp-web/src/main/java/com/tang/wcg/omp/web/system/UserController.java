@@ -9,6 +9,7 @@ import com.tang.wcg.omp.system.user.UserCreateRequest;
 import com.tang.wcg.omp.system.user.UserDetailVO;
 import com.tang.wcg.omp.system.user.UserResetPasswordRequest;
 import com.tang.wcg.omp.system.user.UserService;
+import com.tang.wcg.omp.web.config.SessionInvalidationService;
 import com.tang.wcg.omp.system.user.UserUpdateRequest;
 import com.tang.wcg.omp.system.user.UserVO;
 import jakarta.validation.Valid;
@@ -34,6 +35,7 @@ import java.util.List;
 public class UserController {
 
     private final UserService userService;
+    private final SessionInvalidationService sessionInvalidationService;
 
     @GetMapping("/page")
     public Result<PageResult<UserVO>> page(@RequestParam(required = false) String keyword,
@@ -57,26 +59,36 @@ public class UserController {
     @PostMapping("/update")
     public Result<Void> update(@Valid @RequestBody UserUpdateRequest request) {
         userService.update(request);
+        sessionInvalidationService.invalidateUsername(
+                userService.getByIdOrThrow(request.id()).getUsername());
         return Result.ok();
     }
 
     @PostMapping("/delete")
     public Result<Void> delete(@RequestParam Long id,
                                @AuthenticationPrincipal UserPrincipal principal) {
+        String username = userService.getByIdOrThrow(id).getUsername();
         userService.delete(id, principal.getUserId());
+        sessionInvalidationService.invalidateUsername(username);
         return Result.ok();
     }
 
     @PostMapping("/setStatus")
     public Result<Void> setStatus(@RequestParam Long id, @RequestParam boolean enabled,
                                   @AuthenticationPrincipal UserPrincipal principal) {
+        User user = userService.getByIdOrThrow(id);
         userService.setStatus(id, enabled, principal.getUserId());
+        if (!enabled) {
+            sessionInvalidationService.invalidateUsername(user.getUsername());
+        }
         return Result.ok();
     }
 
     @PostMapping("/resetPassword")
     public Result<Void> resetPassword(@Valid @RequestBody UserResetPasswordRequest request) {
-        userService.resetPassword(request.id(), request.password());
+        User user = userService.getByIdOrThrow(request.id());
+        userService.resetPassword(request.id(), request.passwordCipher());
+        sessionInvalidationService.invalidateUsername(user.getUsername());
         return Result.ok();
     }
 }

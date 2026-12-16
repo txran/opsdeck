@@ -2,6 +2,7 @@ package com.tang.wcg.omp.system.audit;
 
 import lombok.Getter;
 import lombok.Setter;
+import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDateTime;
 
@@ -17,7 +18,9 @@ public class AuditLogQuery {
     private Boolean success;
     private Long departmentId;
     private Long environmentId;
+    @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime startTime;
+    @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime endTime;
     private boolean all;
     private int pageNum = 1;

@@ -102,6 +102,22 @@ import {
   createUser, deleteUser, deptTree, envList, resetUserPassword, roleList,
   setUserStatus, updateUser, userDetail, userPage
 } from '../../api/system'
+import { encryptPassword } from '../../utils/crypto'
+
+function passwordProblem(password) {
+  if (!password || password.length < 10) {
+    return '密码至少 10 位'
+  }
+  let classes = 0
+  if (/[a-z]/.test(password)) classes++
+  if (/[A-Z]/.test(password)) classes++
+  if (/[0-9]/.test(password)) classes++
+  if (/[^a-zA-Z0-9]/.test(password)) classes++
+  if (classes < 3) {
+    return '密码需包含大小写字母、数字、特殊字符中的至少 3 类'
+  }
+  return ''
+}
 
 const loading = ref(false)
 const saving = ref(false)
@@ -180,6 +196,13 @@ async function save() {
     ElMessage.warning('请填写用户名、姓名和初始密码')
     return
   }
+  if (!form.id) {
+    const problem = passwordProblem(form.password)
+    if (problem) {
+      ElMessage.warning(problem)
+      return
+    }
+  }
   saving.value = true
   try {
     const scopes = form.scopes.map((value) => {
@@ -197,7 +220,7 @@ async function save() {
       await createUser({
         username: form.username,
         displayName: form.displayName,
-        password: form.password,
+        passwordCipher: await encryptPassword(form.password),
         roleIds: form.roleIds,
         scopes
       })
@@ -233,9 +256,17 @@ async function submitReset() {
     ElMessage.warning('请输入新密码')
     return
   }
+  const problem = passwordProblem(resetPassword.value)
+  if (problem) {
+    ElMessage.warning(problem)
+    return
+  }
   saving.value = true
   try {
-    await resetUserPassword({ id: resetUser.value.id, password: resetPassword.value })
+    await resetUserPassword({
+      id: resetUser.value.id,
+      passwordCipher: await encryptPassword(resetPassword.value)
+    })
     ElMessage.success('已重置，用户下次登录需改密')
     resetVisible.value = false
   } finally {

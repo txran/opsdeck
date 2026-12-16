@@ -297,6 +297,15 @@ public class InstanceService {
         if (!PathUtil.isSafeAbsolutePath(request.installDir())) {
             throw BizException.paramError("安装目录必须是安全的绝对路径");
         }
+        if (request.versionId() != null) {
+            AppVersion version = versionMapper.selectById(request.versionId());
+            if (version == null
+                    || !java.util.Objects.equals(version.getServiceId(), app.getId())
+                    || !java.util.Objects.equals(version.getDepartmentId(), app.getDepartmentId())
+                    || !java.util.Objects.equals(version.getEnvironmentId(), app.getEnvironmentId())) {
+                throw BizException.paramError("版本不存在或不属于该服务");
+            }
+        }
         Long samePort = instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery()
                 .eq(AppInstance::getServerId, request.serverId())
                 .eq(AppInstance::getPort, request.port()));

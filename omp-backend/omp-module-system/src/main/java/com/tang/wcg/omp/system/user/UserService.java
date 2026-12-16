@@ -6,16 +6,19 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tang.wcg.omp.common.exception.BizException;
 import com.tang.wcg.omp.system.EnabledStatus;
 import com.tang.wcg.omp.system.SystemErrorCode;
+import com.tang.wcg.omp.system.auth.PasswordPolicy;
 import com.tang.wcg.omp.system.role.Role;
 import com.tang.wcg.omp.system.role.RoleMapper;
 import com.tang.wcg.omp.system.scope.UserScopeService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -44,10 +47,15 @@ public class UserService {
         User user = new User();
         user.setUsername(username);
         user.setDisplayName(request.displayName().trim());
-        user.setPasswordHash(passwordEncoder.encode(request.password()));
+        user.setPasswordHash(passwordEncoder.encode(PasswordPolicy.decodeCipher(request.passwordCipher())));
         user.setStatus(EnabledStatus.ENABLED);
         user.setMustChangePassword(true);
-        userMapper.insert(user);
+        try {
+            userMapper.insert(user);
+        } catch (DuplicateKeyException e) {
+            // 并发创建同名用户，或用户名与已逻辑删除用户冲突（用户名不复用）
+            throw new BizException(SystemErrorCode.USERNAME_EXISTS);
+        }
 
         replaceRoles(user.getId(), request.roleIds());
         userScopeService.replaceScopes(user.getId(), request.scopes());
@@ -60,6 +68,12 @@ public class UserService {
         user.setDisplayName(request.displayName().trim());
         userMapper.updateById(user);
         if (request.roleIds() != null) {
+            if (user.getStatus() == EnabledStatus.ENABLED
+                    && hasSuperAdminRole(user.getId())
+                    && !containsSuperAdminRole(request.roleIds())
+                    && enabledSuperAdmins() <= 1) {
+                throw new BizException(SystemErrorCode.LAST_SUPER_ADMIN);
+            }
             replaceRoles(user.getId(), request.roleIds());
         }
         if (request.scopes() != null) {
@@ -95,9 +109,9 @@ public class UserService {
         userMapper.updateById(user);
     }
 
-    public void resetPassword(Long id, String newPassword) {
+    public void resetPassword(Long id, String newPasswordCipher) {
         User user = getByIdOrThrow(id);
-        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        user.setPasswordHash(passwordEncoder.encode(PasswordPolicy.decodeCipher(newPasswordCipher)));
         user.setMustChangePassword(true);
         userMapper.updateById(user);
     }
@@ -122,6 +136,21 @@ public class UserService {
         User user = getByIdOrThrow(userId);
         user.setLastLoginTime(LocalDateTime.now());
         userMapper.updateById(user);
+    }
+
+    public List<String> usernamesOfRole(Long roleId) {
+        return userMapper.selectUsernamesByRoleId(roleId);
+    }
+
+    public List<String> usernamesOfDepartments(Collection<Long> departmentIds) {
+        if (departmentIds == null || departmentIds.isEmpty()) {
+            return List.of();
+        }
+        return userMapper.selectUsernamesByDepartments(departmentIds);
+    }
+
+    public List<String> usernamesOfEnvironment(Long environmentId) {
+        return userMapper.selectUsernamesByEnvironment(environmentId);
     }
 
     public List<Long> rolesOf(Long userId) {
@@ -177,6 +206,14 @@ public class UserService {
     public boolean hasSuperAdminRole(Long userId) {
         Long count = userMapper.countUserRole(userId, "SUPER_ADMIN");
         return count != null && count > 0;
+    }
+
+    private boolean containsSuperAdminRole(List<Long> roleIds) {
+        if (roleIds == null || roleIds.isEmpty()) {
+            return false;
+        }
+        List<Role> roles = roleMapper.selectBatchIds(new LinkedHashSet<>(roleIds));
+        return roles.stream().anyMatch(role -> "SUPER_ADMIN".equals(role.getRoleCode()));
     }
 
     private void replaceRoles(Long userId, List<Long> roleIds) {

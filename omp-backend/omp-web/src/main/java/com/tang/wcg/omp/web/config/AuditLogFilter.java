@@ -68,12 +68,12 @@ public class AuditLogFilter extends OncePerRequestFilter {
         AuditLog entry = new AuditLog();
         entry.setTraceId(TraceIds.current());
         entry.setRequestMethod(request.getMethod());
-        entry.setRequestUri(request.getRequestURI());
-        entry.setQueryString(masker.maskQuery(request.getQueryString()));
+        entry.setRequestUri(truncate(request.getRequestURI(), 500));
+        entry.setQueryString(truncate(masker.maskQuery(request.getQueryString()), 2000));
         entry.setRequestBody(readBody(request));
         entry.setHttpStatus(response.getStatus());
         entry.setDurationMs(Math.max(0, System.currentTimeMillis() - start));
-        entry.setClientIp(clientIp(request));
+        entry.setClientIp(truncate(ClientIpResolver.resolve(request), 64));
         entry.setUserAgent(truncate(request.getHeader("User-Agent"), 500));
         entry.setRequestTime(requestTime);
 
@@ -140,14 +140,6 @@ public class AuditLogFilter extends OncePerRequestFilter {
         } catch (Exception e) {
             return null;
         }
-    }
-
-    private String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
     }
 
     private String truncate(String text, int max) {

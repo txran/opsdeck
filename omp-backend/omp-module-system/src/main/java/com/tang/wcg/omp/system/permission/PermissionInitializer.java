@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,16 +53,34 @@ public class PermissionInitializer implements ApplicationRunner {
                 permission.setSort(def.sort());
                 permission.setVisible(true);
                 permission.setBuiltIn(true);
-                permissionMapper.insert(permission);
-                byCode.put(def.code(), permission);
+                try {
+                    permissionMapper.insert(permission);
+                    byCode.put(def.code(), permission);
+                } catch (DuplicateKeyException e) {
+                    // 多实例同时首启：另一个实例已插入，转为更新结构
+                    Permission concurrent = permissionMapper.selectOne(Wrappers.<Permission>lambdaQuery()
+                            .eq(Permission::getPermCode, def.code())
+                            .last("LIMIT 1"));
+                    if (concurrent == null) {
+                        throw e;
+                    }
+                    applyStructure(concurrent, parentId, def);
+                    permissionMapper.updateById(concurrent);
+                    byCode.put(def.code(), concurrent);
+                }
             } else {
-                existing.setParentId(parentId);
-                existing.setPermType(def.type());
-                existing.setRoutePath(def.routePath());
-                existing.setComponent(def.component());
-                existing.setBuiltIn(true);
+                applyStructure(existing, parentId, def);
                 permissionMapper.updateById(existing);
             }
         }
+    }
+
+    private void applyStructure(Permission permission, Long parentId,
+                                PermissionCatalog.PermissionDef def) {
+        permission.setParentId(parentId);
+        permission.setPermType(def.type());
+        permission.setRoutePath(def.routePath());
+        permission.setComponent(def.component());
+        permission.setBuiltIn(true);
     }
 }

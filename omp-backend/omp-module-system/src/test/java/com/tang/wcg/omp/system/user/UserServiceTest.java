@@ -3,6 +3,7 @@ package com.tang.wcg.omp.system.user;
 import com.tang.wcg.omp.common.exception.BizException;
 import com.tang.wcg.omp.system.EnabledStatus;
 import com.tang.wcg.omp.system.auth.Pbkdf2Sm3PasswordEncoder;
+import com.tang.wcg.omp.system.auth.Sm2TestCipher;
 import com.tang.wcg.omp.system.role.Role;
 import com.tang.wcg.omp.system.role.RoleMapper;
 import com.tang.wcg.omp.system.scope.ScopePair;
@@ -56,7 +57,7 @@ class UserServiceTest {
         });
         when(roleMapper.selectBatchIds(any())).thenReturn(List.of(role(1L)));
 
-        service.create(new UserCreateRequest("zhangsan", "张三", "Admin@123",
+        service.create(new UserCreateRequest("zhangsan", "张三", Sm2TestCipher.encrypt("Admin@1234"),
                 List.of(1L), List.of(new ScopePair(1L, 1L))));
 
         ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
@@ -72,7 +73,45 @@ class UserServiceTest {
         when(userMapper.selectCount(any())).thenReturn(1L);
 
         assertThrows(BizException.class, () -> service.create(new UserCreateRequest(
+                "zhangsan", "张三", Sm2TestCipher.encrypt("Admin@1234"), List.of(), List.of())));
+    }
+
+    @Test
+    void create_rejects_plaintext_password() {
+        when(userMapper.selectCount(any())).thenReturn(0L);
+
+        assertThrows(BizException.class, () -> service.create(new UserCreateRequest(
                 "zhangsan", "张三", "Admin@123", List.of(), List.of())));
+    }
+
+    @Test
+    void create_rejects_weak_password() {
+        when(userMapper.selectCount(any())).thenReturn(0L);
+
+        assertThrows(BizException.class, () -> service.create(new UserCreateRequest(
+                "zhangsan", "张三", Sm2TestCipher.encrypt("1234567890"), List.of(), List.of())));
+    }
+
+    @Test
+    void duplicate_key_on_insert_maps_to_username_exists() {
+        when(userMapper.selectCount(any())).thenReturn(0L);
+        when(userMapper.insert(any(User.class)))
+                .thenThrow(new org.springframework.dao.DuplicateKeyException("dup"));
+
+        BizException error = assertThrows(BizException.class, () -> service.create(new UserCreateRequest(
+                "zhangsan", "张三", Sm2TestCipher.encrypt("Admin@1234"), List.of(), List.of())));
+        assertEquals(com.tang.wcg.omp.system.SystemErrorCode.USERNAME_EXISTS.getCode(), error.getCode());
+    }
+
+    @Test
+    void reset_password_accepts_sm2_cipher() {
+        when(userMapper.selectById(1L)).thenReturn(user(1L));
+
+        service.resetPassword(1L, Sm2TestCipher.encrypt("Reset@1234"));
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userMapper).updateById(captor.capture());
+        assertEquals(Boolean.TRUE, captor.getValue().getMustChangePassword());
+        assertTrue(captor.getValue().getPasswordHash().startsWith("{pbkdf2-sm3}$100000$"));
     }
 
     @Test

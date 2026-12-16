@@ -92,6 +92,7 @@ public class ServerController {
     @PostMapping("/resetToken")
     @PreAuthorize("hasAuthority('server:update')")
     public Result<Void> resetToken(@RequestParam Long id) {
+        serverService.getByIdInScopeOrThrow(id);
         agentService.resetToken(id);
         return Result.ok();
     }
@@ -99,22 +100,26 @@ public class ServerController {
     @PostMapping("/scanJdk")
     @PreAuthorize("hasAuthority('server:agent:install')")
     public Result<JdkScanService.ScanState> scanJdk(@RequestParam Long id) {
+        serverService.getByIdInScopeOrThrow(id);
         return Result.ok(jdkScanService.scan(id));
     }
 
     @GetMapping("/scanJdkResult")
     public Result<JdkScanService.ScanState> scanJdkResult(@RequestParam Long id) {
+        serverService.getByIdInScopeOrThrow(id);
         return Result.ok(jdkScanService.state(id));
     }
 
     @GetMapping("/jdkList")
     public Result<List<JdkScanService.JdkView>> jdkList(@RequestParam Long id) {
+        serverService.getByIdInScopeOrThrow(id);
         return Result.ok(jdkScanService.list(id));
     }
 
     @PostMapping("/setDefaultJdk")
     @PreAuthorize("hasAuthority('server:update')")
     public Result<Void> setDefaultJdk(@RequestParam Long id, @RequestParam int defaultJdkMajor) {
+        serverService.getByIdInScopeOrThrow(id);
         jdkScanService.setDefault(id, defaultJdkMajor);
         return Result.ok();
     }
@@ -122,6 +127,7 @@ public class ServerController {
     @GetMapping("/metrics")
     public Result<List<MetricService.MetricPoint>> metrics(@RequestParam Long id,
                                                            @RequestParam(defaultValue = "1h") String range) {
+        serverService.getByIdInScopeOrThrow(id);
         return Result.ok(metricService.series(id, range));
     }
 }

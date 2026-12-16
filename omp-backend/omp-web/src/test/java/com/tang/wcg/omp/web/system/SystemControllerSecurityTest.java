@@ -8,6 +8,7 @@ import com.tang.wcg.omp.system.user.UserService;
 import com.tang.wcg.omp.web.config.RestAccessDeniedHandler;
 import com.tang.wcg.omp.web.config.RestAuthenticationEntryPoint;
 import com.tang.wcg.omp.web.config.SecurityConfig;
+import com.tang.wcg.omp.web.config.SessionInvalidationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -55,6 +56,9 @@ class SystemControllerSecurityTest {
 
     @MockBean
     private FindByIndexNameSessionRepository<?> sessionRepository;
+
+    @MockBean
+    private SessionInvalidationService sessionInvalidationService;
 
 
     @Test

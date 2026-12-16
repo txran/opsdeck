@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tang.wcg.omp.common.exception.BizException;
 import com.tang.wcg.omp.system.EnabledStatus;
 import com.tang.wcg.omp.system.SystemErrorCode;
+import com.tang.wcg.omp.system.dept.Department;
 import com.tang.wcg.omp.system.dept.DepartmentService;
 import com.tang.wcg.omp.system.scope.UserScope;
 import com.tang.wcg.omp.system.scope.UserScopeMapper;
@@ -113,12 +114,13 @@ public class EnvironmentService {
         return env;
     }
 
-    /** 校验（部门, 环境）组合：环境必须属于该部门子树 */
+    /** 校验（部门, 环境）组合：部门必须启用，环境必须属于该部门子树且启用 */
     public void validateScopePair(Long departmentId, Long environmentId) {
-        departmentService.getByIdOrThrow(departmentId);
+        Department dept = departmentService.getByIdOrThrow(departmentId);
         Environment env = getByIdOrThrow(environmentId);
         Set<Long> subtree = departmentService.subtreeIds(departmentId);
-        if (!subtree.contains(env.getDepartmentId())
+        if (dept.getStatus() != EnabledStatus.ENABLED
+                || !subtree.contains(env.getDepartmentId())
                 || env.getStatus() != EnabledStatus.ENABLED) {
             throw new BizException(SystemErrorCode.AUTH_SCOPE_INVALID);
         }

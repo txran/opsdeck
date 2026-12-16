@@ -5,6 +5,8 @@ import com.tang.wcg.omp.system.env.EnvCreateRequest;
 import com.tang.wcg.omp.system.env.EnvUpdateRequest;
 import com.tang.wcg.omp.system.env.Environment;
 import com.tang.wcg.omp.system.env.EnvironmentService;
+import com.tang.wcg.omp.system.user.UserService;
+import com.tang.wcg.omp.web.config.SessionInvalidationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,6 +29,8 @@ import java.util.List;
 public class EnvController {
 
     private final EnvironmentService environmentService;
+    private final UserService userService;
+    private final SessionInvalidationService sessionInvalidationService;
 
     @GetMapping("/list")
     public Result<List<Environment>> list(@RequestParam Long departmentId) {
@@ -53,6 +57,10 @@ public class EnvController {
     @PostMapping("/setStatus")
     public Result<Void> setStatus(@RequestParam Long id, @RequestParam boolean enabled) {
         environmentService.setStatus(id, enabled);
+        if (!enabled) {
+            sessionInvalidationService.invalidateUsernames(
+                    userService.usernamesOfEnvironment(id));
+        }
         return Result.ok();
     }
 }

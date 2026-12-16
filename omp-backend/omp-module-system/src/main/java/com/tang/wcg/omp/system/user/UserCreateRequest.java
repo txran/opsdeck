@@ -9,7 +9,7 @@ import java.util.List;
 public record UserCreateRequest(
         @NotBlank @Size(max = 64) String username,
         @NotBlank @Size(max = 128) String displayName,
-        @NotBlank @Size(min = 10, max = 128) String password,
+        @NotBlank @Size(max = 2048) String passwordCipher,
         List<Long> roleIds,
         List<ScopePair> scopes
 ) {
