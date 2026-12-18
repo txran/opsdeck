@@ -13,8 +13,8 @@ server:
   shutdown: graceful
   servlet:
     session:
-      # 空闲超时；绝对超时与并发数见 omp.auth.session
-      timeout: ${omp.auth.session.idle-timeout:30m}
+      # 未启用容器会话；认证使用 Redis 长短令牌
+      timeout: 30m
   tomcat:
     max-swallow-size: -1
     # Agent 长轮询会占住请求线程，线程数要留足：100 台 Agent + 页面请求
@@ -25,15 +25,6 @@ server:
 spring:
   application:
     name: omp
-  session:
-    store-type: redis
-    # 空闲超时（Spring Session 按最后访问时间续期）；绝对超时在 SecurityConfig 校验
-    timeout: ${omp.auth.session.idle-timeout:30m}
-    redis:
-      # indexed：按用户名建立索引，用于会话失效与并发登录控制
-      repository-type: indexed
-      namespace: omp:session
-      flush-mode: on_save
   datasource:
     url: ${OMP_DB_URL:jdbc:mysql://192.168.5.200:18306/omp?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&rewriteBatchedStatements=true}
     username: ${OMP_DB_USER:root}
@@ -83,14 +74,13 @@ omp:
     sm2-private-key: ${OMP_SM2_PRIVATE_KEY:}
     sm2-public-key: ${OMP_SM2_PUBLIC_KEY:}
   auth:
-    # 两步登录的预认证令牌有效期
-    pre-auth-minutes: 5
     # 首次启动无用户时创建 admin；为空则随机生成并打印一次日志
     bootstrap-password: ${OMP_BOOTSTRAP_PASSWORD:}
-    session:
-      idle-timeout: 30m
-      absolute-timeout: 12h
-      max-sessions: 3
+    token:
+      # 长令牌：标识用户，操作续期
+      long-minutes: 720
+      # 短令牌：绑定当前部门+环境，操作续期；切换范围换新令牌
+      short-minutes: 30
     login:
       max-failures: 5
       lock-minutes: 15

@@ -5,13 +5,14 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.util.List;
 
 /**
- * 登录第一步结果：单范围直接返回 principal；多范围返回预认证令牌与可选范围。
+ * 登录结果：单范围直接返回当前主体与 me；多范围返回可选范围，由用户选择后换取短令牌。
  */
 public record LoginResult(
         boolean needScope,
-        String preAuthToken,
         List<ScopeOption> scopes,
+        boolean superAdmin,
         @JsonIgnore UserPrincipal principal,
+        @JsonIgnore Long userId,
         MeVO me
 ) {
 }

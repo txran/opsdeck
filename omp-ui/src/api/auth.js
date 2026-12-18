@@ -12,6 +12,10 @@ export function switchScope(data) {
   return request.post('/auth/switchScope', data)
 }
 
+export function scopes() {
+  return request.get('/auth/scopes')
+}
+
 export function me() {
   return request.get('/auth/me')
 }

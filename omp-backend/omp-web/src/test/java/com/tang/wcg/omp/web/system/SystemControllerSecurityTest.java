@@ -5,10 +5,11 @@ import com.tang.wcg.omp.common.config.OmpProperties;
 import com.tang.wcg.omp.system.auth.UserPrincipal;
 import com.tang.wcg.omp.system.user.User;
 import com.tang.wcg.omp.system.user.UserService;
+import com.tang.wcg.omp.system.auth.TokenService;
+import com.tang.wcg.omp.web.config.TokenCookieService;
 import com.tang.wcg.omp.web.config.RestAccessDeniedHandler;
 import com.tang.wcg.omp.web.config.RestAuthenticationEntryPoint;
 import com.tang.wcg.omp.web.config.SecurityConfig;
-import com.tang.wcg.omp.web.config.SessionInvalidationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -19,7 +20,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
-import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -55,10 +55,10 @@ class SystemControllerSecurityTest {
     private UserService userService;
 
     @MockBean
-    private FindByIndexNameSessionRepository<?> sessionRepository;
+    private TokenService tokenService;
 
     @MockBean
-    private SessionInvalidationService sessionInvalidationService;
+    private TokenCookieService tokenCookieService;
 
 
     @Test

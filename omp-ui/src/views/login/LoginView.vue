@@ -35,11 +35,14 @@
             <el-option
               v-for="scope in auth.scopes"
               :key="scopeKey(scope)"
-              :label="`${scope.departmentName} / ${scope.environmentName}`"
+              :label="scopeLabel(scope)"
               :value="scopeKey(scope)"
             />
           </el-select>
         </el-form-item>
+        <div v-if="auth.superAdmin" class="manage-row">
+          <el-button link type="primary" @click="openOrgManage">管理部门与环境</el-button>
+        </div>
         <div class="actions">
           <el-button size="large" @click="step = 1">返回</el-button>
           <el-button type="primary" size="large" :loading="loading" @click="submitScope">
@@ -48,6 +51,13 @@
         </div>
       </el-form>
     </el-card>
+
+    <el-dialog v-model="orgVisible" title="部门与环境管理" width="960px" top="6vh" destroy-on-close>
+      <OrgManagePanel @changed="reloadScopes" />
+      <template #footer>
+        <el-button type="primary" @click="orgVisible = false">完成</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -57,6 +67,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '../../store/auth'
 import { encryptPassword, newNonce } from '../../utils/crypto'
+import { scopeKey, scopeLabel } from '../../utils/scope'
+import OrgManagePanel from '../../components/OrgManagePanel.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -64,8 +76,8 @@ const auth = useAuthStore()
 
 const step = ref(1)
 const loading = ref(false)
-const preAuthToken = ref('')
 const selectedScope = ref('')
+const orgVisible = ref(false)
 const form = reactive({ username: '', password: '' })
 
 async function submitLogin() {
@@ -83,8 +95,8 @@ async function submitLogin() {
       nonce: newNonce()
     })
     if (result.needScope) {
-      preAuthToken.value = result.preAuthToken
       step.value = 2
+      selectedScope.value = ''
       if (auth.scopes.length === 1) {
         selectedScope.value = scopeKey(auth.scopes[0])
       }
@@ -104,20 +116,28 @@ async function submitScope() {
   loading.value = true
   try {
     const [departmentId, environmentId] = selectedScope.value.split(':')
-    await auth.selectScope(preAuthToken.value, departmentId, environmentId)
+    await auth.selectScope(departmentId, environmentId)
     finishLogin()
   } finally {
     loading.value = false
   }
 }
 
+function openOrgManage() {
+  orgVisible.value = true
+}
+
+async function reloadScopes() {
+  await auth.fetchScopes()
+  const exists = auth.scopes.some((scope) => scopeKey(scope) === selectedScope.value)
+  if (!exists) {
+    selectedScope.value = ''
+  }
+}
+
 function finishLogin() {
   const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/dashboard'
   router.replace(redirect)
-}
-
-function scopeKey(scope) {
-  return `${scope.departmentId}:${scope.environmentId}`
 }
 </script>
 
@@ -174,6 +194,10 @@ function scopeKey(scope) {
 .scope-tip {
   margin-bottom: 16px;
   color: #606266;
+}
+
+.manage-row {
+  margin: -8px 0 12px;
 }
 
 .actions {

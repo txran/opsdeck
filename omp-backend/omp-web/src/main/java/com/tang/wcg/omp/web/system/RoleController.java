@@ -10,7 +10,7 @@ import com.tang.wcg.omp.system.role.RolePermissionUpdateRequest;
 import com.tang.wcg.omp.system.role.RoleService;
 import com.tang.wcg.omp.system.role.RoleUpdateRequest;
 import com.tang.wcg.omp.system.user.UserService;
-import com.tang.wcg.omp.web.config.SessionInvalidationService;
+import com.tang.wcg.omp.system.auth.TokenService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -34,7 +34,7 @@ public class RoleController {
 
     private final RoleService roleService;
     private final UserService userService;
-    private final SessionInvalidationService sessionInvalidationService;
+    private final TokenService tokenService;
 
     @GetMapping("/page")
     public Result<PageResult<Role>> page(@RequestParam(required = false) String keyword,
@@ -76,7 +76,7 @@ public class RoleController {
     public Result<Void> setStatus(@RequestParam Long id, @RequestParam boolean enabled) {
         roleService.setStatus(id, enabled);
         if (!enabled) {
-            sessionInvalidationService.invalidateUsernames(userService.usernamesOfRole(id));
+            tokenService.invalidateUsers(userService.usernamesOfRole(id));
         }
         return Result.ok();
     }
@@ -84,7 +84,7 @@ public class RoleController {
     @PostMapping("/permission/update")
     public Result<Void> updatePermissions(@Valid @RequestBody RolePermissionUpdateRequest request) {
         roleService.updatePermissions(request);
-        sessionInvalidationService.invalidateUsernames(userService.usernamesOfRole(request.roleId()));
+        tokenService.invalidateUsers(userService.usernamesOfRole(request.roleId()));
         return Result.ok();
     }
 }

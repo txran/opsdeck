@@ -51,8 +51,6 @@ class AuthServiceTest {
     @Mock
     private PermissionService permissionService;
     @Mock
-    private PreAuthTokenService preAuthTokenService;
-    @Mock
     private LoginAttemptService loginAttemptService;
     @Mock
     private StringRedisTemplate redis;
@@ -64,7 +62,7 @@ class AuthServiceTest {
     void setUp() {
         encoder = new Pbkdf2Sm3PasswordEncoder();
         authService = new AuthService(userService, userScopeService, environmentService,
-                departmentService, permissionService, encoder, preAuthTokenService,
+                departmentService, permissionService, encoder,
                 loginAttemptService, redis);
         ValueOperations<String, String> valueOps = mock(ValueOperations.class);
         lenient().when(redis.opsForValue()).thenReturn(valueOps);
@@ -93,7 +91,7 @@ class AuthServiceTest {
     }
 
     @Test
-    void login_with_multiple_scopes_returns_pre_auth_token() {
+    void login_with_multiple_scopes_requires_scope_selection() {
         when(loginAttemptService.isLocked("admin", "127.0.0.1")).thenReturn(false);
         when(userService.findByUsername("admin")).thenReturn(user());
         when(userService.hasSuperAdminRole(1L)).thenReturn(false);
@@ -106,12 +104,12 @@ class AuthServiceTest {
         when(departmentService.getByIdOrThrow(1L)).thenReturn(dept(1L, "总部"));
         when(environmentService.getByIdOrThrow(1L)).thenReturn(env(1L, 1L, "dev"));
         when(environmentService.getByIdOrThrow(2L)).thenReturn(env(2L, 1L, "prod"));
-        when(preAuthTokenService.create(1L)).thenReturn("pre-token");
 
         LoginResult result = authService.login(request("admin", "Admin@123"), "127.0.0.1");
 
         assertTrue(result.needScope());
-        assertEquals("pre-token", result.preAuthToken());
+        assertEquals(1L, result.userId());
+        assertNotNull(result.scopes());
     }
 
     @Test
@@ -125,12 +123,49 @@ class AuthServiceTest {
 
     @Test
     void select_scope_rejects_unauthorized_pair() {
-        when(preAuthTokenService.consume("token")).thenReturn(1L);
         when(userService.getByIdOrThrow(1L)).thenReturn(user());
         when(userService.hasSuperAdminRole(1L)).thenReturn(false);
-        when(userScopeService.hasScope(1L, 2L, 2L)).thenReturn(false);
+        when(userScopeService.scopesOf(1L)).thenReturn(List.of(new ScopePair(1L, 1L)));
+        when(departmentService.getByIdOrThrow(1L)).thenReturn(dept(1L, "总部"));
+        when(environmentService.getByIdOrThrow(1L)).thenReturn(env(1L, 1L, "dev"));
+        when(departmentService.subtreeIds(1L)).thenReturn(Set.of(1L));
 
-        assertThrows(BizException.class, () -> authService.selectScope("token", 2L, 2L));
+        assertThrows(BizException.class, () -> authService.selectScope(1L, 2L, 2L));
+    }
+
+    @Test
+    void super_admin_scope_options_expand_bound_department_subtree() {
+        when(loginAttemptService.isLocked("admin", "127.0.0.1")).thenReturn(false);
+        when(userService.findByUsername("admin")).thenReturn(user());
+        when(userService.hasSuperAdminRole(1L)).thenReturn(true);
+        when(userScopeService.scopesOf(1L)).thenReturn(List.of(new ScopePair(1L, 1L)));
+        when(departmentService.getByIdOrThrow(1L)).thenReturn(dept(1L, "总部"));
+        when(departmentService.subtreeIds(1L)).thenReturn(Set.of(1L, 2L));
+        Department branch = dept(2L, "分部A");
+        branch.setStatus(EnabledStatus.ENABLED);
+        when(departmentService.listAll()).thenReturn(List.of(dept(1L, "总部"), branch));
+        when(environmentService.listAll()).thenReturn(List.of(
+                env(1L, 1L, "dev"), env(2L, 2L, "dev")));
+
+        LoginResult result = authService.login(request("admin", "Admin@123"), "127.0.0.1");
+
+        assertTrue(result.needScope());
+        assertEquals(2, result.scopes().size());
+        assertTrue(result.scopes().stream().anyMatch(o -> o.environmentId().equals(2L)
+                && "分部A".equals(o.environmentDepartmentName())));
+    }
+
+    @Test
+    void branch_super_admin_cannot_select_other_branch_env() {
+        when(userService.getByIdOrThrow(1L)).thenReturn(user());
+        when(userService.hasSuperAdminRole(1L)).thenReturn(true);
+        when(userScopeService.scopesOf(1L)).thenReturn(List.of(new ScopePair(2L, 2L)));
+        when(departmentService.getByIdOrThrow(2L)).thenReturn(dept(2L, "分部A"));
+        when(departmentService.subtreeIds(2L)).thenReturn(Set.of(2L));
+        when(environmentService.listAll()).thenReturn(List.of(
+                env(1L, 1L, "dev"), env(2L, 2L, "dev")));
+
+        assertThrows(BizException.class, () -> authService.selectScope(1L, 3L, 1L));
     }
 
     @Test

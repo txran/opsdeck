@@ -63,13 +63,7 @@ const routes = [
         path: 'system/departments',
         name: 'system-department',
         component: () => import('../views/system/DepartmentView.vue'),
-        meta: { title: '部门管理', perm: 'menu:system:dept' }
-      },
-      {
-        path: 'system/environments',
-        name: 'system-environment',
-        component: () => import('../views/system/EnvironmentView.vue'),
-        meta: { title: '环境管理', perm: 'menu:system:env' }
+        meta: { title: '部门与环境', perm: 'menu:system:dept' }
       },
       {
         path: 'system/audit',

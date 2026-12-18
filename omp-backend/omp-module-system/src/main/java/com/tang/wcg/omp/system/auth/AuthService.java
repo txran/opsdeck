@@ -28,7 +28,12 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 认证：两步登录、切换上下文、改密。
+ * 认证：两步登录、范围选择/切换、改密。
+ * <p>
+ * 角色不绑定部门；数据可见范围由用户绑定的部门及部门树决定：
+ * 普通用户只能使用显式绑定的（部门, 环境）范围；
+ * 超级管理员绑定部门后可选择该部门子树内所有启用环境，因此顶层部门超管可看全部，
+ * 分部超管只能看本分部及子部门。
  */
 @Service
 @RequiredArgsConstructor
@@ -43,7 +48,6 @@ public class AuthService {
     private final DepartmentService departmentService;
     private final PermissionService permissionService;
     private final PasswordEncoder passwordEncoder;
-    private final PreAuthTokenService preAuthTokenService;
     private final LoginAttemptService loginAttemptService;
     private final StringRedisTemplate redis;
 
@@ -84,37 +88,21 @@ public class AuthService {
         List<ScopeOption> options = toOptions(pairs);
         if (pairs.size() == 1) {
             UserPrincipal principal = buildPrincipal(user, pairs.get(0), superAdmin);
-            return new LoginResult(false, null, options, principal, me(principal));
+            return new LoginResult(false, options, superAdmin, principal, user.getId(), me(principal));
         }
-        String token = preAuthTokenService.create(user.getId());
-        return new LoginResult(true, token, options, null, null);
+        return new LoginResult(true, options, superAdmin, null, user.getId(), null);
     }
 
-    public UserPrincipal selectScope(String preAuthToken, Long departmentId, Long environmentId) {
-        Long userId = preAuthTokenService.consume(preAuthToken);
-        User user = userService.getByIdOrThrow(userId);
-        if (user.getStatus() != EnabledStatus.ENABLED) {
-            throw new BizException(SystemErrorCode.AUTH_DISABLED);
-        }
-        boolean superAdmin = userService.hasSuperAdminRole(userId);
-        if (!superAdmin && !userScopeService.hasScope(userId, departmentId, environmentId)) {
-            throw new BizException(SystemErrorCode.AUTH_SCOPE_INVALID);
-        }
-        environmentService.validateScopePair(departmentId, environmentId);
-        return buildPrincipal(user, new ScopePair(departmentId, environmentId), superAdmin);
+    public UserPrincipal selectScope(Long userId, Long departmentId, Long environmentId) {
+        return resolveScope(userId, departmentId, environmentId);
     }
 
-    public UserPrincipal switchScope(UserPrincipal current, Long departmentId, Long environmentId) {
-        User user = userService.getByIdOrThrow(current.getUserId());
-        if (user.getStatus() != EnabledStatus.ENABLED) {
-            throw new BizException(SystemErrorCode.AUTH_DISABLED);
-        }
-        boolean superAdmin = userService.hasSuperAdminRole(user.getId());
-        if (!superAdmin && !userScopeService.hasScope(user.getId(), departmentId, environmentId)) {
-            throw new BizException(SystemErrorCode.AUTH_SCOPE_INVALID);
-        }
-        environmentService.validateScopePair(departmentId, environmentId);
-        return buildPrincipal(user, new ScopePair(departmentId, environmentId), superAdmin);
+    public UserPrincipal switchScope(Long userId, Long departmentId, Long environmentId) {
+        return resolveScope(userId, departmentId, environmentId);
+    }
+
+    public List<ScopeOption> scopes(UserPrincipal principal) {
+        return toOptions(scopesFor(principal.getUserId(), principal.isSuperAdmin()));
     }
 
     public MeVO me(UserPrincipal principal) {
@@ -136,6 +124,21 @@ public class AuthService {
         String oldPassword = Sm2Util.unwrap(request.oldPasswordCipher());
         String newPassword = PasswordPolicy.decodeCipher(request.newPasswordCipher());
         userService.changePassword(principal.getUserId(), oldPassword, newPassword);
+    }
+
+    private UserPrincipal resolveScope(Long userId, Long departmentId, Long environmentId) {
+        User user = userService.getByIdOrThrow(userId);
+        if (user.getStatus() != EnabledStatus.ENABLED) {
+            throw new BizException(SystemErrorCode.AUTH_DISABLED);
+        }
+        boolean superAdmin = userService.hasSuperAdminRole(userId);
+        ScopePair target = new ScopePair(departmentId, environmentId);
+        boolean allowed = scopesFor(userId, superAdmin).stream().anyMatch(target::equals);
+        if (!allowed) {
+            throw new BizException(SystemErrorCode.AUTH_SCOPE_INVALID);
+        }
+        environmentService.validateScopePair(departmentId, environmentId);
+        return buildPrincipal(user, target, superAdmin);
     }
 
     private UserPrincipal buildPrincipal(User user, ScopePair pair, boolean superAdmin) {
@@ -160,41 +163,53 @@ public class AuthService {
     }
 
     private List<ScopePair> scopesFor(Long userId, boolean superAdmin) {
-        List<ScopePair> pairs = superAdmin ? allScopes() : userScopeService.scopesOf(userId);
-        List<ScopePair> result = new ArrayList<>();
-        for (ScopePair pair : pairs) {
-            if (isSelectable(pair)) {
-                result.add(pair);
+        List<ScopePair> bound = userScopeService.scopesOf(userId);
+        if (!superAdmin) {
+            List<ScopePair> result = new ArrayList<>();
+            for (ScopePair pair : bound) {
+                if (isSelectable(pair)) {
+                    result.add(pair);
+                }
             }
+            return result;
         }
-        return result;
-    }
-
-    private boolean isSelectable(ScopePair pair) {
-        Department dept = departmentService.getByIdOrThrow(pair.departmentId());
-        Environment env = environmentService.getByIdOrThrow(pair.environmentId());
-        return dept.getStatus() == EnabledStatus.ENABLED
-                && env.getStatus() == EnabledStatus.ENABLED
-                && departmentService.subtreeIds(pair.departmentId()).contains(env.getDepartmentId());
-    }
-
-    private List<ScopePair> allScopes() {
-        List<Department> departments = departmentService.listAll().stream()
-                .filter(dept -> dept.getStatus() == EnabledStatus.ENABLED)
-                .toList();
-        List<Environment> environments = environmentService.listAll().stream()
-                .filter(env -> env.getStatus() == EnabledStatus.ENABLED)
-                .toList();
-        List<ScopePair> pairs = new ArrayList<>();
-        for (Department dept : departments) {
+        // 超管也受绑定部门约束：绑定部门的子树内所有启用环境都作为可选范围；
+        // 顶层部门（如总部）的子树覆盖下级分部，因此总部超管可查看全部，分部超管只能看本子树。
+        Set<ScopePair> expanded = new LinkedHashSet<>();
+        List<Environment> environments = environmentService.listAll();
+        for (ScopePair pair : bound) {
+            Department dept;
+            try {
+                dept = departmentService.getByIdOrThrow(pair.departmentId());
+            } catch (BizException e) {
+                continue;
+            }
+            if (dept.getStatus() != EnabledStatus.ENABLED) {
+                continue;
+            }
             Set<Long> subtree = departmentService.subtreeIds(dept.getId());
             for (Environment env : environments) {
-                if (subtree.contains(env.getDepartmentId())) {
-                    pairs.add(new ScopePair(dept.getId(), env.getId()));
+                if (env.getStatus() == EnabledStatus.ENABLED
+                        && subtree.contains(env.getDepartmentId())) {
+                    expanded.add(new ScopePair(dept.getId(), env.getId()));
                 }
             }
         }
-        return pairs;
+        return new ArrayList<>(expanded);
+    }
+
+    private boolean isSelectable(ScopePair pair) {
+        Department dept;
+        Environment env;
+        try {
+            dept = departmentService.getByIdOrThrow(pair.departmentId());
+            env = environmentService.getByIdOrThrow(pair.environmentId());
+        } catch (BizException e) {
+            return false;
+        }
+        return dept.getStatus() == EnabledStatus.ENABLED
+                && env.getStatus() == EnabledStatus.ENABLED
+                && departmentService.subtreeIds(pair.departmentId()).contains(env.getDepartmentId());
     }
 
     private List<ScopeOption> toOptions(List<ScopePair> pairs) {
@@ -211,7 +226,10 @@ public class AuthService {
             Department dept = departments.get(pair.departmentId());
             Environment env = environments.get(pair.environmentId());
             if (dept != null && env != null) {
-                options.add(new ScopeOption(dept.getId(), dept.getDeptName(), env.getId(), env.getEnvName()));
+                Department envDept = departments.get(env.getDepartmentId());
+                options.add(new ScopeOption(dept.getId(), dept.getDeptName(),
+                        env.getId(), env.getEnvName(),
+                        envDept == null ? dept.getDeptName() : envDept.getDeptName()));
             }
         }
         return options;
@@ -220,6 +238,8 @@ public class AuthService {
     private ScopeOption option(Long departmentId, Long environmentId) {
         Department dept = departmentService.getByIdOrThrow(departmentId);
         Environment env = environmentService.getByIdOrThrow(environmentId);
-        return new ScopeOption(dept.getId(), dept.getDeptName(), env.getId(), env.getEnvName());
+        Department envDept = departmentService.getByIdOrThrow(env.getDepartmentId());
+        return new ScopeOption(dept.getId(), dept.getDeptName(), env.getId(), env.getEnvName(),
+                envDept.getDeptName());
     }
 }

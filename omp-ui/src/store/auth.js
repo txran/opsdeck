@@ -8,6 +8,7 @@ export const useAuthStore = defineStore('auth', {
     scopes: [],
     permissions: [],
     menus: [],
+    superAdmin: false,
     loaded: false
   }),
   getters: {
@@ -39,10 +40,12 @@ export const useAuthStore = defineStore('auth', {
       this.scopes = []
       this.permissions = []
       this.menus = []
+      this.superAdmin = false
       this.loaded = false
     },
     async login(payload) {
       const result = await authApi.login(payload)
+      this.superAdmin = !!result.superAdmin
       if (result.needScope) {
         this.scopes = result.scopes || []
         return result
@@ -50,9 +53,14 @@ export const useAuthStore = defineStore('auth', {
       this.applyMe(result.me)
       return result
     },
-    async selectScope(preAuthToken, departmentId, environmentId) {
-      const result = await authApi.selectScope({ preAuthToken, departmentId, environmentId })
+    async selectScope(departmentId, environmentId) {
+      const result = await authApi.selectScope({ departmentId, environmentId })
       this.applyMe(result)
+      return result
+    },
+    async fetchScopes() {
+      const result = await authApi.scopes()
+      this.scopes = result || []
       return result
     },
     async fetchMe() {

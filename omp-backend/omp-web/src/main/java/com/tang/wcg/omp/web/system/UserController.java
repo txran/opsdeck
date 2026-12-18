@@ -9,7 +9,7 @@ import com.tang.wcg.omp.system.user.UserCreateRequest;
 import com.tang.wcg.omp.system.user.UserDetailVO;
 import com.tang.wcg.omp.system.user.UserResetPasswordRequest;
 import com.tang.wcg.omp.system.user.UserService;
-import com.tang.wcg.omp.web.config.SessionInvalidationService;
+import com.tang.wcg.omp.system.auth.TokenService;
 import com.tang.wcg.omp.system.user.UserUpdateRequest;
 import com.tang.wcg.omp.system.user.UserVO;
 import jakarta.validation.Valid;
@@ -35,7 +35,7 @@ import java.util.List;
 public class UserController {
 
     private final UserService userService;
-    private final SessionInvalidationService sessionInvalidationService;
+    private final TokenService tokenService;
 
     @GetMapping("/page")
     public Result<PageResult<UserVO>> page(@RequestParam(required = false) String keyword,
@@ -59,7 +59,7 @@ public class UserController {
     @PostMapping("/update")
     public Result<Void> update(@Valid @RequestBody UserUpdateRequest request) {
         userService.update(request);
-        sessionInvalidationService.invalidateUsername(
+        tokenService.invalidateUser(
                 userService.getByIdOrThrow(request.id()).getUsername());
         return Result.ok();
     }
@@ -69,7 +69,7 @@ public class UserController {
                                @AuthenticationPrincipal UserPrincipal principal) {
         String username = userService.getByIdOrThrow(id).getUsername();
         userService.delete(id, principal.getUserId());
-        sessionInvalidationService.invalidateUsername(username);
+        tokenService.invalidateUser(username);
         return Result.ok();
     }
 
@@ -79,7 +79,7 @@ public class UserController {
         User user = userService.getByIdOrThrow(id);
         userService.setStatus(id, enabled, principal.getUserId());
         if (!enabled) {
-            sessionInvalidationService.invalidateUsername(user.getUsername());
+            tokenService.invalidateUser(user.getUsername());
         }
         return Result.ok();
     }
@@ -88,7 +88,7 @@ public class UserController {
     public Result<Void> resetPassword(@Valid @RequestBody UserResetPasswordRequest request) {
         User user = userService.getByIdOrThrow(request.id());
         userService.resetPassword(request.id(), request.passwordCipher());
-        sessionInvalidationService.invalidateUsername(user.getUsername());
+        tokenService.invalidateUser(user.getUsername());
         return Result.ok();
     }
 }

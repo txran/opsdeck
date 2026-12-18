@@ -1,34 +1,30 @@
 package com.tang.wcg.omp.web.auth;
 
-import com.tang.wcg.omp.common.config.OmpProperties;
 import com.tang.wcg.omp.system.auth.AuthService;
 import com.tang.wcg.omp.system.auth.LoginResult;
+import com.tang.wcg.omp.system.auth.TokenService;
 import com.tang.wcg.omp.system.auth.UserPrincipal;
+import com.tang.wcg.omp.system.user.UserService;
 import com.tang.wcg.omp.web.config.RestAccessDeniedHandler;
 import com.tang.wcg.omp.web.config.RestAuthenticationEntryPoint;
 import com.tang.wcg.omp.web.config.SecurityConfig;
-import org.springframework.mock.web.MockHttpSession;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
+import com.tang.wcg.omp.web.config.TokenCookieService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
-import org.springframework.session.FindByIndexNameSessionRepository;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
@@ -39,19 +35,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = AuthController.class,
-        excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = com.tang.wcg.omp.web.config.AuditLogFilter.class))
+        excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE,
+                classes = com.tang.wcg.omp.web.config.AuditLogFilter.class))
 @AutoConfigureMockMvc
 @Import({SecurityConfig.class, RestAuthenticationEntryPoint.class,
-        RestAccessDeniedHandler.class, AuthControllerSecurityTest.PropertiesConfig.class})
+        RestAccessDeniedHandler.class, TokenCookieService.class})
 class AuthControllerSecurityTest {
-
-    @TestConfiguration
-    static class PropertiesConfig {
-        @Bean
-        OmpProperties ompProperties() {
-            return new OmpProperties();
-        }
-    }
 
     @Autowired
     private MockMvc mvc;
@@ -60,11 +49,10 @@ class AuthControllerSecurityTest {
     private AuthService authService;
 
     @MockBean
-    private FindByIndexNameSessionRepository<?> sessionRepository;
+    private TokenService tokenService;
 
     @MockBean
-    private SessionAuthenticationStrategy sessionAuthenticationStrategy;
-
+    private UserService userService;
 
     @Test
     void unauthenticated_request_returns_401_json() throws Exception {
@@ -76,7 +64,7 @@ class AuthControllerSecurityTest {
     @Test
     void login_is_permit_all() throws Exception {
         when(authService.login(any(), any()))
-                .thenReturn(new LoginResult(true, "token", List.of(), null, null));
+                .thenReturn(new LoginResult(true, List.of(), false, null, 1L, null));
 
         mvc.perform(post("/api/auth/login")
                         .contentType(APPLICATION_JSON)
@@ -85,13 +73,16 @@ class AuthControllerSecurityTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0));
+        verify(tokenService).issueLong(1L);
     }
 
     @Test
-    void login_with_single_scope_runs_session_authentication_strategy() throws Exception {
+    void login_with_single_scope_issues_long_and_short_tokens() throws Exception {
         UserPrincipal principal = principal();
         when(authService.login(any(), any()))
-                .thenReturn(new LoginResult(false, null, List.of(), principal, null));
+                .thenReturn(new LoginResult(false, List.of(), true, principal, 1L, null));
+        when(tokenService.issueLong(1L)).thenReturn("long-token");
+        when(tokenService.issueShort(principal)).thenReturn("short-token");
 
         mvc.perform(post("/api/auth/login")
                         .contentType(APPLICATION_JSON)
@@ -100,13 +91,16 @@ class AuthControllerSecurityTest {
                                 """))
                 .andExpect(status().isOk());
 
-        verify(sessionAuthenticationStrategy).onAuthentication(any(), any(), any());
+        verify(tokenService).issueLong(1L);
+        verify(tokenService).issueShort(principal);
     }
 
     @Test
-    void switch_scope_keeps_current_session_without_new_login_strategy() throws Exception {
+    void switch_scope_replaces_short_token() throws Exception {
         UserPrincipal principal = principal();
-        when(authService.switchScope(any(), any(), any())).thenReturn(principal);
+        when(tokenService.validateLong(nullable(String.class))).thenReturn(null);
+        when(authService.switchScope(1L, 1L, 1L)).thenReturn(principal);
+        when(tokenService.issueShort(principal)).thenReturn("new-short");
 
         mvc.perform(post("/api/auth/switchScope")
                         .with(authentication(new UsernamePasswordAuthenticationToken(
@@ -117,22 +111,7 @@ class AuthControllerSecurityTest {
                                 """))
                 .andExpect(status().isOk());
 
-        verify(sessionAuthenticationStrategy, never()).onAuthentication(any(), any(), any());
-    }
-
-    @Test
-    void absolute_timeout_rejects_existing_session() throws Exception {
-        UserPrincipal principal = principal();
-        MockHttpSession session = new MockHttpSession();
-        session.setAttribute(SecurityConfig.LOGIN_AT_ATTRIBUTE,
-                System.currentTimeMillis() - Duration.ofHours(13).toMillis());
-
-        mvc.perform(get("/api/auth/me")
-                        .session(session)
-                        .with(authentication(new UsernamePasswordAuthenticationToken(
-                                principal, null, principal.getAuthorities()))))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(40100));
+        verify(tokenService).issueShort(principal);
     }
 
     private UserPrincipal principal() {

@@ -42,7 +42,7 @@
             <el-option
               v-for="scope in auth.scopes"
               :key="scopeKey(scope)"
-              :label="`${scope.departmentName} / ${scope.environmentName}`"
+              :label="scopeLabel(scope)"
               :value="scopeKey(scope)"
             />
           </el-select>
@@ -73,6 +73,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ArrowDown } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '../store/auth'
+import { scopeLabel } from '../utils/scope'
 
 const route = useRoute()
 const router = useRouter()

@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 启动时同步权限目录：缺失节点插入，已存在节点只更新结构字段。
@@ -71,6 +72,15 @@ public class PermissionInitializer implements ApplicationRunner {
             } else {
                 applyStructure(existing, parentId, def);
                 permissionMapper.updateById(existing);
+            }
+        }
+
+        // 权限目录已移除的内置菜单（例如合并后的旧环境管理菜单）清理掉
+        Set<String> definedCodes = PermissionCatalog.allCodes();
+        for (Permission permission : byCode.values()) {
+            if (Boolean.TRUE.equals(permission.getBuiltIn())
+                    && !definedCodes.contains(permission.getPermCode())) {
+                permissionMapper.deleteById(permission.getId());
             }
         }
     }

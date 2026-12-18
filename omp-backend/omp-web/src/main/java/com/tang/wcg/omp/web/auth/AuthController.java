@@ -6,30 +6,29 @@ import com.tang.wcg.omp.system.auth.ChangePasswordRequest;
 import com.tang.wcg.omp.system.auth.LoginRequest;
 import com.tang.wcg.omp.system.auth.LoginResult;
 import com.tang.wcg.omp.system.auth.MeVO;
+import com.tang.wcg.omp.system.auth.ScopeOption;
 import com.tang.wcg.omp.system.auth.SelectScopeRequest;
 import com.tang.wcg.omp.system.auth.SwitchScopeRequest;
+import com.tang.wcg.omp.system.auth.TokenService;
 import com.tang.wcg.omp.system.auth.UserPrincipal;
 import com.tang.wcg.omp.web.config.ClientIpResolver;
-import com.tang.wcg.omp.web.config.SecurityConfig;
+import com.tang.wcg.omp.web.config.TokenCookieService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
+
+import java.util.List;
 
 /**
- * 登录、选上下文、切换上下文、退出、改密。
+ * 登录、范围选择/切换、改密、退出。
+ * 登录后签发长令牌（标识用户）；选定范围后签发短令牌（绑定部门+环境）；切换范围换新短令牌。
  */
 @RestController
 @RequestMapping("/api/auth")
@@ -37,7 +36,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 public class AuthController {
 
     private final AuthService authService;
-    private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
+    private final TokenService tokenService;
+    private final TokenCookieService cookieService;
 
     @PostMapping("/login")
     public Result<LoginResult> login(@Valid @RequestBody LoginRequest request,
@@ -46,30 +46,42 @@ public class AuthController {
         httpRequest.setAttribute("audit.username", request.username());
         LoginResult result = authService.login(request, ClientIpResolver.resolve(httpRequest));
         if (result.principal() != null) {
-            establishSession(result.principal(), httpRequest, httpResponse, true);
+            cookieService.writeLong(httpResponse, tokenService.issueLong(result.principal().getUserId()));
+            cookieService.writeShort(httpResponse, tokenService.issueShort(result.principal()));
+        } else {
+            cookieService.writeLong(httpResponse, tokenService.issueLong(result.userId()));
         }
         return Result.ok(result);
     }
 
+    /** 长令牌换取绑定了当前部门+环境的短令牌 */
     @PostMapping("/selectScope")
     public Result<MeVO> selectScope(@Valid @RequestBody SelectScopeRequest request,
-                                    HttpServletRequest httpRequest,
+                                    @AuthenticationPrincipal UserPrincipal principal,
                                     HttpServletResponse httpResponse) {
-        UserPrincipal principal = authService.selectScope(
-                request.preAuthToken(), request.departmentId(), request.environmentId());
-        establishSession(principal, httpRequest, httpResponse, true);
-        return Result.ok(authService.me(principal));
+        UserPrincipal scoped = authService.selectScope(
+                principal.getUserId(), request.departmentId(), request.environmentId());
+        cookieService.writeShort(httpResponse, tokenService.issueShort(scoped));
+        return Result.ok(authService.me(scoped));
     }
 
+    /** 切换部门/环境：作废旧短令牌，签发新短令牌；长令牌不变 */
     @PostMapping("/switchScope")
     public Result<MeVO> switchScope(@Valid @RequestBody SwitchScopeRequest request,
                                     @AuthenticationPrincipal UserPrincipal principal,
                                     HttpServletRequest httpRequest,
                                     HttpServletResponse httpResponse) {
-        UserPrincipal updated = authService.switchScope(
-                principal, request.departmentId(), request.environmentId());
-        establishSession(updated, httpRequest, httpResponse, false);
-        return Result.ok(authService.me(updated));
+        tokenService.deleteShort(cookieService.readShort(httpRequest));
+        UserPrincipal scoped = authService.switchScope(
+                principal.getUserId(), request.departmentId(), request.environmentId());
+        cookieService.writeShort(httpResponse, tokenService.issueShort(scoped));
+        return Result.ok(authService.me(scoped));
+    }
+
+    /** 长令牌可用：登录页在超管管理部门/环境后刷新可选范围 */
+    @GetMapping("/scopes")
+    public Result<List<ScopeOption>> scopes(@AuthenticationPrincipal UserPrincipal principal) {
+        return Result.ok(authService.scopes(principal));
     }
 
     @GetMapping("/me")
@@ -78,12 +90,10 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public Result<Void> logout(HttpServletRequest request) {
-        SecurityContextHolder.clearContext();
-        HttpSession session = request.getSession(false);
-        if (session != null) {
-            session.invalidate();
-        }
+    public Result<Void> logout(HttpServletRequest request, HttpServletResponse response) {
+        tokenService.deleteLong(cookieService.readLong(request));
+        tokenService.deleteShort(cookieService.readShort(request));
+        cookieService.clearAll(response);
         return Result.ok();
     }
 
@@ -93,6 +103,7 @@ public class AuthController {
                                        HttpServletRequest httpRequest,
                                        HttpServletResponse httpResponse) {
         authService.changePassword(principal, request);
+        tokenService.deleteShort(cookieService.readShort(httpRequest));
         UserPrincipal updated = new UserPrincipal(
                 principal.getUserId(),
                 principal.getUsername(),
@@ -104,29 +115,7 @@ public class AuthController {
                 false,
                 principal.getPermissions()
         );
-        establishSession(updated, httpRequest, httpResponse, false);
+        cookieService.writeShort(httpResponse, tokenService.issueShort(updated));
         return Result.ok();
-    }
-
-    /**
-     * 建立或刷新会话。仅登录/选范围走会话认证策略（改会话 ID、并发控制）；
-     * 切换范围与改密沿用当前会话，只刷新 SecurityContext 里的用户信息。
-     */
-    private void establishSession(UserPrincipal principal, HttpServletRequest request,
-                                  HttpServletResponse response, boolean newLogin) {
-        HttpSession session = request.getSession(true);
-        UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                principal, null, principal.getAuthorities());
-        SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(authentication);
-        SecurityContextHolder.setContext(context);
-        if (newLogin) {
-            sessionAuthenticationStrategy.onAuthentication(authentication, request, response);
-        }
-        session.setAttribute(
-                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
-        if (newLogin || session.getAttribute(SecurityConfig.LOGIN_AT_ATTRIBUTE) == null) {
-            session.setAttribute(SecurityConfig.LOGIN_AT_ATTRIBUTE, System.currentTimeMillis());
-        }
     }
 }
