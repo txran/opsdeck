@@ -82,6 +82,10 @@ public sealed interface RemoteCommand {
     record MetricSample() implements RemoteCommand {
     }
 
+    /** 主机信息：架构、操作系统名称、CPU 核数；输出一行 `arch|os|cores` */
+    record SystemInfo() implements RemoteCommand {
+    }
+
     /**
      * 写入文本文件（启动脚本、环境变量脚本）。内容用 Base64 传输，避免引号、换行在不同 shell 下的转义问题。
      *

@@ -22,6 +22,7 @@ public final class CommandTemplates {
             case RemoteCommand.ProcCheckMulti cmd -> procCheckMulti(cmd);
             case RemoteCommand.JdkScan cmd -> jdkScan(cmd);
             case RemoteCommand.MetricSample ignored -> metricSample();
+            case RemoteCommand.SystemInfo ignored -> systemInfo();
             case RemoteCommand.WriteFile cmd -> writeFile(cmd);
             case RemoteCommand.StartInstance cmd -> startInstance(cmd);
             case RemoteCommand.StopInstance cmd -> stopInstance(cmd);
@@ -103,6 +104,15 @@ public final class CommandTemplates {
         return "head -1 /proc/stat; sleep 1; head -1 /proc/stat; echo __MEM__;"
                 + " free -m | awk 'NR==2 {print $2, $3}'; echo __DISK__; df -Pm -x tmpfs -x devtmpfs;"
                 + " echo __LOAD__; cat /proc/loadavg";
+    }
+
+    /** 主机信息：优先 /etc/os-release 的 PRETTY_NAME，取不到退回 uname -sr */
+    private static String systemInfo() {
+        return "arch=$(uname -m 2>/dev/null); "
+                + "os=$([ -r /etc/os-release ] && (. /etc/os-release 2>/dev/null; echo \"$PRETTY_NAME\")); "
+                + "[ -n \"$os\" ] || os=$(uname -sr 2>/dev/null); "
+                + "cores=$(nproc 2>/dev/null || grep -c '^processor' /proc/cpuinfo 2>/dev/null); "
+                + "printf '%s|%s|%s\\n' \"$arch\" \"$os\" \"$cores\"";
     }
 
     private static String writeFile(RemoteCommand.WriteFile cmd) {

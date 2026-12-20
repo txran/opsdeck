@@ -60,6 +60,8 @@ public class AgentChannel implements RemoteChannel {
                     properties.getSsh().getJdkScanTimeoutSec());
             case RemoteCommand.MetricSample ignored -> throw new IllegalStateException(
                     "指标走 RemoteChannel.metrics()，不走 /exec");
+            case RemoteCommand.SystemInfo ignored -> throw new IllegalStateException(
+                    "Agent 主机信息在注册时已上报，无需 /exec");
             case RemoteCommand.WriteFile cmd -> run("FILE_WRITE",
                     Map.of("path", cmd.path(), "contentBase64", cmd.contentBase64(),
                             "executable", cmd.executable()),

@@ -7,6 +7,7 @@ import com.tang.wcg.omp.common.exception.BizException;
 import com.tang.wcg.omp.common.result.PageResult;
 import com.tang.wcg.omp.common.util.CryptoUtil;
 import com.tang.wcg.omp.common.util.PathUtil;
+import com.tang.wcg.omp.server.channel.HostMeta;
 import com.tang.wcg.omp.server.channel.RemoteChannel;
 import com.tang.wcg.omp.server.channel.RemoteChannelFactory;
 import com.tang.wcg.omp.server.channel.RemoteCommand;
@@ -77,6 +78,12 @@ public class ServerService {
             checkRootFormat(request.getInstallRoot(), "实例安装目录");
             checkPathWritable(info, PathUtil.normalizeDir(request.getInstallRoot()), request.getServerName(), true);
             server.setInstallRoot(PathUtil.normalizeDir(request.getInstallRoot()));
+        }
+        HostMeta meta = readHostMeta(info);
+        if (meta != null) {
+            server.setOsName(meta.osName());
+            server.setCpuArch(meta.cpuArch());
+            server.setCpuCores(meta.cpuCores());
         }
         serverMapper.insert(server);
 
@@ -168,6 +175,14 @@ public class ServerService {
                     .set(Server::getJdk21Home, null)
                     .set(Server::getDefaultJdkMajor, null)
                     .set(Server::getInstallRoot, null));
+        }
+        if (ssh && remoteCheck) {
+            HostMeta meta = readHostMeta(mergeSshInfo(server, request));
+            if (meta != null) {
+                server.setOsName(meta.osName());
+                server.setCpuArch(meta.cpuArch());
+                server.setCpuCores(meta.cpuCores());
+            }
         }
         serverMapper.updateById(server);
 
@@ -362,6 +377,17 @@ public class ServerService {
                 }
                 throw BizException.paramError("版本库存放根目录不可写，请检查权限：" + path);
             }
+        }
+    }
+
+    /** SSH 主机信息快照；采集失败不影响主流程，列表页显示为空 */
+    private HostMeta readHostMeta(SshConnectInfo info) {
+        try (RemoteChannel channel = channelFactory.open(info)) {
+            channel.connect();
+            return HostMeta.parse(channel.execute(new RemoteCommand.SystemInfo()));
+        } catch (Exception e) {
+            log.warn("采集主机信息失败 {}：{}", info, e.getMessage());
+            return null;
         }
     }
 

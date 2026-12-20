@@ -4,8 +4,10 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tang.wcg.omp.common.concurrent.RoundGate;
 import com.tang.wcg.omp.common.concurrent.ScheduledTaskLock;
 import com.tang.wcg.omp.common.config.ExecutorConfig;
+import com.tang.wcg.omp.server.channel.HostMeta;
 import com.tang.wcg.omp.server.channel.RemoteChannel;
 import com.tang.wcg.omp.server.channel.RemoteChannelFactory;
+import com.tang.wcg.omp.server.channel.RemoteCommand;
 import com.tang.wcg.omp.server.manage.AccessType;
 import com.tang.wcg.omp.server.manage.OnlineStatus;
 import com.tang.wcg.omp.server.manage.Server;
@@ -17,6 +19,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -113,6 +116,25 @@ public class AgentHealthProbe {
     private boolean probeSsh(Server server) {
         try (RemoteChannel channel = channelFactory.open(server)) {
             channel.connect();
+            // 存量 SSH 服务器缺少主机信息时顺带补齐（新纳管服务器在创建/编辑时已采集）
+            if (!StringUtils.hasText(server.getOsName())
+                    || !StringUtils.hasText(server.getCpuArch())
+                    || server.getCpuCores() == null) {
+                HostMeta meta = HostMeta.parse(channel.execute(new RemoteCommand.SystemInfo()));
+                if (meta != null) {
+                    var update = Wrappers.<Server>lambdaUpdate().eq(Server::getId, server.getId());
+                    if (meta.osName() != null) {
+                        update.set(Server::getOsName, meta.osName());
+                    }
+                    if (meta.cpuArch() != null) {
+                        update.set(Server::getCpuArch, meta.cpuArch());
+                    }
+                    if (meta.cpuCores() != null) {
+                        update.set(Server::getCpuCores, meta.cpuCores());
+                    }
+                    serverMapper.update(null, update);
+                }
+            }
             return true;
         } catch (Exception e) {
             log.debug("SSH 探活失败 serverId={}：{}", server.getId(), e.getMessage());
