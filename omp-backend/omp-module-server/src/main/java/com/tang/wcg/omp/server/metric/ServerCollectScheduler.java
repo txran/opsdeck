@@ -70,7 +70,7 @@ public class ServerCollectScheduler {
         if (now - lastRunAt < interval * 1000L) {
             return;
         }
-        if (!taskLock.tryAcquire("metric-collect", Duration.ofSeconds(interval))) {
+        if (!taskLock.tryAcquireWithin("metric-collect", Duration.ofSeconds(interval))) {
             return;
         }
         List<Server> servers = serverMapper.selectList(Wrappers.<Server>lambdaQuery()

@@ -58,7 +58,7 @@ public class InstanceStatusScheduler {
 
     @Scheduled(initialDelay = 20_000, fixedDelay = 30_000)
     public void check() {
-        if (!taskLock.tryAcquire("instance-status", Duration.ofSeconds(30))) {
+        if (!taskLock.tryAcquireWithin("instance-status", Duration.ofSeconds(30))) {
             return;
         }
         if (!running.compareAndSet(false, true)) {

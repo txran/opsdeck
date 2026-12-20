@@ -9,6 +9,8 @@ import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -42,6 +44,22 @@ class ScheduledTaskLockTest {
                 .thenReturn(false);
 
         assertFalse(new ScheduledTaskLock(redis).tryAcquire("probe", Duration.ofSeconds(30)));
+    }
+
+    @Test
+    void interval_gate_acquires_when_redis_allows() {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        when(redis.execute(any(), anyList(), any())).thenReturn(1L);
+
+        assertTrue(new ScheduledTaskLock(redis).tryAcquireWithin("probe", Duration.ofSeconds(30)));
+    }
+
+    @Test
+    void interval_gate_skips_within_interval() {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        when(redis.execute(any(), anyList(), any())).thenReturn(0L);
+
+        assertFalse(new ScheduledTaskLock(redis).tryAcquireWithin("probe", Duration.ofSeconds(30)));
     }
 
     @Test

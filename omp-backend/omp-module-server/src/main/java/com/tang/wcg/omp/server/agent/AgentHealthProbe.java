@@ -71,7 +71,7 @@ public class AgentHealthProbe {
         if (now - lastRunAt < interval * 1000L) {
             return;
         }
-        if (!taskLock.tryAcquire("server-probe", Duration.ofSeconds(interval))) {
+        if (!taskLock.tryAcquireWithin("server-probe", Duration.ofSeconds(interval))) {
             return;
         }
         List<Server> servers = serverMapper.selectList(Wrappers.<Server>lambdaQuery());
