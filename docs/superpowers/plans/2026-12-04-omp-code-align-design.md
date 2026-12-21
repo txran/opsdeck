@@ -1,4 +1,4 @@
-# OMP 代码对齐设计文档（v0.13 / 表设计 v1.3.1）实施计划
+# OpsDeck 代码对齐设计文档（v0.13 / 表设计 v1.3.1）实施计划
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -45,7 +45,7 @@
 - [ ] **Step 1: 初始化仓库并确认忽略规则**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp
+cd /Users/txran/Documents/LearningSpace/opsdeck
 git init
 git status --short | head -20
 ```
@@ -56,7 +56,7 @@ Expected: 不出现 `node_modules/`、`target/`、`dist/`、`.run/`、`.DS_Store
 
 ```bash
 git add -A
-git commit -m "chore: 导入 OMP 现有代码基线（设计文档 v0.13 改造前）"
+git commit -m "chore: 导入 OpsDeck 现有代码基线（设计文档 v0.13 改造前）"
 ```
 
 Expected: `git log --oneline -1` 能看到提交。
@@ -66,15 +66,15 @@ Expected: `git log --oneline -1` 能看到提交。
 ### Task 1: 系统配置（`omp_sys_config`）
 
 **Files:**
-- Create: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/system/config/SysConfig.java`
-- Create: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/system/config/SysConfigMapper.java`
-- Create: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/system/config/SysConfigKeys.java`
-- Create: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/system/config/SysConfigRules.java`
-- Create: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/system/config/SysConfigService.java`
-- Create: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/system/config/SysConfigVO.java`
-- Create: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/system/config/SysConfigItem.java`（`record SysConfigItem(String configKey, String configValue)`）
-- Modify: `omp-backend/omp-web/src/main/java/com/tang/wcg/omp/web/system/SystemController.java`
-- Test: `omp-backend/omp-web/src/test/java/com/tang/wcg/omp/system/config/SysConfigRulesTest.java`
+- Create: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/system/config/SysConfig.java`
+- Create: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/system/config/SysConfigMapper.java`
+- Create: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/system/config/SysConfigKeys.java`
+- Create: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/system/config/SysConfigRules.java`
+- Create: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/system/config/SysConfigService.java`
+- Create: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/system/config/SysConfigVO.java`
+- Create: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/system/config/SysConfigItem.java`（`record SysConfigItem(String configKey, String configValue)`）
+- Modify: `opsdeck-backend/opsdeck-web/src/main/java/com/tang/wcg/opsdeck/web/system/SystemController.java`
+- Test: `opsdeck-backend/opsdeck-web/src/test/java/com/tang/wcg/opsdeck/system/config/SysConfigRulesTest.java`
 
 **Interfaces:**
 - Consumes: `BaseEntity`、`StringRedisTemplate` 不需要。
@@ -88,7 +88,7 @@ Expected: `git log --oneline -1` 能看到提交。
 - [ ] **Step 1: 写失败测试**
 
 ```java
-package com.tang.wcg.omp.system.config;
+package com.tang.wcg.opsdeck.system.config;
 
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -121,8 +121,8 @@ class SysConfigRulesTest {
 - [ ] **Step 2: 运行测试确认失败**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-backend
-mvn -q -pl omp-web -am test -Dtest=SysConfigRulesTest -DfailIfNoTests=false
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-backend
+mvn -q -pl opsdeck-web -am test -Dtest=SysConfigRulesTest -DfailIfNoTests=false
 ```
 
 Expected: 编译失败，`SysConfigRules` 不存在。
@@ -138,8 +138,8 @@ Expected: 编译失败，`SysConfigRules` 不存在。
 - [ ] **Step 4: 运行测试确认通过**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-backend
-mvn -q -pl omp-web -am test -Dtest=SysConfigRulesTest -DfailIfNoTests=false
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-backend
+mvn -q -pl opsdeck-web -am test -Dtest=SysConfigRulesTest -DfailIfNoTests=false
 ```
 
 Expected: BUILD SUCCESS。
@@ -147,8 +147,8 @@ Expected: BUILD SUCCESS。
 - [ ] **Step 5: 编译并提交**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-backend && mvn -q clean package -DskipTests
-cd /Users/txran/Documents/LearningSpace/omp
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-backend && mvn -q clean package -DskipTests
+cd /Users/txran/Documents/LearningSpace/opsdeck
 git add -A && git commit -m "feat: 新增 omp_sys_config 系统配置实体、缓存服务与读写接口"
 ```
 
@@ -157,15 +157,15 @@ git add -A && git commit -m "feat: 新增 omp_sys_config 系统配置实体、�
 ### Task 2: 服务器模型与 JDK 扫描对齐
 
 **Files:**
-- Create: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/server/manage/ServerType.java`
-- Create: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/server/manage/ServerInstanceStatsProvider.java`
-- Delete: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/server/jdk/ServerJdk.java`
-- Delete: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/server/jdk/ServerJdkMapper.java`
+- Create: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/server/manage/ServerType.java`
+- Create: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/server/manage/ServerInstanceStatsProvider.java`
+- Delete: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/server/jdk/ServerJdk.java`
+- Delete: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/server/jdk/ServerJdkMapper.java`
 - Modify: `Server.java`、`AccessType.java`（仅补 `isSsh()` 若缺）、`ServerCreateRequest.java`、`ServerUpdateRequest.java`、`ServerTestConnectionRequest.java`、`ServerPageQuery.java`、`ServerListVO.java`、`ServerDetailVO.java`、`ServerService.java`、`ServerMapper.java`（如无自定义 SQL 不改）
-- Modify: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/server/jdk/JdkScanService.java`
-- Modify: `omp-backend/omp-web/src/main/java/com/tang/wcg/omp/web/server/ServerController.java`
-- Modify: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/server/channel/RemoteChannelFactory.java`（`sshPort` → `accessPort`）
-- Test: `omp-backend/omp-web/src/test/java/com/tang/wcg/omp/server/jdk/JdkScanMajorTest.java`
+- Modify: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/server/jdk/JdkScanService.java`
+- Modify: `opsdeck-backend/opsdeck-web/src/main/java/com/tang/wcg/opsdeck/web/server/ServerController.java`
+- Modify: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/server/channel/RemoteChannelFactory.java`（`sshPort` → `accessPort`）
+- Test: `opsdeck-backend/opsdeck-web/src/test/java/com/tang/wcg/opsdeck/server/jdk/JdkScanMajorTest.java`
 
 **Interfaces:**
 - Consumes: Task 1 无直接依赖。
@@ -181,7 +181,7 @@ git add -A && git commit -m "feat: 新增 omp_sys_config 系统配置实体、�
 - [ ] **Step 1: 写失败测试（主版本解析与路径归一）**
 
 ```java
-package com.tang.wcg.omp.server.jdk;
+package com.tang.wcg.opsdeck.server.jdk;
 
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -199,8 +199,8 @@ class JdkScanMajorTest {
 
     @Test
     void javaHomeStripsExecutable() {
-        assertEquals("/opt/jdk17", com.tang.wcg.omp.application.instance.ScriptRenderer.javaHome("/opt/jdk17/bin/java"));
-        assertEquals("/opt/jdk8", com.tang.wcg.omp.application.instance.ScriptRenderer.javaHome("/opt/jdk8/jre/bin/java"));
+        assertEquals("/opt/jdk17", com.tang.wcg.opsdeck.application.instance.ScriptRenderer.javaHome("/opt/jdk17/bin/java"));
+        assertEquals("/opt/jdk8", com.tang.wcg.opsdeck.application.instance.ScriptRenderer.javaHome("/opt/jdk8/jre/bin/java"));
     }
 
     @Test
@@ -216,8 +216,8 @@ class JdkScanMajorTest {
 - [ ] **Step 2: 运行确认失败**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-backend
-mvn -q -pl omp-web -am test -Dtest=JdkScanMajorTest -DfailIfNoTests=false
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-backend
+mvn -q -pl opsdeck-web -am test -Dtest=JdkScanMajorTest -DfailIfNoTests=false
 ```
 
 Expected: 编译失败或断言失败（`majorOf` 可见性不足 / `ScriptRenderer` 尚在）。
@@ -233,8 +233,8 @@ Expected: 编译失败或断言失败（`majorOf` 可见性不足 / `ScriptRende
 - [ ] **Step 4: 运行测试与编译**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-backend
-mvn -q -pl omp-web -am test -Dtest=JdkScanMajorTest -DfailIfNoTests=false
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-backend
+mvn -q -pl opsdeck-web -am test -Dtest=JdkScanMajorTest -DfailIfNoTests=false
 mvn -q clean package -DskipTests
 ```
 
@@ -243,7 +243,7 @@ Expected: 全部 BUILD SUCCESS。
 - [ ] **Step 5: 提交**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp
+cd /Users/txran/Documents/LearningSpace/opsdeck
 git add -A && git commit -m "feat: 服务器表对齐 access_port/服务器角色/JDK 四列，JDK 扫描改为一次性探测"
 ```
 
@@ -252,17 +252,17 @@ git add -A && git commit -m "feat: 服务器表对齐 access_port/服务器角�
 ### Task 3: Agent 改为常驻 HTTP 服务
 
 **Files:**
-- Modify: `omp-agent/src/main/java/com/tang/wcg/omp/agent/AgentMain.java`
-- Modify: `omp-agent/src/main/java/com/tang/wcg/omp/agent/AgentConfig.java`
-- Modify: `omp-agent/src/main/java/com/tang/wcg/omp/agent/AgentState.java`
-- Modify: `omp-agent/src/main/java/com/tang/wcg/omp/agent/PlatformClient.java`
-- Modify: `omp-agent/src/main/java/com/tang/wcg/omp/agent/TaskRunner.java`
-- Modify: `omp-agent/src/main/java/com/tang/wcg/omp/agent/FileOps.java`
-- Modify: `omp-agent/src/main/java/com/tang/wcg/omp/agent/MetricsCollector.java`
-- Create: `omp-agent/src/main/java/com/tang/wcg/omp/agent/AgentHttpServer.java`
-- Modify: `omp-agent/build-inner.sh`（jlink 模块加 `jdk.httpserver`、`java.naming`）
-- Modify: `omp-agent/install-example.properties`
-- Modify: `omp-backend/omp-module-server/src/main/resources/agent/install.sh`
+- Modify: `opsdeck-agent/src/main/java/com/tang/wcg/opsdeck/agent/AgentMain.java`
+- Modify: `opsdeck-agent/src/main/java/com/tang/wcg/opsdeck/agent/AgentConfig.java`
+- Modify: `opsdeck-agent/src/main/java/com/tang/wcg/opsdeck/agent/AgentState.java`
+- Modify: `opsdeck-agent/src/main/java/com/tang/wcg/opsdeck/agent/PlatformClient.java`
+- Modify: `opsdeck-agent/src/main/java/com/tang/wcg/opsdeck/agent/TaskRunner.java`
+- Modify: `opsdeck-agent/src/main/java/com/tang/wcg/opsdeck/agent/FileOps.java`
+- Modify: `opsdeck-agent/src/main/java/com/tang/wcg/opsdeck/agent/MetricsCollector.java`
+- Create: `opsdeck-agent/src/main/java/com/tang/wcg/opsdeck/agent/AgentHttpServer.java`
+- Modify: `opsdeck-agent/build-inner.sh`（jlink 模块加 `jdk.httpserver`、`java.naming`）
+- Modify: `opsdeck-agent/install-example.properties`
+- Modify: `opsdeck-backend/opsdeck-module-server/src/main/resources/agent/install.sh`
 
 **Interfaces:**
 - Produces:
@@ -277,7 +277,7 @@ git add -A && git commit -m "feat: 服务器表对齐 access_port/服务器角�
 - [ ] **Step 1: 先编译记录当前基线**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-agent && mvn -q clean package
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-agent && mvn -q clean package
 ```
 
 Expected: 当前代码可编译（改造前基线）。
@@ -291,21 +291,21 @@ Expected: 当前代码可编译（改造前基线）。
 - 路径校验：`path` 必须是绝对路径、不含 `..`；`allowRoots` 非空时必须以其中一个为前缀。
 - `TaskRunner` 删除 `FILE_DOWNLOAD` 分支；其余 11 种保持原实现；`PROC_CHECK` 继续支持 `installDir` 与 `installDirs`。
 - `MetricsCollector`：`memUsage()` 改为返回 `{usage,totalMb,usedMb}`；磁盘列表取使用率最高项，写 `diskUsage`、`diskTotalMb`、`diskUsedMb`；`memTotalMb`/`memUsedMb` 一并写入；JDK 兜底同样带总量/已用。
-- `install.sh`：参数增加 `--port`（默认 9781）；启动前用 `ss -lnt` 检查端口占用；先查 `$SERVER/api/agent/v1/package?arch=$PKG_ARCH` 取得 MD5，下载后用 `md5sum` 校验，不一致则退出；写 `omp.agent.port=$PORT`；systemd 单元加 `KillMode=process`；下载地址改 `$SERVER/api/agent/v1/package/download?arch=$PKG_ARCH`；结束前打印防火墙放行提示。
+- `install.sh`：参数增加 `--port`（默认 9781）；启动前用 `ss -lnt` 检查端口占用；先查 `$SERVER/api/agent/v1/package?arch=$PKG_ARCH` 取得 MD5，下载后用 `md5sum` 校验，不一致则退出；写 `opsdeck.agent.port=$PORT`；systemd 单元加 `KillMode=process`；下载地址改 `$SERVER/api/agent/v1/package/download?arch=$PKG_ARCH`；结束前打印防火墙放行提示。
 - `build-inner.sh` jlink `--add-modules` 加入 `jdk.httpserver,java.naming`。
 
 - [ ] **Step 3: 编译并做本地冒烟（不依赖平台注册）**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-agent && mvn -q clean package
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-agent && mvn -q clean package
 java -jar target/agent.jar --config /tmp/nonexistent.properties
 ```
 
-Expected: 因缺少 `omp.agent.server` 快速失败并打印明确错误（说明配置校验生效）。随后用临时配置文件启动，另开 curl 验证 `/healthz`（无有效令牌时应 401）：
+Expected: 因缺少 `opsdeck.agent.server` 快速失败并打印明确错误（说明配置校验生效）。随后用临时配置文件启动，另开 curl 验证 `/healthz`（无有效令牌时应 401）：
 
 ```bash
-printf 'omp.agent.server=http://127.0.0.1:8080\nomp.agent.port=19781\nomp.agent.workDir=/tmp/omp-agent-smoke/.work\n' > /tmp/omp-agent-smoke.properties
-java -jar target/agent.jar --config /tmp/omp-agent-smoke.properties &
+printf 'opsdeck.agent.server=http://127.0.0.1:8080\nopsdeck.agent.port=19781\nopsdeck.agent.workDir=/tmp/opsdeck-agent-smoke/.work\n' > /tmp/opsdeck-agent-smoke.properties
+java -jar target/agent.jar --config /tmp/opsdeck-agent-smoke.properties &
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:19781/healthz
 kill %1
 ```
@@ -315,7 +315,7 @@ Expected: 401（未带令牌），进程已停止。
 - [ ] **Step 4: 提交**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp
+cd /Users/txran/Documents/LearningSpace/opsdeck
 git add -A && git commit -m "feat: Agent 改为常驻 HTTP 服务，新增 healthz/metrics/exec/files/token 路由"
 ```
 
@@ -324,15 +324,15 @@ git add -A && git commit -m "feat: Agent 改为常驻 HTTP 服务，新增 healt
 ### Task 4: 后端 Agent 直连、探活与白名单通道
 
 **Files:**
-- Delete: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/server/agent/AgentTask.java`
+- Delete: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/server/agent/AgentTask.java`
 - Delete: `AgentTaskMapper.java`、`AgentTaskView.java`、`AgentTaskResultRequest.java`、`AgentHeartbeatRequest.java`、`AgentHeartbeatResponse.java`、`MonitorProc.java`、`ProcessMonitorHook.java`、`AgentProcReport.java`
-- Delete: `omp-backend/omp-module-app/src/main/java/com/tang/wcg/omp/application/instance/AgentProcessMonitor.java`
-- Create: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/server/agent/AgentHttpClient.java`
-- Create: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/server/agent/AgentHealthProbe.java`
-- Create: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/server/agent/AgentAnnounceRequest.java`
+- Delete: `opsdeck-backend/opsdeck-module-app/src/main/java/com/tang/wcg/opsdeck/application/instance/AgentProcessMonitor.java`
+- Create: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/server/agent/AgentHttpClient.java`
+- Create: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/server/agent/AgentHealthProbe.java`
+- Create: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/server/agent/AgentAnnounceRequest.java`
 - Modify: `AgentService.java`、`AgentController.java`、`AgentRegisterRequest.java`、`AgentRegisterResponse.java`、`AgentAssetController.java`、`AgentAssetService.java`（下载地址改新路径、删除 `tempFile`）
 - Modify: `AgentChannel.java`、`RemoteChannel.java`、`SshChannel.java`、`RemoteChannelFactory.java`
-- Modify: `OmpProperties.java`（Agent/Metric 配置段）
+- Modify: `OpsdeckProperties.java`（Agent/Metric 配置段）
 - Modify: `InstanceStatusScheduler.java`
 - Modify: `ServerCollectScheduler.java`（移除 `markLostAgents`，改为 AgentHealthProbe）
 
@@ -359,20 +359,20 @@ git add -A && git commit -m "feat: Agent 改为常驻 HTTP 服务，新增 healt
 - `SshChannel`：`metrics()` 执行 `RemoteCommand.MetricSample` + `MetricParser.parse`；`download` 用 SFTP 打开远程文件流。
 - `AgentHealthProbe`：按 SysConfig 间隔探活；AGENT 走 healthz，SSH 走 `channel.connect()`；成功重置 `failCount`、`onlineStatus=ONLINE`、`lastHeartbeatTime`；失败累加，3 次后 LOST/OFFLINE。
 - `InstanceStatusScheduler`：删除 Agent 跳过分支，两种通道统一 `ProcCheckMulti`（AgentChannel 映射为 `PROC_CHECK` 带 `installDirs`）。
-- `OmpProperties.Agent`：删除 `heartbeatIntervalSec`、`lostAfterSec`、`pollHangSec`、`resultWaitSec`、`taskLeaseSec`、`taskMaxRetry`；保留 `registerCodeTtlHours`；新增 `connectTimeoutSec=3`、`fileTransferTimeoutSec=20`、`processTimeoutSec=30`、`jdkScanTimeoutSec` 复用 SSH 的值。
+- `OpsdeckProperties.Agent`：删除 `heartbeatIntervalSec`、`lostAfterSec`、`pollHangSec`、`resultWaitSec`、`taskLeaseSec`、`taskMaxRetry`；保留 `registerCodeTtlHours`；新增 `connectTimeoutSec=3`、`fileTransferTimeoutSec=20`、`processTimeoutSec=30`、`jdkScanTimeoutSec` 复用 SSH 的值。
 
 - [ ] **Step 2: 编译**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-backend && mvn -q clean package -DskipTests
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-backend && mvn -q clean package -DskipTests
 ```
 
-Expected: BUILD SUCCESS，且全仓库 `grep -rn "AgentTask\|heartbeat(\|tasks/poll" omp-backend --include='*.java'` 无结果。
+Expected: BUILD SUCCESS，且全仓库 `grep -rn "AgentTask\|heartbeat(\|tasks/poll" opsdeck-backend --include='*.java'` 无结果。
 
 - [ ] **Step 3: 提交**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp
+cd /Users/txran/Documents/LearningSpace/opsdeck
 git add -A && git commit -m "feat: Agent 改为平台直连，删除任务表链路与心跳/长轮询，新增探活与文件推送"
 ```
 
@@ -381,13 +381,13 @@ git add -A && git commit -m "feat: Agent 改为平台直连，删除任务表链
 ### Task 5: 指标绝对值、可配置采集与小时聚合
 
 **Files:**
-- Modify: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/server/metric/ServerMetric.java`
+- Modify: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/server/metric/ServerMetric.java`
 - Modify: `ServerMetricHourly.java`、`MetricSample.java`、`MetricParser.java`、`MetricService.java`、`ServerCollectScheduler.java`
-- Modify: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/server/channel/CommandTemplates.java`
-- Create: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/server/metric/HourlyAggregator.java`
-- Create: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/server/metric/MetricLatest.java`
-- Modify: `omp-backend/omp-module-server/src/main/java/com/tang/wcg/omp/server/manage/ServerService.java`（列表填充最新指标）
-- Test: `omp-backend/omp-web/src/test/java/com/tang/wcg/omp/server/metric/HourlyAggregatorTest.java`
+- Modify: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/server/channel/CommandTemplates.java`
+- Create: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/server/metric/HourlyAggregator.java`
+- Create: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/server/metric/MetricLatest.java`
+- Modify: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/server/manage/ServerService.java`（列表填充最新指标）
+- Test: `opsdeck-backend/opsdeck-web/src/test/java/com/tang/wcg/opsdeck/server/metric/HourlyAggregatorTest.java`
 
 **Interfaces:**
 - Consumes: Task 1 的 `SysConfigService`；Task 4 的 `RemoteChannel.metrics()`。
@@ -408,7 +408,7 @@ git add -A && git commit -m "feat: Agent 改为平台直连，删除任务表链
 - [ ] **Step 1: 写失败测试（总量取最后样本）**
 
 ```java
-package com.tang.wcg.omp.server.metric;
+package com.tang.wcg.opsdeck.server.metric;
 
 import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
@@ -445,8 +445,8 @@ class HourlyAggregatorTest {
 - [ ] **Step 2: 运行确认失败**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-backend
-mvn -q -pl omp-web -am test -Dtest=HourlyAggregatorTest -DfailIfNoTests=false
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-backend
+mvn -q -pl opsdeck-web -am test -Dtest=HourlyAggregatorTest -DfailIfNoTests=false
 ```
 
 Expected: 编译失败（`MetricSample` 字段/`HourlyAggregator` 不存在）。
@@ -457,7 +457,7 @@ Expected: 编译失败（`MetricSample` 字段/`HourlyAggregator` 不存在）�
 - `ServerMetric` 加 `memTotalMb`、`memUsedMb`、`diskTotalMb`、`diskUsedMb`；`ServerMetricHourly` 加 `memTotalMb`、`memUsedAvg`、`memUsedMax`、`diskTotalMb`、`diskUsedAvg`、`diskUsedMax`；已用量字段用 `BigDecimal`。
 - `MetricParser`：`free -m` 行解析总量/已用并返回 `MetricSample` 的绝对值；磁盘取使用率最高项的 `totalMb`/`usedMb`；JSON 明细保留。
 - `CommandTemplates.metricSample` 输出保持现有分区，确保 `free` 行与 `df` 行带总量/已用。
-- `MetricService.record` 写全字段；同时把 `MetricLatest` JSON 写 Redis `omp:metric:latest:{serverId}`，TTL 10 分钟。
+- `MetricService.record` 写全字段；同时把 `MetricLatest` JSON 写 Redis `opsdeck:metric:latest:{serverId}`，TTL 10 分钟。
 - `aggregateHour`：用 `HourlyAggregator`；按 `(serverId, statHour)` 先查后更新，保证重跑幂等。
 - `cleanup`：从 `SysConfigService` 读 `metric.raw.retain.days` / `metric.agg.retain.days`；每批 `DELETE ... LIMIT 50000` 循环（MyBatis-Plus `delete` 带 `last("LIMIT 50000")` 不被允许时改用自定义 Mapper SQL）；物理删除。
 - `ServerCollectScheduler`：固定 10 秒 tick，累计到配置间隔才执行一轮；`metric.collect.enabled=false` 时跳过；只采集 `onlineStatus=ONLINE` 的服务器（SSH + Agent），通过 `RemoteChannel.metrics()`；采集失败只记日志、不改在线状态（在线状态由 Task 4 的 `AgentHealthProbe` 统一维护）；不再有 Agent 心跳路径；小时聚合 `@Scheduled(cron = "0 5 * * * ?")`；清理 `02:10` / `02:20` 两个任务。
@@ -466,8 +466,8 @@ Expected: 编译失败（`MetricSample` 字段/`HourlyAggregator` 不存在）�
 - [ ] **Step 4: 运行测试与编译**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-backend
-mvn -q -pl omp-web -am test -Dtest=HourlyAggregatorTest -DfailIfNoTests=false
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-backend
+mvn -q -pl opsdeck-web -am test -Dtest=HourlyAggregatorTest -DfailIfNoTests=false
 mvn -q clean package -DskipTests
 ```
 
@@ -476,7 +476,7 @@ Expected: BUILD SUCCESS。
 - [ ] **Step 5: 提交**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp
+cd /Users/txran/Documents/LearningSpace/opsdeck
 git add -A && git commit -m "feat: 指标补充总量/已用量，采集间隔与保留期改由系统配置驱动"
 ```
 
@@ -485,10 +485,10 @@ git add -A && git commit -m "feat: 指标补充总量/已用量，采集间隔�
 ### Task 6: 服务定义改名与接口（`omp_services`）
 
 **Files:**
-- Modify: `omp-backend/omp-module-app/.../application/app/App.java`、`AppCreateRequest.java`、`AppUpdateRequest.java`、`AppQuery.java`、`AppVO.java`、`AppService.java`
-- Rename/Move: `omp-backend/omp-web/src/main/java/com/tang/wcg/omp/web/app/AppController.java` → `.../web/service/ServiceController.java`（类名 `ServiceController`）
+- Modify: `opsdeck-backend/opsdeck-module-app/.../application/app/App.java`、`AppCreateRequest.java`、`AppUpdateRequest.java`、`AppQuery.java`、`AppVO.java`、`AppService.java`
+- Rename/Move: `opsdeck-backend/opsdeck-web/src/main/java/com/tang/wcg/opsdeck/web/app/AppController.java` → `.../web/service/ServiceController.java`（类名 `ServiceController`）
 - Rename/Move: `.../web/release/ReleaseController.java` → `.../web/service/ReleaseController.java`
-- Modify: `omp-backend/omp-module-app/.../application/release/ReleaseRecordService.java`（增加分页查询）
+- Modify: `opsdeck-backend/opsdeck-module-app/.../application/release/ReleaseRecordService.java`（增加分页查询）
 - Modify: `AppErrorCode.java`（30012 消息、30001 文案）
 - Modify: `application/app/` 包内及所有引用 `App::getAppCode/getAppName/setAppCode/setAppName` 的文件（`AppService`、`InstanceService`、`InstanceLayout`、`DeployService` 等，本任务只改「服务定义」自身；`AppVersion`/`AppInstance` 的 `appId` 留到 Task 7/8）
 
@@ -514,15 +514,15 @@ git add -A && git commit -m "feat: 指标补充总量/已用量，采集间隔�
 - [ ] **Step 2: 编译**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-backend && mvn -q clean package -DskipTests
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-backend && mvn -q clean package -DskipTests
 ```
 
-Expected: BUILD SUCCESS；`grep -rn "@TableName(\"omp_app\")" omp-backend` 无结果。
+Expected: BUILD SUCCESS；`grep -rn "@TableName(\"omp_app\")" opsdeck-backend` 无结果。
 
 - [ ] **Step 3: 提交**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp
+cd /Users/txran/Documents/LearningSpace/opsdeck
 git add -A && git commit -m "refactor: 服务定义表与字段统一为 service_*，接口迁到 /api/service"
 ```
 
@@ -531,14 +531,14 @@ git add -A && git commit -m "refactor: 服务定义表与字段统一为 service
 ### Task 7: 版本库 `build_no`、落盘规则与清理文件
 
 **Files:**
-- Modify: `omp-backend/omp-module-app/.../application/version/AppVersion.java`、`AppVersionMapper.java`、`AppVersionService.java`、`AppVersionVO.java`（VO 增加 `buildNo`、`displayVersion`、`storageServerId`）
-- Modify: `omp-backend/omp-module-app/.../application/app/AppService.java`（版本计数改用 `AppVersion::getServiceId`）
-- Create: `omp-backend/omp-module-app/.../application/version/VersionFileName.java`
-- Create: `omp-backend/omp-module-app/.../application/version/VersionStorage.java`
-- Modify: `omp-backend/omp-module-app/.../application/version` 相关的控制器（`VersionController` 移到 `web.service`）
-- Modify: `omp-backend/omp-common/.../work/WorkDirs.java`（删除 `appsDir`，存储根改用 `storageDir`）
+- Modify: `opsdeck-backend/opsdeck-module-app/.../application/version/AppVersion.java`、`AppVersionMapper.java`、`AppVersionService.java`、`AppVersionVO.java`（VO 增加 `buildNo`、`displayVersion`、`storageServerId`）
+- Modify: `opsdeck-backend/opsdeck-module-app/.../application/app/AppService.java`（版本计数改用 `AppVersion::getServiceId`）
+- Create: `opsdeck-backend/opsdeck-module-app/.../application/version/VersionFileName.java`
+- Create: `opsdeck-backend/opsdeck-module-app/.../application/version/VersionStorage.java`
+- Modify: `opsdeck-backend/opsdeck-module-app/.../application/version` 相关的控制器（`VersionController` 移到 `web.service`）
+- Modify: `opsdeck-backend/opsdeck-common/.../work/WorkDirs.java`（删除 `appsDir`，存储根改用 `storageDir`）
 - Modify: `RemoteCommand.java`、`CommandTemplates.java`、`AgentChannel.java`（新增 SSH 专用 `DeleteFile`）
-- Test: `omp-backend/omp-web/src/test/java/com/tang/wcg/omp/application/version/VersionFileNameTest.java`
+- Test: `opsdeck-backend/opsdeck-web/src/test/java/com/tang/wcg/opsdeck/application/version/VersionFileNameTest.java`
 
 **Interfaces:**
 - Consumes: Task 2 的 `ServerService`/`ServerMapper`（找 REPO）、`RemoteChannelFactory`、Task 6 的 `App.getServiceCode()`。
@@ -553,7 +553,7 @@ git add -A && git commit -m "refactor: 服务定义表与字段统一为 service
 - [ ] **Step 1: 写失败测试（文件名与安全校验）**
 
 ```java
-package com.tang.wcg.omp.application.version;
+package com.tang.wcg.opsdeck.application.version;
 
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -576,8 +576,8 @@ class VersionFileNameTest {
 - [ ] **Step 2: 运行确认失败**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-backend
-mvn -q -pl omp-web -am test -Dtest=VersionFileNameTest -DfailIfNoTests=false
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-backend
+mvn -q -pl opsdeck-web -am test -Dtest=VersionFileNameTest -DfailIfNoTests=false
 ```
 
 Expected: 编译失败（`VersionFileName` 不存在）。
@@ -599,8 +599,8 @@ Expected: 编译失败（`VersionFileName` 不存在）。
 - [ ] **Step 4: 运行测试与编译**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-backend
-mvn -q -pl omp-web -am test -Dtest=VersionFileNameTest -DfailIfNoTests=false
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-backend
+mvn -q -pl opsdeck-web -am test -Dtest=VersionFileNameTest -DfailIfNoTests=false
 mvn -q clean package -DskipTests
 ```
 
@@ -609,7 +609,7 @@ Expected: BUILD SUCCESS。
 - [ ] **Step 5: 提交**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp
+cd /Users/txran/Documents/LearningSpace/opsdeck
 git add -A && git commit -m "feat: 版本库支持 build_no 多次上传、按服务编码落盘与显式清理文件"
 ```
 
@@ -618,10 +618,10 @@ git add -A && git commit -m "feat: 版本库支持 build_no 多次上传、按�
 ### Task 8: 实例、JDK 解析、状态巡检与服务端统计
 
 **Files:**
-- Modify: `omp-backend/omp-module-app/.../application/instance/AppInstance.java`、`AppInstanceVO.java`、`InstanceQuery.java`、`InstanceConfigRequest.java`、`InstanceAdoptRequest.java`、`InstanceService.java`、`InstanceOperator.java`、`JdkResolver.java`、`InstanceStatusScheduler.java`、`AppInstanceMapper.java`（如无自定义 SQL 不改）
-- Modify: `omp-backend/omp-module-app/.../application/app/AppService.java`（实例计数改用 `AppInstance::getServiceId`）
-- Create: `omp-backend/omp-module-app/.../application/instance/InstanceServerStatsProvider.java`（实现 `ServerInstanceStatsProvider`）
-- Modify: `omp-backend/omp-web/.../web/instance/InstanceController.java`、`ServerInstanceController.java`
+- Modify: `opsdeck-backend/opsdeck-module-app/.../application/instance/AppInstance.java`、`AppInstanceVO.java`、`InstanceQuery.java`、`InstanceConfigRequest.java`、`InstanceAdoptRequest.java`、`InstanceService.java`、`InstanceOperator.java`、`JdkResolver.java`、`InstanceStatusScheduler.java`、`AppInstanceMapper.java`（如无自定义 SQL 不改）
+- Modify: `opsdeck-backend/opsdeck-module-app/.../application/app/AppService.java`（实例计数改用 `AppInstance::getServiceId`）
+- Create: `opsdeck-backend/opsdeck-module-app/.../application/instance/InstanceServerStatsProvider.java`（实现 `ServerInstanceStatsProvider`）
+- Modify: `opsdeck-backend/opsdeck-web/.../web/instance/InstanceController.java`、`ServerInstanceController.java`
 
 **Interfaces:**
 - Consumes: Task 2 的 `Server` JDK 四列、Task 6 的 `serviceId`、Task 4 的 `RemoteChannel`。
@@ -647,15 +647,15 @@ git add -A && git commit -m "feat: 版本库支持 build_no 多次上传、按�
 - [ ] **Step 2: 编译**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-backend && mvn -q clean package -DskipTests
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-backend && mvn -q clean package -DskipTests
 ```
 
-Expected: BUILD SUCCESS；`grep -rn "ServerJdk" omp-backend --include='*.java'` 无结果。
+Expected: BUILD SUCCESS；`grep -rn "ServerJdk" opsdeck-backend --include='*.java'` 无结果。
 
 - [ ] **Step 3: 提交**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp
+cd /Users/txran/Documents/LearningSpace/opsdeck
 git add -A && git commit -m "refactor: 实例表与字段对齐 service_id，JDK 解析改为服务器四列，状态巡检覆盖 Agent"
 ```
 
@@ -664,11 +664,11 @@ git add -A && git commit -m "refactor: 实例表与字段对齐 service_id，JDK
 ### Task 9: 部署、发布记录与看板
 
 **Files:**
-- Modify: `omp-backend/omp-module-app/.../application/deploy/DeployTask.java`、`DeployItem.java`、`DeployCreateRequest.java`、`DeployItemRequest.java`、`DeployPrecheckRequest.java`、`DeployQuery.java`、`DeployTaskVO.java`、`DeployService.java`、`DeployWorker.java`、`DeployLockService.java`、`DeployPrecheckResult.java`
-- Modify: `omp-backend/omp-module-app/.../application/release/ReleaseRecord.java`、`ReleaseRecordService.java`
-- Modify: `omp-backend/omp-module-app/.../application/dashboard/DashboardService.java`
-- Modify: `omp-backend/omp-module-app/.../application/instance/InstanceLayout.java`
-- Modify: `omp-backend/omp-web/.../web/deploy/DeployController.java`、`.../web/dashboard/DashboardController.java`
+- Modify: `opsdeck-backend/opsdeck-module-app/.../application/deploy/DeployTask.java`、`DeployItem.java`、`DeployCreateRequest.java`、`DeployItemRequest.java`、`DeployPrecheckRequest.java`、`DeployQuery.java`、`DeployTaskVO.java`、`DeployService.java`、`DeployWorker.java`、`DeployLockService.java`、`DeployPrecheckResult.java`
+- Modify: `opsdeck-backend/opsdeck-module-app/.../application/release/ReleaseRecord.java`、`ReleaseRecordService.java`
+- Modify: `opsdeck-backend/opsdeck-module-app/.../application/dashboard/DashboardService.java`
+- Modify: `opsdeck-backend/opsdeck-module-app/.../application/instance/InstanceLayout.java`
+- Modify: `opsdeck-backend/opsdeck-web/.../web/deploy/DeployController.java`、`.../web/dashboard/DashboardController.java`
 
 **Interfaces:**
 - Consumes: Task 6 的 `serviceId`/`serviceCode`、Task 7 的 `VersionStorage.open`、Task 8 的 `JdkResolver`。
@@ -685,7 +685,7 @@ git add -A && git commit -m "refactor: 实例表与字段对齐 service_id，JDK
 要点：
 - `InstanceLayout.installDir(server, app, port)` 改用 `app.getServiceCode()`。
 - `DeployService.create/rollback/retry/page/detail` 全部改 `serviceId`。
-- `DeployLockService` 锁键改为 `omp:deploy:lock:{serviceId}:{versionId}:{serverId}:{port}`。
+- `DeployLockService` 锁键改为 `opsdeck:deploy:lock:{serviceId}:{versionId}:{serverId}:{port}`。
 - `checkDeployable`：`serverType != APP` 或 `installRoot` 为空 → 拒绝；在线状态对 SSH/Agent 都检查。
 - 预检增加版本文件存在性检查（`VersionStorage.exists`）。
 - `DeployWorker` 注入 `VersionStorage`，替换 `Files.newInputStream(versionService.jarPath(...))`。
@@ -696,15 +696,15 @@ git add -A && git commit -m "refactor: 实例表与字段对齐 service_id，JDK
 - [ ] **Step 2: 编译**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-backend && mvn -q clean package -DskipTests
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-backend && mvn -q clean package -DskipTests
 ```
 
-Expected: BUILD SUCCESS；`grep -rn "getAppId()\|setAppId(" omp-backend --include='*.java'` 无结果。
+Expected: BUILD SUCCESS；`grep -rn "getAppId()\|setAppId(" opsdeck-backend --include='*.java'` 无结果。
 
 - [ ] **Step 3: 提交**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp
+cd /Users/txran/Documents/LearningSpace/opsdeck
 git add -A && git commit -m "refactor: 部署/发布/看板对齐 service_id，部署改为从版本库存储读 jar"
 ```
 
@@ -713,20 +713,20 @@ git add -A && git commit -m "refactor: 部署/发布/看板对齐 service_id，�
 ### Task 10: 接口与配置收口
 
 **Files:**
-- Modify: `omp-backend/omp-web/src/main/java/com/tang/wcg/omp/web/...`（所有 Controller 检查）
-- Modify: `omp-backend/omp-common/.../web/TraceIdFilter.java`
-- Modify: `omp-backend/omp-web/src/main/resources/application.yml`
-- Modify: `omp-backend/omp-common/.../config/OmpProperties.java`（若 Task 4 未完全清理）
-- Modify: `omp-backend/omp-common/.../work/WorkDirs.java`（注释与目录说明）
+- Modify: `opsdeck-backend/opsdeck-web/src/main/java/com/tang/wcg/opsdeck/web/...`（所有 Controller 检查）
+- Modify: `opsdeck-backend/opsdeck-common/.../web/TraceIdFilter.java`
+- Modify: `opsdeck-backend/opsdeck-web/src/main/resources/application.yml`
+- Modify: `opsdeck-backend/opsdeck-common/.../config/OpsdeckProperties.java`（若 Task 4 未完全清理）
+- Modify: `opsdeck-backend/opsdeck-common/.../work/WorkDirs.java`（注释与目录说明）
 
 **Interfaces:** 无新增，只做收口。
 
 - [ ] **Step 1: 全量检索旧接口与旧配置**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp
-grep -rn "@PathVariable\|@PutMapping\|@DeleteMapping" omp-backend/omp-web/src/main/java || true
-grep -rn "/api/apps\|/api/servers\|/api/instances\|/api/deploys\|test-connection\|register-code\|jdk/scan\|reset-token" omp-backend/omp-web/src/main/java || true
+cd /Users/txran/Documents/LearningSpace/opsdeck
+grep -rn "@PathVariable\|@PutMapping\|@DeleteMapping" opsdeck-backend/opsdeck-web/src/main/java || true
+grep -rn "/api/apps\|/api/servers\|/api/instances\|/api/deploys\|test-connection\|register-code\|jdk/scan\|reset-token" opsdeck-backend/opsdeck-web/src/main/java || true
 ```
 
 Expected: 两条命令均无输出（前端旧路径在 Task 11 一并处理）。
@@ -735,15 +735,15 @@ Expected: 两条命令均无输出（前端旧路径在 Task 11 一并处理）�
 
 要点：
 - `TraceIdFilter` 日志改为 `log.info("[API] {} {} {}ms code={}", method, uri, cost, response.getStatus())`；业务 code 不可得时以 HTTP 状态记录（注释说明）。
-- `application.yml` 删除 `omp.metric.collect-interval-sec`、`retain-days`、`aggregate-retain-days` 与 `omp.agent.heartbeat-interval-sec`、`lost-after-sec`、`poll-hang-sec`、`result-wait-sec`；保留 `omp.metric.warn-percent`；新增 `omp.agent.connect-timeout-sec: 3`、`file-transfer-timeout-sec: 20`、`process-timeout-sec: 30`。
-- `OmpProperties.Metric` 只保留 `warnPercent`；`OmpProperties.Agent` 与 Task 4 的新字段一致，不留旧心跳字段。
+- `application.yml` 删除 `opsdeck.metric.collect-interval-sec`、`retain-days`、`aggregate-retain-days` 与 `opsdeck.agent.heartbeat-interval-sec`、`lost-after-sec`、`poll-hang-sec`、`result-wait-sec`；保留 `opsdeck.metric.warn-percent`；新增 `opsdeck.agent.connect-timeout-sec: 3`、`file-transfer-timeout-sec: 20`、`process-timeout-sec: 30`。
+- `OpsdeckProperties.Metric` 只保留 `warnPercent`；`OpsdeckProperties.Agent` 与 Task 4 的新字段一致，不留旧心跳字段。
 - `WorkDirs` 注释与字段改为 `storage/{service_code}/{service_code}-{version}-{build}.jar`；删除 `apps` 目录。
 
 - [ ] **Step 3: 编译并提交**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-backend && mvn -q clean package -DskipTests
-cd /Users/txran/Documents/LearningSpace/omp
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-backend && mvn -q clean package -DskipTests
+cd /Users/txran/Documents/LearningSpace/opsdeck
 git add -A && git commit -m "chore: 接口路径/访问日志/运行配置收口"
 ```
 
@@ -752,11 +752,11 @@ git add -A && git commit -m "chore: 接口路径/访问日志/运行配置收口
 ### Task 11: 前端 API 层与常量
 
 **Files:**
-- Delete: `omp-ui/src/api/app.js`
-- Create: `omp-ui/src/api/service.js`、`omp-ui/src/api/version.js`
-- Modify: `omp-ui/src/api/server.js`、`instance.js`、`deploy.js`、`dashboard.js`、`system.js`
-- Modify: `omp-ui/src/constants/status.js`
-- Modify: `omp-ui/src/views/**` 的 import 语句（只改 import，不改字段）
+- Delete: `opsdeck-ui/src/api/app.js`
+- Create: `opsdeck-ui/src/api/service.js`、`opsdeck-ui/src/api/version.js`
+- Modify: `opsdeck-ui/src/api/server.js`、`instance.js`、`deploy.js`、`dashboard.js`、`system.js`
+- Modify: `opsdeck-ui/src/constants/status.js`
+- Modify: `opsdeck-ui/src/views/**` 的 import 语句（只改 import，不改字段）
 
 **Interfaces:**
 - `service.js`：`pageServices`、`listServices`、`getService`、`createService`、`updateService`、`removeService`、`listReleases`。
@@ -779,7 +779,7 @@ git add -A && git commit -m "chore: 接口路径/访问日志/运行配置收口
 - [ ] **Step 2: 构建**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-ui && npm run build
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-ui && npm run build
 ```
 
 Expected: 构建成功（视图字段尚未改不影响编译）。
@@ -787,7 +787,7 @@ Expected: 构建成功（视图字段尚未改不影响编译）。
 - [ ] **Step 3: 提交**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp
+cd /Users/txran/Documents/LearningSpace/opsdeck
 git add -A && git commit -m "refactor: 前端接口层改为固定路径，拆出 service.js/version.js"
 ```
 
@@ -796,12 +796,12 @@ git add -A && git commit -m "refactor: 前端接口层改为固定路径，拆�
 ### Task 12: 前端服务器页面
 
 **Files:**
-- Modify: `omp-ui/src/views/server/ServerListView.vue`
-- Modify: `omp-ui/src/views/server/ServerFormDialog.vue`
-- Modify: `omp-ui/src/views/server/ServerDetailView.vue`
-- Create: `omp-ui/src/views/server/AgentRegisterDialog.vue`
-- Modify: `omp-ui/src/components/StatusTag.vue`（如需）
-- Modify: `omp-ui/src/constants/status.js`（补齐映射）
+- Modify: `opsdeck-ui/src/views/server/ServerListView.vue`
+- Modify: `opsdeck-ui/src/views/server/ServerFormDialog.vue`
+- Modify: `opsdeck-ui/src/views/server/ServerDetailView.vue`
+- Create: `opsdeck-ui/src/views/server/AgentRegisterDialog.vue`
+- Modify: `opsdeck-ui/src/components/StatusTag.vue`（如需）
+- Modify: `opsdeck-ui/src/constants/status.js`（补齐映射）
 
 **Interfaces:** 依赖 Task 11 的 API。
 
@@ -811,7 +811,7 @@ git add -A && git commit -m "refactor: 前端接口层改为固定路径，拆�
 - 列表按 `serverType` 分两个 tab：「服务运行」「版本库」，版本库 tab 已有记录时新增置灰。
 - 工具栏三个入口：「新增服务器」（SSH 表单）、「新增 Agent」（打开 `AgentRegisterDialog`：生成注册码并展示带 `--port 9781` 的安装命令）、「新增版本库」（REPO 表单，已有 REPO 时置灰）。
 - 列：名称、类型、IP、接入方式、接入端口、状态、CPU/内存/磁盘（百分比 + 已用/总量）、默认 JDK、实例数；REPO 行改显示 `repoRoot` 与剩余空间（无数据时「未采集」）。
-- 表单：先选 `serverType`；APP 显示 `accessType`（SSH_PASSWORD/SSH_KEY）、`accessPort`（标签「SSH 端口」，默认 22）、SSH 用户/凭证、`installRoot`（默认 `/data/services`）；REPO 显示 `repoRoot`（默认 `/data/omp-repo`）且必须配 SSH 凭证，不显示 JDK/安装目录。
+- 表单：先选 `serverType`；APP 显示 `accessType`（SSH_PASSWORD/SSH_KEY）、`accessPort`（标签「SSH 端口」，默认 22）、SSH 用户/凭证、`installRoot`（默认 `/data/services`）；REPO 显示 `repoRoot`（默认 `/data/opsdeck-repo`）且必须配 SSH 凭证，不显示 JDK/安装目录。
 - `accessPort` 只有一个输入框；切换 `accessType` 时重置默认值并提示。
 - 删除 `groupName`/`tags`/`remark` 字段。
 
@@ -827,8 +827,8 @@ git add -A && git commit -m "refactor: 前端接口层改为固定路径，拆�
 - [ ] **Step 3: 构建并提交**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-ui && npm run build
-cd /Users/txran/Documents/LearningSpace/omp
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-ui && npm run build
+cd /Users/txran/Documents/LearningSpace/opsdeck
 git add -A && git commit -m "feat: 前端服务器页对齐服务器角色、单端口、JDK 四列与指标绝对值"
 ```
 
@@ -837,13 +837,13 @@ git add -A && git commit -m "feat: 前端服务器页对齐服务器角色、单
 ### Task 13: 前端服务/版本/实例/部署页面
 
 **Files:**
-- Modify: `omp-ui/src/views/app/AppCenterView.vue`、`AppListView.vue`、`AppDetailView.vue`、`AppFormDialog.vue`
-- Modify: `omp-ui/src/views/instance/InstanceTable.vue`、`InstanceListView.vue`
-- Create: `omp-ui/src/views/instance/InstanceDetailView.vue`
-- Create: `omp-ui/src/views/deploy/DeployCreateView.vue`（承载 `DeployCreateDialog`，对应 `/apps/:id/deploy?versionId=`）
-- Modify: `omp-ui/src/router/index.js`（新增 `/instances/:id`、`/apps/:id/deploy` 与 `/settings`，见 Task 14）
-- Modify: `omp-ui/src/views/deploy/DeployCreateDialog.vue`、`DeployListView.vue`、`DeployDetailView.vue`
-- Modify: `omp-ui/src/views/dashboard/DashboardView.vue`
+- Modify: `opsdeck-ui/src/views/app/AppCenterView.vue`、`AppListView.vue`、`AppDetailView.vue`、`AppFormDialog.vue`
+- Modify: `opsdeck-ui/src/views/instance/InstanceTable.vue`、`InstanceListView.vue`
+- Create: `opsdeck-ui/src/views/instance/InstanceDetailView.vue`
+- Create: `opsdeck-ui/src/views/deploy/DeployCreateView.vue`（承载 `DeployCreateDialog`，对应 `/apps/:id/deploy?versionId=`）
+- Modify: `opsdeck-ui/src/router/index.js`（新增 `/instances/:id`、`/apps/:id/deploy` 与 `/settings`，见 Task 14）
+- Modify: `opsdeck-ui/src/views/deploy/DeployCreateDialog.vue`、`DeployListView.vue`、`DeployDetailView.vue`
+- Modify: `opsdeck-ui/src/views/dashboard/DashboardView.vue`
 
 **Interfaces:** 依赖 Task 11 的 API 与 Task 12 的字段约定。
 
@@ -868,8 +868,8 @@ git add -A && git commit -m "feat: 前端服务器页对齐服务器角色、单
 - [ ] **Step 3: 构建并提交**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-ui && npm run build
-cd /Users/txran/Documents/LearningSpace/omp
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-ui && npm run build
+cd /Users/txran/Documents/LearningSpace/opsdeck
 git add -A && git commit -m "feat: 前端服务/版本/实例/部署页对齐服务命名、build_no 与部署目标约束"
 ```
 
@@ -878,9 +878,9 @@ git add -A && git commit -m "feat: 前端服务/版本/实例/部署页对齐服
 ### Task 14: 系统设置页
 
 **Files:**
-- Create: `omp-ui/src/views/system/SystemSettingsView.vue`
-- Modify: `omp-ui/src/router/index.js`
-- Modify: `omp-ui/src/layouts/MainLayout.vue`
+- Create: `opsdeck-ui/src/views/system/SystemSettingsView.vue`
+- Modify: `opsdeck-ui/src/router/index.js`
+- Modify: `opsdeck-ui/src/layouts/MainLayout.vue`
 
 **Interfaces:**
 - Consumes: Task 11 的 `getConfig`、`updateConfig`。
@@ -896,8 +896,8 @@ git add -A && git commit -m "feat: 前端服务/版本/实例/部署页对齐服
 - [ ] **Step 2: 构建并提交**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-ui && npm run build
-cd /Users/txran/Documents/LearningSpace/omp
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-ui && npm run build
+cd /Users/txran/Documents/LearningSpace/opsdeck
 git add -A && git commit -m "feat: 新增系统设置页，支持采集间隔与保留天数热配置"
 ```
 
@@ -908,20 +908,20 @@ git add -A && git commit -m "feat: 新增系统设置页，支持采集间隔与
 **Files:**
 - Modify: `docs/02-设计/微服务运维管理平台-技术设计文档.md`（8.4 补 `cleanFile`；变更记录 v0.14）
 - Modify: `docs/03-数据库/数据库表设计.md`（如 `cleanFile` 语义需补说明；变更记录 v1.3.2）
-- Modify: `README.md`、`omp-backend/README.md`、`omp-agent/README.md`、`omp-ui/README.md`（类/包/接口/Agent 端口配置的最终状态）
+- Modify: `README.md`、`opsdeck-backend/README.md`、`opsdeck-agent/README.md`、`opsdeck-ui/README.md`（类/包/接口/Agent 端口配置的最终状态）
 - 无代码新增。
 
-**Prerequisites:** 执行前用户提供 `OMP_DB_USER` / `OMP_DB_PASSWORD`（远程库 `192.168.5.200:18306`）以及 `OMP_REDIS_HOST` / `OMP_REDIS_PORT` / `OMP_REDIS_PASSWORD`。凭证只写进 `/tmp/omp-verify.env`（权限 600），不写进仓库；每个 shell 步骤先 source 它。
+**Prerequisites:** 执行前用户提供 `OPSDECK_DB_USER` / `OPSDECK_DB_PASSWORD`（远程库 `192.168.5.200:18306`）以及 `OPSDECK_REDIS_HOST` / `OPSDECK_REDIS_PORT` / `OPSDECK_REDIS_PASSWORD`。凭证只写进 `/tmp/omp-verify.env`（权限 600），不写进仓库；每个 shell 步骤先 source 它。
 
 ```bash
 cat > /tmp/omp-verify.env <<'EOF'
-OMP_DB_HOST=192.168.5.200
-OMP_DB_PORT=18306
-OMP_DB_USER=<填写>
-OMP_DB_PASSWORD=<填写>
-OMP_REDIS_HOST=<填写>
-OMP_REDIS_PORT=<填写>
-OMP_REDIS_PASSWORD=<填写>
+OPSDECK_DB_HOST=192.168.5.200
+OPSDECK_DB_PORT=18306
+OPSDECK_DB_USER=<填写>
+OPSDECK_DB_PASSWORD=<填写>
+OPSDECK_REDIS_HOST=<填写>
+OPSDECK_REDIS_PORT=<填写>
+OPSDECK_REDIS_PASSWORD=<填写>
 EOF
 chmod 600 /tmp/omp-verify.env
 ```
@@ -930,23 +930,23 @@ chmod 600 /tmp/omp-verify.env
 
 ```bash
 . /tmp/omp-verify.env
-cd /Users/txran/Documents/LearningSpace/omp
-mysqldump -h"$OMP_DB_HOST" -P"$OMP_DB_PORT" -u"$OMP_DB_USER" -p"$OMP_DB_PASSWORD" \
+cd /Users/txran/Documents/LearningSpace/opsdeck
+mysqldump -h"$OPSDECK_DB_HOST" -P"$OPSDECK_DB_PORT" -u"$OPSDECK_DB_USER" -p"$OPSDECK_DB_PASSWORD" \
   --single-transaction omp > /tmp/omp-pre-v1.3.1.sql
 # 先判定当前结构：有 server_type 说明已是 v1.2.0，直接跑 20261204 系列；
 # 没有 server_type 说明仍停在 v1.1.x，先补跑 20261203-01~03。
 # 若 omp_server 已有 access_port，说明已是 v1.3.1，跳过 20261203 系列（否则会加回 agent_port）。
-HAS_TYPE=$(mysql -N -h"$OMP_DB_HOST" -P"$OMP_DB_PORT" -u"$OMP_DB_USER" -p"$OMP_DB_PASSWORD" \
+HAS_TYPE=$(mysql -N -h"$OPSDECK_DB_HOST" -P"$OPSDECK_DB_PORT" -u"$OPSDECK_DB_USER" -p"$OPSDECK_DB_PASSWORD" \
   -e "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='omp' AND table_name='omp_server' AND column_name='server_type'")
 if [ "$HAS_TYPE" = "0" ]; then
   for f in docs/03-数据库/sql/upgrade/20261203-*.sql; do
-    mysql -h"$OMP_DB_HOST" -P"$OMP_DB_PORT" -u"$OMP_DB_USER" -p"$OMP_DB_PASSWORD" omp < "$f"
+    mysql -h"$OPSDECK_DB_HOST" -P"$OPSDECK_DB_PORT" -u"$OPSDECK_DB_USER" -p"$OPSDECK_DB_PASSWORD" omp < "$f"
   done
 fi
 for f in docs/03-数据库/sql/upgrade/20261204-*.sql; do
-  mysql -h"$OMP_DB_HOST" -P"$OMP_DB_PORT" -u"$OMP_DB_USER" -p"$OMP_DB_PASSWORD" omp < "$f"
+  mysql -h"$OPSDECK_DB_HOST" -P"$OPSDECK_DB_PORT" -u"$OPSDECK_DB_USER" -p"$OPSDECK_DB_PASSWORD" omp < "$f"
 done
-mysql -h"$OMP_DB_HOST" -P"$OMP_DB_PORT" -u"$OMP_DB_USER" -p"$OMP_DB_PASSWORD" omp \
+mysql -h"$OPSDECK_DB_HOST" -P"$OPSDECK_DB_PORT" -u"$OPSDECK_DB_USER" -p"$OPSDECK_DB_PASSWORD" omp \
   < docs/03-数据库/sql/omp_schema_verify.sql
 ```
 
@@ -959,17 +959,17 @@ Expected: 5 个脚本无报错；verify 10 张表全部 OK。若库已是 v1.3.1
 ```bash
 . /tmp/omp-verify.env
 mkdir -p /tmp/omp-run
-cp /Users/txran/Documents/LearningSpace/omp/omp-backend/omp-web/target/omp-web.jar /tmp/omp-run/app.jar
+cp /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-backend/opsdeck-web/target/opsdeck-web.jar /tmp/omp-run/app.jar
 cd /tmp/omp-run
-OMP_DB_URL="jdbc:mysql://$OMP_DB_HOST:$OMP_DB_PORT/omp?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai" \
-OMP_DB_USER="$OMP_DB_USER" OMP_DB_PASSWORD="$OMP_DB_PASSWORD" \
-OMP_REDIS_HOST="$OMP_REDIS_HOST" OMP_REDIS_PORT="$OMP_REDIS_PORT" OMP_REDIS_PASSWORD="$OMP_REDIS_PASSWORD" \
-OMP_CRYPTO_KEY='至少16个字符的测试密钥' \
+OPSDECK_DB_URL="jdbc:mysql://$OPSDECK_DB_HOST:$OPSDECK_DB_PORT/omp?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai" \
+OPSDECK_DB_USER="$OPSDECK_DB_USER" OPSDECK_DB_PASSWORD="$OPSDECK_DB_PASSWORD" \
+OPSDECK_REDIS_HOST="$OPSDECK_REDIS_HOST" OPSDECK_REDIS_PORT="$OPSDECK_REDIS_PORT" OPSDECK_REDIS_PASSWORD="$OPSDECK_REDIS_PASSWORD" \
+OPSDECK_CRYPTO_KEY='至少16个字符的测试密钥' \
 java -jar app.jar > server.log 2>&1 &
 sleep 6
 ```
 
-Expected: 日志出现 `Started OmpApplication`；`curl -s http://127.0.0.1:8080/api/system/ping` 返回 `"code":0`；`GET /api/system/config` 返回 5 项；`POST /api/system/config/update` 改间隔后再读回。
+Expected: 日志出现 `Started OpsdeckApplication`；`curl -s http://127.0.0.1:8080/api/system/ping` 返回 `"code":0`；`GET /api/system/config` 返回 5 项；`POST /api/system/config/update` 改间隔后再读回。
 
 - [ ] **Step 3: 接口回归（固定路径 + 字符串 ID）**
 
@@ -1005,24 +1005,24 @@ Expected: 列表出现 `1.2.0#1` 与 `1.2.0#2`；目录下两个 jar 文件名�
 - [ ] **Step 5: Agent 直连验证**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-agent && mvn -q clean package
-mkdir -p /tmp/omp-agent-e2e/.work
-cat > /tmp/omp-agent-e2e/agent.properties <<'EOF'
-omp.agent.server=http://127.0.0.1:8080
-omp.agent.port=19781
-omp.agent.workDir=/tmp/omp-agent-e2e/.work
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-agent && mvn -q clean package
+mkdir -p /tmp/opsdeck-agent-e2e/.work
+cat > /tmp/opsdeck-agent-e2e/agent.properties <<'EOF'
+opsdeck.agent.server=http://127.0.0.1:8080
+opsdeck.agent.port=19781
+opsdeck.agent.workDir=/tmp/opsdeck-agent-e2e/.work
 EOF
 CODE=$(curl -s -X POST 'http://127.0.0.1:8080/api/server/createRegisterCode' \
   | grep -o '"data":"[^"]*"' | cut -d'"' -f4)
-printf 'omp.agent.code=%s\n' "$CODE" >> /tmp/omp-agent-e2e/agent.properties
-cd /Users/txran/Documents/LearningSpace/omp/omp-agent
-java -jar target/agent.jar --config /tmp/omp-agent-e2e/agent.properties > /tmp/omp-agent-e2e/agent.log 2>&1 &
+printf 'opsdeck.agent.code=%s\n' "$CODE" >> /tmp/opsdeck-agent-e2e/agent.properties
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-agent
+java -jar target/agent.jar --config /tmp/opsdeck-agent-e2e/agent.properties > /tmp/opsdeck-agent-e2e/agent.log 2>&1 &
 sleep 4
-TOKEN=$(grep '^token=' /tmp/omp-agent-e2e/.work/agent.state | cut -d= -f2)
+TOKEN=$(grep '^token=' /tmp/opsdeck-agent-e2e/.work/agent.state | cut -d= -f2)
 curl -s -H "X-Agent-Token: $TOKEN" http://127.0.0.1:19781/healthz
 curl -s -H "X-Agent-Token: $TOKEN" http://127.0.0.1:19781/metrics
 curl -s -X POST -H "X-Agent-Token: $TOKEN" \
-  -H 'Content-Type: application/json' -d '{"type":"DIR_TEST","params":{"dir":"/tmp/omp-agent-e2e/testdir"}}' \
+  -H 'Content-Type: application/json' -d '{"type":"DIR_TEST","params":{"dir":"/tmp/opsdeck-agent-e2e/testdir"}}' \
   http://127.0.0.1:19781/exec
 ```
 
@@ -1041,7 +1041,7 @@ Expected: 重置后平台探活仍为在线；若先停 Agent 再点重置，接
 - [ ] **Step 7: 前端构建与页面冒烟**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp/omp-ui && npm run build
+cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-ui && npm run build
 ```
 
 Expected: 构建成功。启动 `npm run dev` 后逐页检查：服务器列表两个 tab、服务详情版本分组、部署弹窗服务器过滤、系统设置保存。验证完停止 dev 进程。
@@ -1050,20 +1050,20 @@ Expected: 构建成功。启动 `npm run dev` 后逐页检查：服务器列表�
 
 ```bash
 pkill -f '/tmp/omp-run/app.jar' || true
-pkill -f '/tmp/omp-agent-e2e' || true
+pkill -f '/tmp/opsdeck-agent-e2e' || true
 pkill -f 'vite' || true
 ```
 
 文档同步：
 - 设计 8.4 增加 `POST /api/service/version/cleanFile`（`versionId`；被实例引用拒绝、仅禁用版本可清理）；变更记录 v0.14。
 - 表设计第十章变更记录补 v1.3.2（仅语义说明，无 DDL）；若无需改结构，注明「接口补充，无表结构变更」。
-- README 更新模块/包/Controller 名称、Agent 配置（`omp.agent.port` / `allowIps` / `allowRoots`）、前端 API 模块名。
+- README 更新模块/包/Controller 名称、Agent 配置（`opsdeck.agent.port` / `allowIps` / `allowRoots`）、前端 API 模块名。
 - 记录实现偏差（如 Agent `allowRoots` 为空时接受任意安全绝对路径）。
 
 - [ ] **Step 9: 提交**
 
 ```bash
-cd /Users/txran/Documents/LearningSpace/omp
+cd /Users/txran/Documents/LearningSpace/opsdeck
 git add -A && git commit -m "test: 完成 v1.3.1 数据库升级与三工程端到端验证，同步文档"
 ```
 

@@ -1,4 +1,4 @@
-# 仓库根：三个独立工程（omp-backend / omp-agent / omp-ui），忽略规则按工程分组
+# 仓库根：三个独立工程（opsdeck-backend / opsdeck-agent / opsdeck-ui），忽略规则按工程分组
 
 # ---- 构建产物（所有工程通用）----
 target/
@@ -7,21 +7,21 @@ dist/
 node_modules/
 *.class
 
-# ---- 后端 omp-backend ----
-omp-backend/**/target/
+# ---- 后端 opsdeck-backend ----
+opsdeck-backend/**/target/
 
-# ---- Agent omp-agent ----
-omp-agent/dist/
-omp-agent/build/
-omp-agent/target/
-omp-agent/.work/
+# ---- Agent opsdeck-agent ----
+opsdeck-agent/dist/
+opsdeck-agent/build/
+opsdeck-agent/target/
+opsdeck-agent/.work/
 
-# ---- 前端 omp-ui ----
-omp-ui/dist/
-omp-ui/.vite/
-omp-ui/stats.html
-omp-ui/node_modules/
-omp-ui/package-lock.json.*
+# ---- 前端 opsdeck-ui ----
+opsdeck-ui/dist/
+opsdeck-ui/.vite/
+opsdeck-ui/stats.html
+opsdeck-ui/node_modules/
+opsdeck-ui/package-lock.json.*
 
 # ---- 本地运行目录（平台 jar、日志、Agent 分发包）----
 .run/

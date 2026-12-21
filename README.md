@@ -1,4 +1,4 @@
-# OMP 微服务运维管理平台
+# OpsDeck 微服务运维管理平台
 
 一套面向内网 Java 服务的运维平台：把「服务器 → 服务 → 版本 → 实例」管起来，支持多实例部署、启停重启、日志查看、版本回滚与指标监控。被管机器可以是 SSH 直连（密码或密钥），也可以装 Agent 由平台直连调用。
 
@@ -9,47 +9,47 @@
 仓库按「可独立构建交付的工程」划分，三个工程之间没有 Maven 聚合关系，也不共享代码，改动其中一个不需要重新构建另外两个。
 
 ```
-omp/
-├── docs/            文档，按用途分级（索引见 docs/README.md）
-├── omp-backend/     后端平台：Spring Boot 3.5 + Java 21，Maven 多模块
-├── omp-agent/       Agent：Java 21 单 jar，jlink 自带运行时，无 Spring 依赖
-└── omp-ui/          前端：Vue 3 + Element Plus + Vite
+opsdeck/
+├── docs/              文档，按用途分级（索引见 docs/README.md）
+├── opsdeck-backend/   后端平台：Spring Boot 3.5 + Java 21，Maven 多模块
+├── opsdeck-agent/     Agent：Java 21 单 jar，jlink 自带运行时，无 Spring 依赖
+└── opsdeck-ui/        前端：Vue 3 + Element Plus + Vite
 ```
 
 ## 三个工程
 
-### omp-backend 后端平台
+### opsdeck-backend 后端平台
 
 | 项 | 内容 |
 |---|---|
 | 技术栈 | Spring Boot 3.5.16 / Java 21 / MyBatis-Plus / MySQL 8 / Redis / Apache MINA SSHD |
 | 构建 | `mvn clean package -DskipTests` |
-| 产物 | `omp-web/target/omp-web.jar` |
+| 产物 | `opsdeck-web/target/opsdeck-web.jar` |
 | 端口 | 8080（默认只监听 127.0.0.1，由 Nginx 对外） |
 
 模块：按功能域拆，业务模块只做到 Service 层，接口统一放在总项目模块。
 
 | 模块 | 职责 | 是否含 Controller |
 |---|---|---|
-| `omp-common` | 统一返回、异常、MyBatis-Plus 配置、加解密、路径与命令校验 | 否 |
-| `omp-module-server` | 服务器功能模块：服务器管理、JDK 扫描、指标采集、Agent 接入与探活 | 否 |
-| `omp-module-app` | 服务管理功能模块：服务定义、版本、实例、部署编排、发布记录、看板 | 否 |
-| `omp-web` | 总项目模块：11 个 Controller、启动类、`application.yml`、打包 | 是 |
+| `opsdeck-common` | 统一返回、异常、MyBatis-Plus 配置、加解密、路径与命令校验 | 否 |
+| `opsdeck-module-server` | 服务器功能模块：服务器管理、JDK 扫描、指标采集、Agent 接入与探活 | 否 |
+| `opsdeck-module-app` | 服务管理功能模块：服务定义、版本、实例、部署编排、发布记录、看板 | 否 |
+| `opsdeck-web` | 总项目模块：11 个 Controller、启动类、`application.yml`、打包 | 是 |
 
-依赖方向单向：`omp-web → omp-module-app → omp-module-server → omp-common`。业务模块不反向依赖接口层。
+依赖方向单向：`opsdeck-web → opsdeck-module-app → opsdeck-module-server → opsdeck-common`。业务模块不反向依赖接口层。
 
-### omp-agent Agent
+### opsdeck-agent Agent
 
 | 项 | 内容 |
 |---|---|
 | 技术栈 | Java 21 + Jackson，手写 `HttpServer`，无框架 |
 | 构建 | `./build.sh x64` 或 `./build.sh arm64`（docker + jlink，需在有 Docker 的机器上跑） |
-| 产物 | `omp-agent-{版本}-linux-{arch}.tar.gz`，含自带运行时与 `install.sh` |
+| 产物 | `opsdeck-agent-{版本}-linux-{arch}.tar.gz`，含自带运行时与 `install.sh` |
 | 运行方式 | 常驻 HTTP 服务（默认 9781），平台主动调用：查进程、启停进程、收文件、扫描 JDK、取日志等 12 种 |
 
 Agent 不继承平台父 pom，产物与目标机上的 JDK 无关（自带 jlink 裁剪的运行时），最低支持 CentOS 7（GLIBC 2.17）。
 
-### omp-ui 前端
+### opsdeck-ui 前端
 
 | 项 | 内容 |
 |---|---|
@@ -64,6 +64,7 @@ Agent 不继承平台父 pom，产物与目标机上的 JDK 无关（自带 jlin
 ```bash
 mysql -uroot -p < docs/03-数据库/sql/omp_schema.sql
 mysql -uroot -p omp < docs/03-数据库/sql/omp_schema_verify.sql   # 校验表结构
+# 说明：数据库名 omp 与表前缀 omp_ 为兼容存量库保留，未随项目更名修改
 ```
 
 ### 2. 启动后端
@@ -71,15 +72,16 @@ mysql -uroot -p omp < docs/03-数据库/sql/omp_schema_verify.sql   # 校验表�
 敏感配置一律走环境变量，不写进 `application.yml`：
 
 ```bash
-export OMP_DB_URL='jdbc:mysql://127.0.0.1:3306/omp?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai'
-export OMP_DB_USER=root
-export OMP_DB_PASSWORD=******
-export OMP_REDIS_HOST=127.0.0.1
-export OMP_CRYPTO_KEY='至少16个字符的密钥'   # 主密钥：经 SM3 派生 SM4 密钥，设置后不可更改
-export OMP_SM2_PRIVATE_KEY='64位十六进制私钥' # 可选：不解密前端口令时每次启动随机生成
-# export OMP_SM2_PUBLIC_KEY='04开头的130位十六进制公钥'  # 可选，留空由私钥推导
+export OPSDECK_DB_URL='jdbc:mysql://127.0.0.1:3306/omp?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai'
+export OPSDECK_DB_USER=root
+export OPSDECK_DB_PASSWORD=******
+export OPSDECK_REDIS_HOST=127.0.0.1
+export OPSDECK_CRYPTO_KEY='至少16个字符的密钥'   # 主密钥：经 SM3 派生 SM4 密钥，设置后不可更改
+export OPSDECK_SM2_PRIVATE_KEY='64位十六进制私钥' # 可选：不解密前端口令时每次启动随机生成
+# export OPSDECK_SM2_PUBLIC_KEY='04开头的130位十六进制公钥'  # 可选，留空由私钥推导
+# 旧的 OMP_* 环境变量仍兼容读取，新部署请使用 OPSDECK_*。
 
-java -jar omp-backend/omp-web/target/omp-web.jar
+java -jar opsdeck-backend/opsdeck-web/target/opsdeck-web.jar
 ```
 
 口令在链路上全部走国密：浏览器用平台下发的 **SM2** 公钥加密 → 平台私钥解密 → **SM4** 加密落库；Agent 令牌同样存 SM4 密文（平台要带它去调 Agent，摘要不可还原），注册码只存 SM3 摘要。细节见设计文档 ADR-009。
@@ -87,14 +89,14 @@ java -jar omp-backend/omp-web/target/omp-web.jar
 ### 3. 启动前端
 
 ```bash
-cd omp-ui && npm install && npm run dev
+cd opsdeck-ui && npm install && npm run dev
 # 打开 http://127.0.0.1:5173
 ```
 
 ### 4. 接入一台机器
 
 - **SSH 方式**：服务器页面新增，填 IP、端口、用户名与密码/私钥即可。
-- **Agent 方式**：新增服务器时选 `AGENT`，生成一次性注册码；把页面给出的一行命令贴到目标机上执行即可（脚本按 `cpu_arch` 拉对应架构的包，解到 `/opt/omp-agent`，写 systemd 服务并启动）：
+- **Agent 方式**：新增服务器时选 `AGENT`，生成一次性注册码；把页面给出的一行命令贴到目标机上执行即可（脚本按 `cpu_arch` 拉对应架构的包，解到 `/opt/opsdeck-agent`，写 systemd 服务并启动）：
 
   ```bash
   curl -fsSL http://{平台地址}/api/agent/v1/install.sh | sh -s -- \

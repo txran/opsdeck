@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 给 OMP 增加登录、用户/角色/权限/部门/环境管理、按（部门, 环境）隔离的数据权限，以及全请求操作台账。
+**Goal:** 给 OpsDeck 增加登录、用户/角色/权限/部门/环境管理、按（部门, 环境）隔离的数据权限，以及全请求操作台账。
 
 **Architecture:** Spring Security + Spring Session Redis + Cookie；登录分两步（密码 → 选部门/环境）；用户多角色，角色绑代码定义的权限树；业务数据全部带 `department_id + environment_id`，Service 层按当前上下文过滤；操作台账由 Filter 异步落库。
 
@@ -17,7 +17,7 @@
 ## Global Constraints
 
 - 后端 Java 21，Spring Boot 3.5.16；不引入 Flyway，表结构用 `docs/03-数据库/sql/upgrade/` 手工脚本。
-- 业务模块（`omp-module-*`）不出现 `@RestController`；Controller 只放 `omp-web`。
+- 业务模块（`opsdeck-module-*`）不出现 `@RestController`；Controller 只放 `opsdeck-web`。
 - 不建物理外键；逻辑删除继续用 `deleted = 0 / 本行 id`。
 - 所有新增表/字段必须同步 `omp_schema.sql`、`omp_schema_verify.sql`、数据库表设计文档。
 - 所有接口必须登录（白名单除外）；接口权限用 `@PreAuthorize`；前端隐藏不作为安全边界。
@@ -87,13 +87,13 @@ git commit -m "docs: 新增权限管理二期文档与表结构"
 
 ---
 
-### Task 2: `omp-module-system` 模块骨架与密码编码器
+### Task 2: `opsdeck-module-system` 模块骨架与密码编码器
 
 **Files:**
-- Modify: `omp-backend/pom.xml`（modules 增加 `omp-module-system`）
-- Create: `omp-backend/omp-module-system/pom.xml`
-- Create: `omp-backend/omp-module-system/src/main/java/com/tang/wcg/omp/system/auth/Pbkdf2Sm3PasswordEncoder.java`
-- Create: `omp-backend/omp-module-system/src/test/java/com/tang/wcg/omp/system/auth/Pbkdf2Sm3PasswordEncoderTest.java`
+- Modify: `opsdeck-backend/pom.xml`（modules 增加 `opsdeck-module-system`）
+- Create: `opsdeck-backend/opsdeck-module-system/pom.xml`
+- Create: `opsdeck-backend/opsdeck-module-system/src/main/java/com/tang/wcg/opsdeck/system/auth/Pbkdf2Sm3PasswordEncoder.java`
+- Create: `opsdeck-backend/opsdeck-module-system/src/test/java/com/tang/wcg/opsdeck/system/auth/Pbkdf2Sm3PasswordEncoderTest.java`
 
 **Interfaces:**
 - Produces: `Pbkdf2Sm3PasswordEncoder implements PasswordEncoder`；`encode(String) -> String`；`matches(CharSequence, String) -> boolean`。
@@ -126,7 +126,7 @@ class Pbkdf2Sm3PasswordEncoderTest {
 
 - [ ] **Step 2: 运行确认失败**
 
-Run: `cd omp-backend && mvn -pl omp-module-system -Dtest=Pbkdf2Sm3PasswordEncoderTest test`
+Run: `cd opsdeck-backend && mvn -pl opsdeck-module-system -Dtest=Pbkdf2Sm3PasswordEncoderTest test`
 Expected: 编译失败（类不存在）。
 
 - [ ] **Step 3: 实现**
@@ -135,13 +135,13 @@ Expected: 编译失败（类不存在）。
 
 - [ ] **Step 4: 运行确认通过**
 
-Run: `cd omp-backend && mvn -pl omp-module-system -Dtest=Pbkdf2Sm3PasswordEncoderTest test`
+Run: `cd opsdeck-backend && mvn -pl opsdeck-module-system -Dtest=Pbkdf2Sm3PasswordEncoderTest test`
 Expected: BUILD SUCCESS，3 个测试通过。
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add omp-backend/pom.xml omp-backend/omp-module-system
+git add opsdeck-backend/pom.xml opsdeck-backend/opsdeck-module-system
 git commit -m "feat: 新增权限管理模块与国密密码编码器"
 ```
 
@@ -187,13 +187,13 @@ void last_environment_cannot_be_deleted_or_disabled() {
 ```
 
 - [ ] **Step 2: 运行确认失败**
-Run: `cd omp-backend && mvn -pl omp-module-system -Dtest='DepartmentServiceTest,EnvironmentServiceTest' test`
+Run: `cd opsdeck-backend && mvn -pl opsdeck-module-system -Dtest='DepartmentServiceTest,EnvironmentServiceTest' test`
 Expected: 编译失败。
 
 - [ ] **Step 3: 实现**
 
 - `Department`、`Environment` 继承 `BaseEntity`，加 `@TableName`。
-- 删除前检查子部门、环境、用户授权、业务数据引用（业务表查询放 `DataReferenceChecker` 接口，`omp-module-system` 不直接依赖 app/server；接口由 `omp-web` 或 app 实现）。
+- 删除前检查子部门、环境、用户授权、业务数据引用（业务表查询放 `DataReferenceChecker` 接口，`opsdeck-module-system` 不直接依赖 app/server；接口由 `opsdeck-web` 或 app 实现）。
 - `subtreeIds` 用递归查询 `parent_id`，返回 Set。
 - 环境删除/禁用前检查是否最后一个环境。
 
@@ -203,7 +203,7 @@ Run: 同 Step 2。Expected: 通过。
 - [ ] **Step 5: Commit**
 
 ```bash
-git add omp-backend/omp-module-system
+git add opsdeck-backend/opsdeck-module-system
 git commit -m "feat: 实现部门与环境管理服务"
 ```
 
@@ -253,7 +253,7 @@ void role_with_users_cannot_be_deleted() {
 ```
 
 - [ ] **Step 2: 运行确认失败**
-Run: `cd omp-backend && mvn -pl omp-module-system -Dtest='UserServiceTest,RoleServiceTest,UserScopeServiceTest' test`
+Run: `cd opsdeck-backend && mvn -pl opsdeck-module-system -Dtest='UserServiceTest,RoleServiceTest,UserScopeServiceTest' test`
 Expected: 编译失败。
 
 - [ ] **Step 3: 实现**
@@ -269,7 +269,7 @@ Run: 同 Step 2。Expected: 通过。
 - [ ] **Step 5: Commit**
 
 ```bash
-git add omp-backend/omp-module-system
+git add opsdeck-backend/opsdeck-module-system
 git commit -m "feat: 实现用户、角色与授权范围管理"
 ```
 
@@ -328,13 +328,13 @@ void catalog_contains_system_menu_and_server_create() {
 ```
 
 - [ ] **Step 2: 运行确认失败**
-Run: `cd omp-backend && mvn -pl omp-module-system -Dtest='PermissionCatalogTest,AuthServiceTest,PermissionInitializerTest' test`
+Run: `cd opsdeck-backend && mvn -pl opsdeck-module-system -Dtest='PermissionCatalogTest,AuthServiceTest,PermissionInitializerTest' test`
 Expected: 编译失败。
 
 - [ ] **Step 3: 实现**
 
 - `PermissionCatalog` 按 PRD 第九/十章与 16.4 的权限码定义树；`allCodes` 递归收集 `DIR`/`MENU`/`BUTTON`。
-- `AuthService.login`：校验时间戳/随机数（`LoginAttemptService` 里用 Redis）、SM2 解密、查用户、状态、锁定、密码；单范围直接返回 principal，多范围生成 `preAuthToken`（Redis `omp:auth:pre:{token}` TTL 5 分钟）。
+- `AuthService.login`：校验时间戳/随机数（`LoginAttemptService` 里用 Redis）、SM2 解密、查用户、状态、锁定、密码；单范围直接返回 principal，多范围生成 `preAuthToken`（Redis `opsdeck:auth:pre:{token}` TTL 5 分钟）。
 - `UserPrincipal` 实现 `Serializable`，字段见 16.5。
 - `selectScope` 校验 `preAuthToken`、用户状态、`UserScopeService` 授权对，构建 principal。
 - `switchScope` 从当前 principal 取 userId，校验新授权对。
@@ -346,7 +346,7 @@ Run: 同 Step 2。Expected: 通过。
 - [ ] **Step 5: Commit**
 
 ```bash
-git add omp-backend/omp-module-system
+git add opsdeck-backend/opsdeck-module-system
 git commit -m "feat: 实现权限目录与两步登录"
 ```
 
@@ -355,8 +355,8 @@ git commit -m "feat: 实现权限目录与两步登录"
 ### Task 6: Spring Security 过滤器链与认证接口
 
 **Files:**
-- Modify: `omp-backend/omp-web/pom.xml`（security、session-data-redis、security-test）
-- Create: `omp-backend/omp-web/src/main/java/com/tang/wcg/omp/web/config/SecurityConfig.java`
+- Modify: `opsdeck-backend/opsdeck-web/pom.xml`（security、session-data-redis、security-test）
+- Create: `opsdeck-backend/opsdeck-web/src/main/java/com/tang/wcg/opsdeck/web/config/SecurityConfig.java`
 - Create: `.../web/config/RestAuthenticationEntryPoint.java`、`RestAccessDeniedHandler.java`
 - Create: `.../web/auth/AuthController.java`
 - Create: `.../web/auth/LoginRequest.java`、`SelectScopeRequest.java`、`SwitchScopeRequest.java`、`ChangePasswordRequest.java`
@@ -392,7 +392,7 @@ class AuthControllerSecurityTest {
 ```
 
 - [ ] **Step 2: 运行确认失败**
-Run: `cd omp-backend && mvn -pl omp-web -Dtest=AuthControllerSecurityTest test`
+Run: `cd opsdeck-backend && mvn -pl opsdeck-web -Dtest=AuthControllerSecurityTest test`
 Expected: 编译失败/401 断言失败。
 
 - [ ] **Step 3: 实现**
@@ -409,7 +409,7 @@ Run: 同 Step 2。Expected: 通过。
 - [ ] **Step 5: Commit**
 
 ```bash
-git add omp-backend/omp-web
+git add opsdeck-backend/opsdeck-web
 git commit -m "feat: 接入 Spring Security 会话与认证接口"
 ```
 
@@ -442,7 +442,7 @@ git commit -m "feat: 接入 Spring Security 会话与认证接口"
 ```
 
 - [ ] **Step 2: 运行确认失败**
-Run: `cd omp-backend && mvn -pl omp-web -Dtest='SystemControllerSecurityTest,PermissionAnnotationTest' test`
+Run: `cd opsdeck-backend && mvn -pl opsdeck-web -Dtest='SystemControllerSecurityTest,PermissionAnnotationTest' test`
 Expected: 403 断言失败。
 
 - [ ] **Step 3: 实现**
@@ -480,7 +480,7 @@ Run: 同 Step 2。Expected: 通过。
 - [ ] **Step 5: Commit**
 
 ```bash
-git add omp-backend/omp-web
+git add opsdeck-backend/opsdeck-web
 git commit -m "feat: 新增系统管理接口并接入接口权限"
 ```
 
@@ -490,8 +490,8 @@ git commit -m "feat: 新增系统管理接口并接入接口权限"
 
 **Files:**
 - Create: `.../system/scope/{DataScope,DataScopeService,DataScopeGuard}.java`
-- Modify: `omp-module-server` 的 `ServerService`/`ServerMapper`
-- Modify: `omp-module-app` 的 `AppService`、`AppVersionService`、`InstanceService`、`DeployService`、`ReleaseRecordService`、`DashboardService`
+- Modify: `opsdeck-module-server` 的 `ServerService`/`ServerMapper`
+- Modify: `opsdeck-module-app` 的 `AppService`、`AppVersionService`、`InstanceService`、`DeployService`、`ReleaseRecordService`、`DashboardService`
 - Test: `DataScopeServiceTest`、`DataScopeGuardTest`、`ServerDataScopeTest`、`ServiceDataScopeTest`、`DeployDataScopeTest`
 
 **Interfaces:**
@@ -533,7 +533,7 @@ void deploy_target_must_match_service_scope() {
 ```
 
 - [ ] **Step 2: 运行确认失败**
-Run: `cd omp-backend && mvn -pl omp-module-server,omp-module-app -Dtest='DataScope*Test,ServerDataScopeTest,ServiceDataScopeTest,DeployDataScopeTest' test`
+Run: `cd opsdeck-backend && mvn -pl opsdeck-module-server,opsdeck-module-app -Dtest='DataScope*Test,ServerDataScopeTest,ServiceDataScopeTest,DeployDataScopeTest' test`
 Expected: 编译失败或断言失败。
 
 - [ ] **Step 3: 实现**
@@ -547,13 +547,13 @@ Expected: 编译失败或断言失败。
 - `DashboardService`：所有统计按 scope。
 
 - [ ] **Step 4: 运行确认通过**
-Run: `cd omp-backend && mvn -pl omp-module-server,omp-module-app test`
+Run: `cd opsdeck-backend && mvn -pl opsdeck-module-server,opsdeck-module-app test`
 Expected: 通过。
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add omp-backend/omp-module-server omp-backend/omp-module-app
+git add opsdeck-backend/opsdeck-module-server opsdeck-backend/opsdeck-module-app
 git commit -m "feat: 业务数据接入部门与环境数据权限"
 ```
 
@@ -563,8 +563,8 @@ git commit -m "feat: 业务数据接入部门与环境数据权限"
 
 **Files:**
 - Create: `.../system/audit/{AuditLog,AuditLogMapper,AuditLogService,AuditLogQueue,SensitiveDataMasker}.java`
-- Create: `omp-backend/omp-web/src/main/java/com/tang/wcg/omp/web/config/AuditLogFilter.java`
-- Create: `omp-backend/omp-web/src/main/java/com/tang/wcg/omp/web/config/AuditCodeAdvice.java`
+- Create: `opsdeck-backend/opsdeck-web/src/main/java/com/tang/wcg/opsdeck/web/config/AuditLogFilter.java`
+- Create: `opsdeck-backend/opsdeck-web/src/main/java/com/tang/wcg/opsdeck/web/config/AuditCodeAdvice.java`
 - Test: `SensitiveDataMaskerTest`、`AuditLogQueueTest`、`AuditLogFilterTest`
 
 **Interfaces:**
@@ -600,7 +600,7 @@ void filter_skips_agent_and_ping() {
 ```
 
 - [ ] **Step 2: 运行确认失败**
-Run: `cd omp-backend && mvn -pl omp-module-system,omp-web -Dtest='SensitiveDataMaskerTest,AuditLogQueueTest,AuditLogFilterTest' test`
+Run: `cd opsdeck-backend && mvn -pl opsdeck-module-system,opsdeck-web -Dtest='SensitiveDataMaskerTest,AuditLogQueueTest,AuditLogFilterTest' test`
 Expected: 编译失败。
 
 - [ ] **Step 3: 实现**
@@ -617,7 +617,7 @@ Run: 同 Step 2。Expected: 通过。
 - [ ] **Step 5: Commit**
 
 ```bash
-git add omp-backend/omp-module-system omp-backend/omp-web
+git add opsdeck-backend/opsdeck-module-system opsdeck-backend/opsdeck-web
 git commit -m "feat: 实现全请求操作台账"
 ```
 
@@ -626,13 +626,13 @@ git commit -m "feat: 实现全请求操作台账"
 ### Task 10: 前端登录、守卫与系统管理页面
 
 **Files:**
-- Modify: `omp-ui/package.json`（`sm-crypto`）
-- Create: `omp-ui/src/store/auth.js`
-- Create: `omp-ui/src/api/auth.js`、`omp-ui/src/api/system.js`
-- Create: `omp-ui/src/views/login/LoginView.vue`
-- Create: `omp-ui/src/views/system/{UserView,RoleView,PermissionView,DepartmentView,EnvironmentView,AuditView}.vue`
-- Create: `omp-ui/src/directives/permission.js`
-- Modify: `omp-ui/src/router/index.js`、`omp-ui/src/main.js`、`omp-ui/src/layouts/MainLayout.vue`、`omp-ui/src/api/request.js`
+- Modify: `opsdeck-ui/package.json`（`sm-crypto`）
+- Create: `opsdeck-ui/src/store/auth.js`
+- Create: `opsdeck-ui/src/api/auth.js`、`opsdeck-ui/src/api/system.js`
+- Create: `opsdeck-ui/src/views/login/LoginView.vue`
+- Create: `opsdeck-ui/src/views/system/{UserView,RoleView,PermissionView,DepartmentView,EnvironmentView,AuditView}.vue`
+- Create: `opsdeck-ui/src/directives/permission.js`
+- Modify: `opsdeck-ui/src/router/index.js`、`opsdeck-ui/src/main.js`、`opsdeck-ui/src/layouts/MainLayout.vue`、`opsdeck-ui/src/api/request.js`
 
 **Interfaces:**
 - `useAuthStore`：`user`、`currentScope`、`scopes`、`permissions`、`menus`、`login`、`selectScope`、`switchScope`、`logout`、`hasPerm`。
@@ -641,7 +641,7 @@ git commit -m "feat: 实现全请求操作台账"
 
 - [ ] **Step 1: 安装依赖并写页面骨架**
 
-Run: `cd omp-ui && npm install sm-crypto`
+Run: `cd opsdeck-ui && npm install sm-crypto`
 Expected: `package-lock.json` 更新。
 
 - [ ] **Step 2: 实现登录页与 store**
@@ -658,13 +658,13 @@ Expected: `package-lock.json` 更新。
 
 - [ ] **Step 5: 构建验证**
 
-Run: `cd omp-ui && npm run build`
+Run: `cd opsdeck-ui && npm run build`
 Expected: 构建成功，无编译错误。
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add omp-ui
+git add opsdeck-ui
 git commit -m "feat: 新增权限管理前端页面与路由守卫"
 ```
 
@@ -675,13 +675,13 @@ git commit -m "feat: 新增权限管理前端页面与路由守卫"
 **Files:**
 - Create: `.../system/auth/AdminBootstrap.java`
 - Create: `.../system/permission/PermissionInitializer.java`（Task 5 已有，补 admin 初始化）
-- Modify: `omp-web/src/main/resources/application.yml`（会话、SM2 测试密钥、台账）
+- Modify: `opsdeck-web/src/main/resources/application.yml`（会话、SM2 测试密钥、台账）
 - Create: `docs/03-数据库/sql/upgrade/20261211-01-permission-management-rollback.sql`
 - Test: `AdminBootstrapTest`、`PermissionInitializerTest`
 
 **Interfaces:**
-- `AdminBootstrap.run()`：无用户时创建 `admin`，密码取 `omp.auth.bootstrap-password` 或随机打印；绑定 `SUPER_ADMIN` 与 `(1,1)`。
-- 配置项：`omp.auth.session.idle-timeout`、`absolute-timeout`、`max-sessions`、`login.max-failures`、`lock-minutes`、`bootstrap-password`、`omp.crypto.sm2-*`、`omp.audit.retain-days`。
+- `AdminBootstrap.run()`：无用户时创建 `admin`，密码取 `opsdeck.auth.bootstrap-password` 或随机打印；绑定 `SUPER_ADMIN` 与 `(1,1)`。
+- 配置项：`opsdeck.auth.session.idle-timeout`、`absolute-timeout`、`max-sessions`、`login.max-failures`、`lock-minutes`、`bootstrap-password`、`opsdeck.crypto.sm2-*`、`opsdeck.audit.retain-days`。
 
 - [ ] **Step 1: 写失败测试**
 
@@ -697,7 +697,7 @@ void bootstraps_admin_when_no_user_exists() {
 ```
 
 - [ ] **Step 2: 运行确认失败**
-Run: `cd omp-backend && mvn -pl omp-module-system -Dtest=AdminBootstrapTest test`
+Run: `cd opsdeck-backend && mvn -pl opsdeck-module-system -Dtest=AdminBootstrapTest test`
 Expected: 编译失败。
 
 - [ ] **Step 3: 实现**
@@ -710,9 +710,9 @@ Expected: 编译失败。
 
 Run:
 ```bash
-cd omp-backend && mvn -q -DskipTests package
-java -jar omp-web/target/omp-web.jar > /tmp/omp-auth.log 2>&1 &
-cd ../omp-ui && npm run dev > /tmp/omp-ui-auth.log 2>&1 &
+cd opsdeck-backend && mvn -q -DskipTests package
+java -jar opsdeck-web/target/opsdeck-web.jar > /tmp/omp-auth.log 2>&1 &
+cd ../opsdeck-ui && npm run dev > /tmp/opsdeck-ui-auth.log 2>&1 &
 ```
 Expected:
 - 未登录 `curl http://127.0.0.1:8080/api/server/page` 返回 401。
@@ -726,6 +726,6 @@ Expected:
 - [ ] **Step 5: Commit**
 
 ```bash
-git add omp-backend omp-ui docs/03-数据库/sql/upgrade/20261211-01-permission-management-rollback.sql
+git add opsdeck-backend opsdeck-ui docs/03-数据库/sql/upgrade/20261211-01-permission-management-rollback.sql
 git commit -m "feat: 完成权限管理初始化与迁移验证"
 ```

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.tang.wcg</groupId>
+        <artifactId>opsdeck-backend</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>opsdeck-module-server</artifactId>
+    <name>opsdeck-module-server</name>
+    <description>服务器功能模块：服务器管理、远程执行通道、JDK、指标、Agent 接入。只到 Service 层，不提供 Controller</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.tang.wcg</groupId>
+            <artifactId>opsdeck-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tang.wcg</groupId>
+            <artifactId>opsdeck-module-system</artifactId>
+        </dependency>
+
+        <!-- SSH 客户端与 SFTP -->
+        <dependency>
+            <groupId>org.apache.sshd</groupId>
+            <artifactId>sshd-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.sshd</groupId>
+            <artifactId>sshd-sftp</artifactId>
+        </dependency>
+    </dependencies>
+</project>
