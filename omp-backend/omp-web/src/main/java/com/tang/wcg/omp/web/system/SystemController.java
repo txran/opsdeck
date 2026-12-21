@@ -1,6 +1,7 @@
 package com.tang.wcg.omp.web.system;
 
 import com.tang.wcg.omp.common.result.Result;
+import com.tang.wcg.omp.common.util.RedisUtil;
 import com.tang.wcg.omp.common.util.Sm2Util;
 import com.tang.wcg.omp.common.work.WorkDirs;
 import com.tang.wcg.omp.system.config.SysConfigItem;
@@ -8,7 +9,6 @@ import com.tang.wcg.omp.system.config.SysConfigService;
 import com.tang.wcg.omp.system.config.SysConfigVO;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,7 +36,7 @@ public class SystemController {
     public static final String APP_VERSION = "1.0.0-SNAPSHOT";
 
     private final JdbcTemplate jdbcTemplate;
-    private final StringRedisTemplate redisTemplate;
+    private final RedisUtil redisUtil;
     private final WorkDirs workDirs;
     private final SysConfigService sysConfigService;
 
@@ -116,7 +116,7 @@ public class SystemController {
 
     private String probeRedis() {
         try {
-            String pong = redisTemplate.getConnectionFactory().getConnection().ping();
+            String pong = redisUtil.ping();
             return "OK (" + pong + ")";
         } catch (Exception e) {
             return "FAIL (" + e.getClass().getSimpleName() + ")";

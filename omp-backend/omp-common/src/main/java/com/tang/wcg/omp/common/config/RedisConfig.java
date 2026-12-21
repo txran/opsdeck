@@ -14,7 +14,7 @@ import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSeriali
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
 /**
- * Redis 配置。StringRedisTemplate 由 Spring Boot 自动提供，用于注册码、幂等锁、心跳这类简单键值；
+ * Redis 配置。StringRedisTemplate 由 Spring Boot 自动提供，业务代码统一通过 RedisUtil 操作；
  * 下面的 redisTemplate 用于缓存对象（列表页最新指标、看板统计）。
  */
 @Configuration

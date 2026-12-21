@@ -1,11 +1,10 @@
 package com.tang.wcg.omp.server.metric;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tang.wcg.omp.common.util.RedisUtil;
 import com.tang.wcg.omp.system.config.SysConfigService;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.RedisConnectionFailureException;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.ValueOperations;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -34,11 +33,8 @@ class MetricRedisFallbackTest {
         row.setCollectTime(LocalDateTime.now().withNano(0));
         when(metricMapper.selectList(any())).thenReturn(List.of(row));
 
-        StringRedisTemplate redis = mock(StringRedisTemplate.class);
-        @SuppressWarnings("unchecked")
-        ValueOperations<String, String> ops = mock(ValueOperations.class);
-        when(redis.opsForValue()).thenReturn(ops);
-        when(ops.get(anyString())).thenThrow(new RedisConnectionFailureException("redis down"));
+        RedisUtil redis = mock(RedisUtil.class);
+        when(redis.get(anyString())).thenThrow(new RedisConnectionFailureException("redis down"));
 
         MetricService service = new MetricService(metricMapper, mock(ServerMetricHourlyMapper.class),
                 mock(SysConfigService.class), redis, new ObjectMapper().findAndRegisterModules());

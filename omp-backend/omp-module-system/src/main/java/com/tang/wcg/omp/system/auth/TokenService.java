@@ -1,10 +1,10 @@
 package com.tang.wcg.omp.system.auth;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tang.wcg.omp.common.util.RedisUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -28,7 +28,7 @@ public class TokenService {
     private static final String USER_SHORT_INDEX_PREFIX = "omp:token:short:user:";
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    private final StringRedisTemplate redis;
+    private final RedisUtil redis;
 
     @Value("${omp.auth.token.long-minutes:720}")
     private long longMinutes;
@@ -46,7 +46,7 @@ public class TokenService {
 
     public String issueLong(Long userId) {
         String token = randomToken();
-        redis.opsForValue().set(LONG_PREFIX + token, String.valueOf(userId), longTtl());
+        redis.set(LONG_PREFIX + token, String.valueOf(userId), longTtl());
         return token;
     }
 
@@ -56,7 +56,7 @@ public class TokenService {
             return null;
         }
         String key = LONG_PREFIX + token;
-        String value = redis.opsForValue().get(key);
+        String value = redis.get(key);
         if (value == null) {
             return null;
         }
@@ -80,12 +80,12 @@ public class TokenService {
         String token = randomToken();
         String key = SHORT_PREFIX + token;
         try {
-            redis.opsForValue().set(key, MAPPER.writeValueAsString(ShortTokenData.from(principal)), shortTtl());
+            redis.set(key, MAPPER.writeValueAsString(ShortTokenData.from(principal)), shortTtl());
         } catch (Exception e) {
             throw new IllegalStateException("序列化短令牌失败", e);
         }
         String indexKey = userShortIndex(principal.getUsername());
-        redis.opsForSet().add(indexKey, token);
+        redis.addToSet(indexKey, token);
         redis.expire(indexKey, longTtl());
         return token;
     }
@@ -96,7 +96,7 @@ public class TokenService {
             return null;
         }
         String key = SHORT_PREFIX + token;
-        String value = redis.opsForValue().get(key);
+        String value = redis.get(key);
         if (value == null) {
             return null;
         }
@@ -116,11 +116,11 @@ public class TokenService {
             return;
         }
         String key = SHORT_PREFIX + token;
-        String value = redis.opsForValue().get(key);
+        String value = redis.get(key);
         if (value != null) {
             try {
                 ShortTokenData data = MAPPER.readValue(value, ShortTokenData.class);
-                redis.opsForSet().remove(userShortIndex(data.username()), token);
+                redis.removeFromSet(userShortIndex(data.username()), token);
             } catch (Exception ignored) {
                 // 值已损坏时直接删 key
             }
@@ -141,7 +141,7 @@ public class TokenService {
             return;
         }
         String indexKey = userShortIndex(username);
-        Set<String> tokens = redis.opsForSet().members(indexKey);
+        Set<String> tokens = redis.members(indexKey);
         if (tokens != null) {
             tokens.forEach(token -> redis.delete(SHORT_PREFIX + token));
         }

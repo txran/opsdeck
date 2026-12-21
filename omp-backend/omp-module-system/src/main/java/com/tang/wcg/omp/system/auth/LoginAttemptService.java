@@ -1,9 +1,9 @@
 package com.tang.wcg.omp.system.auth;
 
+import com.tang.wcg.omp.common.util.RedisUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -20,7 +20,7 @@ public class LoginAttemptService {
 
     private static final String KEY_PREFIX = "omp:auth:fail:";
 
-    private final StringRedisTemplate redis;
+    private final RedisUtil redis;
 
     @Value("${omp.auth.login.max-failures:5}")
     private long maxFailures;
@@ -29,7 +29,7 @@ public class LoginAttemptService {
     private long lockMinutes;
 
     public boolean isLocked(String username, String clientIp) {
-        String value = redis.opsForValue().get(key(username, clientIp));
+        String value = redis.get(key(username, clientIp));
         if (value == null) {
             return false;
         }
@@ -43,7 +43,7 @@ public class LoginAttemptService {
 
     public void onFailure(String username, String clientIp) {
         String key = key(username, clientIp);
-        Long count = redis.opsForValue().increment(key);
+        Long count = redis.increment(key);
         if (count != null) {
             // 每次失败刷新 TTL，锁定窗口从最后一次失败起算
             redis.expire(key, Duration.ofMinutes(lockMinutes));

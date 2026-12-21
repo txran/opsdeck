@@ -1,6 +1,7 @@
 package com.tang.wcg.omp.system.auth;
 
 import com.tang.wcg.omp.common.exception.BizException;
+import com.tang.wcg.omp.common.util.RedisUtil;
 import com.tang.wcg.omp.system.EnabledStatus;
 import com.tang.wcg.omp.system.SystemErrorCode;
 import com.tang.wcg.omp.system.dept.Department;
@@ -18,8 +19,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Duration;
@@ -34,7 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -53,7 +51,7 @@ class AuthServiceTest {
     @Mock
     private LoginAttemptService loginAttemptService;
     @Mock
-    private StringRedisTemplate redis;
+    private RedisUtil redis;
 
     private AuthService authService;
     private PasswordEncoder encoder;
@@ -64,9 +62,7 @@ class AuthServiceTest {
         authService = new AuthService(userService, userScopeService, environmentService,
                 departmentService, permissionService, encoder,
                 loginAttemptService, redis);
-        ValueOperations<String, String> valueOps = mock(ValueOperations.class);
-        lenient().when(redis.opsForValue()).thenReturn(valueOps);
-        lenient().when(valueOps.setIfAbsent(anyString(), anyString(), any(Duration.class))).thenReturn(true);
+        lenient().when(redis.setIfAbsent(anyString(), anyString(), any(Duration.class))).thenReturn(true);
     }
 
     @Test

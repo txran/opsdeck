@@ -2,11 +2,11 @@ package com.tang.wcg.omp.server.metric;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tang.wcg.omp.common.util.RedisUtil;
 import com.tang.wcg.omp.system.config.SysConfigKeys;
 import com.tang.wcg.omp.system.config.SysConfigService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -36,7 +36,7 @@ public class MetricService {
     private final ServerMetricMapper metricMapper;
     private final ServerMetricHourlyMapper hourlyMapper;
     private final SysConfigService sysConfigService;
-    private final StringRedisTemplate redis;
+    private final RedisUtil redis;
     private final ObjectMapper objectMapper;
 
     /** 写入一条原始指标，SSH 与 Agent 共用 */
@@ -80,7 +80,7 @@ public class MetricService {
         List<Long> missing = new ArrayList<>();
         try {
             for (Long serverId : serverIds) {
-                String json = redis.opsForValue().get(LATEST_KEY_PREFIX + serverId);
+                String json = redis.get(LATEST_KEY_PREFIX + serverId);
                 MetricLatest latest = parseLatest(json);
                 if (latest != null) {
                     result.put(serverId, latest);
@@ -205,7 +205,7 @@ public class MetricService {
 
     private void cacheLatest(Long serverId, MetricLatest latest) {
         try {
-            redis.opsForValue().set(LATEST_KEY_PREFIX + serverId,
+            redis.set(LATEST_KEY_PREFIX + serverId,
                     objectMapper.writeValueAsString(latest), LATEST_TTL);
         } catch (Exception e) {
             log.warn("写入最新指标缓存失败 serverId={}：{}", serverId, e.getMessage());

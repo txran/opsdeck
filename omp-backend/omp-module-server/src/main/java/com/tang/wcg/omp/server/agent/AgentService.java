@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tang.wcg.omp.common.config.OmpProperties;
 import com.tang.wcg.omp.common.exception.BizException;
 import com.tang.wcg.omp.common.util.CryptoUtil;
+import com.tang.wcg.omp.common.util.RedisUtil;
 import com.tang.wcg.omp.common.util.Sm3Util;
 import com.tang.wcg.omp.server.manage.AccessType;
 import com.tang.wcg.omp.server.manage.OnlineStatus;
@@ -16,16 +17,15 @@ import com.tang.wcg.omp.system.scope.DataScope;
 import com.tang.wcg.omp.system.scope.DataScopeService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 /**
@@ -53,14 +53,14 @@ public class AgentService {
     private static final Pattern HOST_PATTERN = Pattern.compile("[A-Za-z0-9._:%\\-\\[\\]]{1,255}");
 
     private final ServerMapper serverMapper;
-    private final StringRedisTemplate redis;
+    private final RedisUtil redis;
     private final OmpProperties properties;
     private final AgentHttpClient agentHttpClient;
     private final ApplicationEventPublisher eventPublisher;
     private final DataScopeService dataScopeService;
 
     public AgentService(ServerMapper serverMapper,
-                        StringRedisTemplate redis,
+                        RedisUtil redis,
                         OmpProperties properties,
                         AgentHttpClient agentHttpClient,
                         ApplicationEventPublisher eventPublisher,
@@ -77,9 +77,9 @@ public class AgentService {
     public String createRegisterCode() {
         DataScope scope = dataScopeService.current();
         String code = randomCode(12);
-        redis.opsForValue().set(registerKey(code),
+        redis.set(registerKey(code),
                 scope.departmentId() + ":" + scope.environmentId(),
-                properties.getAgent().getRegisterCodeTtlHours(), TimeUnit.HOURS);
+                Duration.ofHours(properties.getAgent().getRegisterCodeTtlHours()));
         return code;
     }
 

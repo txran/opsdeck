@@ -1,6 +1,7 @@
 package com.tang.wcg.omp.system.auth;
 
 import com.tang.wcg.omp.common.exception.BizException;
+import com.tang.wcg.omp.common.util.RedisUtil;
 import com.tang.wcg.omp.common.util.Sm2Util;
 import com.tang.wcg.omp.system.EnabledStatus;
 import com.tang.wcg.omp.system.SystemErrorCode;
@@ -15,7 +16,6 @@ import com.tang.wcg.omp.system.scope.UserScopeService;
 import com.tang.wcg.omp.system.user.User;
 import com.tang.wcg.omp.system.user.UserService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -49,7 +49,7 @@ public class AuthService {
     private final PermissionService permissionService;
     private final PasswordEncoder passwordEncoder;
     private final LoginAttemptService loginAttemptService;
-    private final StringRedisTemplate redis;
+    private final RedisUtil redis;
 
     public LoginResult login(LoginRequest request, String clientIp) {
         String username = request.username().trim();
@@ -57,9 +57,8 @@ public class AuthService {
                 || Math.abs(System.currentTimeMillis() - request.timestamp()) > CLOCK_SKEW_MILLIS) {
             throw BizException.paramError("请求已过期，请刷新页面重试");
         }
-        Boolean fresh = redis.opsForValue().setIfAbsent(NONCE_PREFIX + request.nonce(), "1",
-                Duration.ofMinutes(5));
-        if (!Boolean.TRUE.equals(fresh)) {
+        boolean fresh = redis.setIfAbsent(NONCE_PREFIX + request.nonce(), "1", Duration.ofMinutes(5));
+        if (!fresh) {
             throw BizException.paramError("请求已处理，请勿重复提交");
         }
         if (loginAttemptService.isLocked(username, clientIp)) {
