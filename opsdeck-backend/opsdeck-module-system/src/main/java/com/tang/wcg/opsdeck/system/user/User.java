@@ -9,11 +9,11 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 /**
- * 用户（表 omp_user）。密码只存 PBKDF2-HMAC-SM3 摘要。
+ * 用户（表 opsdeck_user）。密码只存 PBKDF2-HMAC-SM3 摘要。
  */
 @Getter
 @Setter
-@TableName("omp_user")
+@TableName("opsdeck_user")
 public class User extends BaseEntity {
 
     private String username;

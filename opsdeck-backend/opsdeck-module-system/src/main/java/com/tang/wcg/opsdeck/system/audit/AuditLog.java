@@ -11,11 +11,11 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 /**
- * 操作台账（表 omp_audit_log）。追加型，不更新、不逻辑删除，按 90 天物理清理。
+ * 操作台账（表 opsdeck_audit_log）。追加型，不更新、不逻辑删除，按 90 天物理清理。
  */
 @Getter
 @Setter
-@TableName("omp_audit_log")
+@TableName("opsdeck_audit_log")
 public class AuditLog {
 
     @JsonSerialize(using = ToStringSerializer.class)

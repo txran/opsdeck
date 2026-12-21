@@ -6,11 +6,11 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * 用户角色关系（表 omp_user_role）。
+ * 用户角色关系（表 opsdeck_user_role）。
  */
 @Getter
 @Setter
-@TableName("omp_user_role")
+@TableName("opsdeck_user_role")
 public class UserRole extends BaseEntity {
 
     private Long userId;

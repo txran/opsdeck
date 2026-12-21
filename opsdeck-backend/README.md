@@ -75,7 +75,7 @@ java -jar opsdeck-web/target/opsdeck-web.jar
 
 | 变量 | 说明 | 默认 |
 |---|---|---|
-| `OPSDECK_DB_URL` | JDBC 地址 | `jdbc:mysql://192.168.5.200:18306/omp?...` |
+| `OPSDECK_DB_URL` | JDBC 地址 | `jdbc:mysql://192.168.5.200:18306/opsdeck?...` |
 | `OPSDECK_DB_USER` / `OPSDECK_DB_PASSWORD` | 数据库账号 | 内网测试账号（见 `application.yml`） |
 | `OPSDECK_REDIS_HOST` / `OPSDECK_REDIS_PORT` / `OPSDECK_REDIS_PASSWORD` | Redis | `192.168.5.200` / `18379` / 内网测试口令 |
 | `OPSDECK_CRYPTO_KEY` | 主密钥，≥16 字符，经 SM3 派生 SM4 密钥 | 内置测试密钥 |
@@ -115,7 +115,7 @@ java -jar opsdeck-web/target/opsdeck-web.jar
 
 启动日志里会打出三类定时任务的注册情况，可用于确认装配正确：
 
-- 指标采集与小时聚合（分钟级 / 小时级），间隔从 `omp_sys_config` 读取
+- 指标采集与小时聚合（分钟级 / 小时级），间隔从 `opsdeck_sys_config` 读取
 - 实例状态巡检（判定 `ABNORMAL_EXIT`）
 - Agent 探活（连续失败达阈值置失联，不再依赖心跳上报）
 

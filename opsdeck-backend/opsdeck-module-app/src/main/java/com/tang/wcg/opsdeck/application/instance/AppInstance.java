@@ -10,13 +10,13 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 /**
- * 服务实例（表 omp_app_instance）。一行对应「一个服务在某台服务器上的某个端口」。
+ * 服务实例（表 opsdeck_app_instance）。一行对应「一个服务在某台服务器上的某个端口」。
  * <p>
  * 实例的 JDK、启动命令与参数随实例保存，之后的启动、重启、回滚都沿用该实例自己的配置（PRD FR-09）。
  */
 @Getter
 @Setter
-@TableName("omp_service_instance")
+@TableName("opsdeck_service_instance")
 public class AppInstance extends BaseEntity {
 
     /** 归属部门（冗余自服务器） */

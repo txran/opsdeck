@@ -24,10 +24,6 @@ public final class AgentConfig {
 
     public static final int DEFAULT_PORT = 9781;
 
-    private static final String PREFIX = "opsdeck.agent.";
-    /** 兼容旧安装机上的 agent.properties，新安装统一写 opsdeck.agent.* */
-    private static final String LEGACY_PREFIX = "omp.agent.";
-
     private final String server;
     private final String code;
     private final int port;
@@ -50,21 +46,21 @@ public final class AgentConfig {
         try (InputStream in = Files.newInputStream(file)) {
             props.load(in);
         }
-        String server = trimTrailingSlash(property(props, "server"));
-        String code = property(props, "code", "");
-        int port = parseInt(property(props, "port"), DEFAULT_PORT);
+        String server = trimTrailingSlash(props.getProperty("opsdeck.agent.server"));
+        String code = props.getProperty("opsdeck.agent.code", "");
+        int port = parseInt(props.getProperty("opsdeck.agent.port"), DEFAULT_PORT);
         if (port < 1 || port > 65535) {
             throw new IllegalArgumentException("opsdeck.agent.port 必须在 1~65535 之间：" + port);
         }
-        String workDir = property(props, "workDir", ".work");
+        String workDir = props.getProperty("opsdeck.agent.workDir", ".work");
         if (server == null || server.isBlank()) {
             throw new IllegalArgumentException("缺少配置 opsdeck.agent.server");
         }
         Path work = Path.of(workDir).toAbsolutePath().normalize();
         Files.createDirectories(work);
         return new AgentConfig(server, code, port,
-                splitList(property(props, "allowIps")),
-                splitList(property(props, "allowRoots")),
+                splitList(props.getProperty("opsdeck.agent.allowIps")),
+                splitList(props.getProperty("opsdeck.agent.allowRoots")),
                 work);
     }
 
@@ -94,16 +90,6 @@ public final class AgentConfig {
 
     public Path stateFile() {
         return workDir.resolve("agent.state");
-    }
-
-    private static String property(Properties props, String name) {
-        String value = props.getProperty(PREFIX + name);
-        return value != null ? value : props.getProperty(LEGACY_PREFIX + name);
-    }
-
-    private static String property(Properties props, String name, String fallback) {
-        String value = property(props, name);
-        return value != null ? value : fallback;
     }
 
     private static int parseInt(String value, int fallback) {

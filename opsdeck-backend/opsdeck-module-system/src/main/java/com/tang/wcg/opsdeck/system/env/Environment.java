@@ -7,11 +7,11 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * 环境（表 omp_environment）。归属一个部门；父部门可选择子树内环境。
+ * 环境（表 opsdeck_environment）。归属一个部门；父部门可选择子树内环境。
  */
 @Getter
 @Setter
-@TableName("omp_environment")
+@TableName("opsdeck_environment")
 public class Environment extends BaseEntity {
 
     private Long departmentId;

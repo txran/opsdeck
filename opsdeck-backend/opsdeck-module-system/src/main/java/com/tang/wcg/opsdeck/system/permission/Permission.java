@@ -6,11 +6,11 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * 权限（表 omp_permission）。代码定义、启动同步；页面只允许改显示名称/排序/图标。
+ * 权限（表 opsdeck_permission）。代码定义、启动同步；页面只允许改显示名称/排序/图标。
  */
 @Getter
 @Setter
-@TableName("omp_permission")
+@TableName("opsdeck_permission")
 public class Permission extends BaseEntity {
 
     private Long parentId;

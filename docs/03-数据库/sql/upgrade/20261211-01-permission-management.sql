@@ -4,8 +4,8 @@
 -- 目标版本：v1.4.0
 --
 -- 变更内容：
---   1. 新增 9 张表：omp_department、omp_environment、omp_user、omp_role、
---      omp_permission、omp_user_role、omp_user_scope、omp_role_permission、omp_audit_log
+--   1. 新增 9 张表：opsdeck_department、opsdeck_environment、opsdeck_user、opsdeck_role、
+--      opsdeck_permission、opsdeck_user_role、opsdeck_user_scope、opsdeck_role_permission、opsdeck_audit_log
 --   2. 六张业务主表增加 department_id、environment_id，存量回填总部(1)/dev(1)
 --   3. uk_server_name 改为 (server_name, department_id, environment_id, deleted)
 --   4. uk_service_code 改为 (service_code, department_id, environment_id, deleted)
@@ -16,11 +16,11 @@
 --       docs/01-需求/微服务运维管理平台二期PRD-权限管理.md
 --       docs/adr/0001-department-owned-environment-and-single-scope.md
 --
--- 执行前：mysqldump 备份 omp 库；应用先停止。
+-- 执行前：mysqldump 备份 opsdeck 库；应用先停止。
 -- 幂等：逐列/逐索引查 information_schema 后再执行。
 -- ----------------------------------------------------------------------------
 
-USE `omp`;
+USE `opsdeck`;
 
 SET NAMES utf8mb4;
 
@@ -28,7 +28,7 @@ SET NAMES utf8mb4;
 -- 1. 新建权限管理表
 -- ---------------------------------------------------------------------------
 
-CREATE TABLE IF NOT EXISTS omp_department (
+CREATE TABLE IF NOT EXISTS opsdeck_department (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     parent_id            BIGINT        NULL COMMENT '父部门ID, 顶级为NULL',
     dept_code            VARCHAR(64)   NOT NULL COMMENT '部门编码, 创建后不可改',
@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS omp_department (
     KEY idx_parent (parent_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '部门';
 
-CREATE TABLE IF NOT EXISTS omp_environment (
+CREATE TABLE IF NOT EXISTS opsdeck_environment (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     department_id        BIGINT        NOT NULL COMMENT '归属部门',
     env_code             VARCHAR(64)   NOT NULL COMMENT '环境编码, 部门内唯一',
@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS omp_environment (
     KEY idx_department (department_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '环境';
 
-CREATE TABLE IF NOT EXISTS omp_user (
+CREATE TABLE IF NOT EXISTS opsdeck_user (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     username             VARCHAR(64)   NOT NULL COMMENT '登录名, 全局唯一',
     display_name         VARCHAR(128)  NOT NULL COMMENT '姓名/展示名',
@@ -76,7 +76,7 @@ CREATE TABLE IF NOT EXISTS omp_user (
     KEY idx_status (status)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '用户';
 
-CREATE TABLE IF NOT EXISTS omp_role (
+CREATE TABLE IF NOT EXISTS opsdeck_role (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     role_code            VARCHAR(64)   NOT NULL COMMENT '角色编码, 创建后不可改',
     role_name            VARCHAR(128)  NOT NULL COMMENT '角色名称',
@@ -92,7 +92,7 @@ CREATE TABLE IF NOT EXISTS omp_role (
     UNIQUE KEY uk_role_name (role_name, deleted)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '角色';
 
-CREATE TABLE IF NOT EXISTS omp_permission (
+CREATE TABLE IF NOT EXISTS opsdeck_permission (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     parent_id            BIGINT        NULL COMMENT '父节点, 顶级为NULL',
     perm_code            VARCHAR(128)  NOT NULL COMMENT '权限码, 全局唯一',
@@ -112,7 +112,7 @@ CREATE TABLE IF NOT EXISTS omp_permission (
     KEY idx_parent (parent_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '权限';
 
-CREATE TABLE IF NOT EXISTS omp_user_role (
+CREATE TABLE IF NOT EXISTS opsdeck_user_role (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     user_id              BIGINT        NOT NULL COMMENT '用户ID',
     role_id              BIGINT        NOT NULL COMMENT '角色ID',
@@ -124,7 +124,7 @@ CREATE TABLE IF NOT EXISTS omp_user_role (
     KEY idx_role (role_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '用户角色';
 
-CREATE TABLE IF NOT EXISTS omp_user_scope (
+CREATE TABLE IF NOT EXISTS opsdeck_user_scope (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     user_id              BIGINT        NOT NULL COMMENT '用户ID',
     department_id        BIGINT        NOT NULL COMMENT '部门ID',
@@ -138,7 +138,7 @@ CREATE TABLE IF NOT EXISTS omp_user_scope (
     KEY idx_dept_env (department_id, environment_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '用户授权范围';
 
-CREATE TABLE IF NOT EXISTS omp_role_permission (
+CREATE TABLE IF NOT EXISTS opsdeck_role_permission (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     role_id              BIGINT        NOT NULL COMMENT '角色ID',
     permission_id        BIGINT        NOT NULL COMMENT '权限ID',
@@ -150,7 +150,7 @@ CREATE TABLE IF NOT EXISTS omp_role_permission (
     KEY idx_permission (permission_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '角色权限';
 
-CREATE TABLE IF NOT EXISTS omp_audit_log (
+CREATE TABLE IF NOT EXISTS opsdeck_audit_log (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     trace_id             VARCHAR(64)   NOT NULL COMMENT '链路ID',
     user_id              BIGINT        NULL COMMENT '用户ID, 登录失败等可为空',
@@ -183,17 +183,17 @@ CREATE TABLE IF NOT EXISTS omp_audit_log (
 -- 2. 初始部门、环境、内置角色
 -- ---------------------------------------------------------------------------
 
-INSERT IGNORE INTO omp_department
+INSERT IGNORE INTO opsdeck_department
     (id, parent_id, dept_code, dept_name, sort, status)
 VALUES
     (1, NULL, 'HQ', '总部', 0, 'ENABLED');
 
-INSERT IGNORE INTO omp_environment
+INSERT IGNORE INTO opsdeck_environment
     (id, department_id, env_code, env_name, sort, status)
 VALUES
     (1, 1, 'dev', 'dev', 0, 'ENABLED');
 
-INSERT IGNORE INTO omp_role
+INSERT IGNORE INTO opsdeck_role
     (id, role_code, role_name, role_desc, built_in, sort, status)
 VALUES
     (1, 'SUPER_ADMIN', '超级管理员', '内置角色, 拥有全部权限', 1, 0, 'ENABLED');
@@ -202,151 +202,151 @@ VALUES
 -- 3. 六张业务主表增加归属列（先 NULL，回填后改 NOT NULL）
 -- ---------------------------------------------------------------------------
 
--- omp_server
+-- opsdeck_server
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_server' AND column_name = 'department_id');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_server' AND column_name = 'department_id');
 SET @s := IF(@c = 0,
-    'ALTER TABLE `omp_server` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门'' AFTER `id`',
+    'ALTER TABLE `opsdeck_server` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门'' AFTER `id`',
     'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_server' AND column_name = 'environment_id');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_server' AND column_name = 'environment_id');
 SET @s := IF(@c = 0,
-    'ALTER TABLE `omp_server` ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境'' AFTER `department_id`',
-    'DO 0');
-PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
-
--- omp_services
-SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_services' AND column_name = 'department_id');
-SET @s := IF(@c = 0,
-    'ALTER TABLE `omp_services` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门'' AFTER `id`',
-    'DO 0');
-PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
-SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_services' AND column_name = 'environment_id');
-SET @s := IF(@c = 0,
-    'ALTER TABLE `omp_services` ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境'' AFTER `department_id`',
+    'ALTER TABLE `opsdeck_server` ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境'' AFTER `department_id`',
     'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
--- omp_service_version
+-- opsdeck_services
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_service_version' AND column_name = 'department_id');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_services' AND column_name = 'department_id');
 SET @s := IF(@c = 0,
-    'ALTER TABLE `omp_service_version` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门(冗余自服务)'' AFTER `id`',
+    'ALTER TABLE `opsdeck_services` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门'' AFTER `id`',
     'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_service_version' AND column_name = 'environment_id');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_services' AND column_name = 'environment_id');
 SET @s := IF(@c = 0,
-    'ALTER TABLE `omp_service_version` ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境(冗余自服务)'' AFTER `department_id`',
-    'DO 0');
-PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
-
--- omp_service_instance
-SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_service_instance' AND column_name = 'department_id');
-SET @s := IF(@c = 0,
-    'ALTER TABLE `omp_service_instance` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门(冗余自服务器)'' AFTER `id`',
-    'DO 0');
-PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
-SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_service_instance' AND column_name = 'environment_id');
-SET @s := IF(@c = 0,
-    'ALTER TABLE `omp_service_instance` ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境(冗余自服务器)'' AFTER `department_id`',
+    'ALTER TABLE `opsdeck_services` ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境'' AFTER `department_id`',
     'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
--- omp_deploy_task
+-- opsdeck_service_version
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_deploy_task' AND column_name = 'department_id');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_service_version' AND column_name = 'department_id');
 SET @s := IF(@c = 0,
-    'ALTER TABLE `omp_deploy_task` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门(创建时快照)'' AFTER `id`',
+    'ALTER TABLE `opsdeck_service_version` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门(冗余自服务)'' AFTER `id`',
     'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_deploy_task' AND column_name = 'environment_id');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_service_version' AND column_name = 'environment_id');
 SET @s := IF(@c = 0,
-    'ALTER TABLE `omp_deploy_task` ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境(创建时快照)'' AFTER `department_id`',
+    'ALTER TABLE `opsdeck_service_version` ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境(冗余自服务)'' AFTER `department_id`',
     'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
--- omp_release_record
+-- opsdeck_service_instance
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_release_record' AND column_name = 'department_id');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_service_instance' AND column_name = 'department_id');
 SET @s := IF(@c = 0,
-    'ALTER TABLE `omp_release_record` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门(操作时快照)'' AFTER `id`',
+    'ALTER TABLE `opsdeck_service_instance` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门(冗余自服务器)'' AFTER `id`',
     'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_release_record' AND column_name = 'environment_id');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_service_instance' AND column_name = 'environment_id');
 SET @s := IF(@c = 0,
-    'ALTER TABLE `omp_release_record` ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境(操作时快照)'' AFTER `department_id`',
+    'ALTER TABLE `opsdeck_service_instance` ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境(冗余自服务器)'' AFTER `department_id`',
+    'DO 0');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- opsdeck_deploy_task
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_deploy_task' AND column_name = 'department_id');
+SET @s := IF(@c = 0,
+    'ALTER TABLE `opsdeck_deploy_task` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门(创建时快照)'' AFTER `id`',
+    'DO 0');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_deploy_task' AND column_name = 'environment_id');
+SET @s := IF(@c = 0,
+    'ALTER TABLE `opsdeck_deploy_task` ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境(创建时快照)'' AFTER `department_id`',
+    'DO 0');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- opsdeck_release_record
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_release_record' AND column_name = 'department_id');
+SET @s := IF(@c = 0,
+    'ALTER TABLE `opsdeck_release_record` ADD COLUMN `department_id` BIGINT NULL COMMENT ''归属部门(操作时快照)'' AFTER `id`',
+    'DO 0');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_release_record' AND column_name = 'environment_id');
+SET @s := IF(@c = 0,
+    'ALTER TABLE `opsdeck_release_record` ADD COLUMN `environment_id` BIGINT NULL COMMENT ''归属环境(操作时快照)'' AFTER `department_id`',
     'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 -- 存量数据全部归到 总部(1) / dev(1)
-UPDATE `omp_server`            SET `department_id` = 1, `environment_id` = 1 WHERE `department_id` IS NULL OR `environment_id` IS NULL;
-UPDATE `omp_services`          SET `department_id` = 1, `environment_id` = 1 WHERE `department_id` IS NULL OR `environment_id` IS NULL;
-UPDATE `omp_service_version`   SET `department_id` = 1, `environment_id` = 1 WHERE `department_id` IS NULL OR `environment_id` IS NULL;
-UPDATE `omp_service_instance`  SET `department_id` = 1, `environment_id` = 1 WHERE `department_id` IS NULL OR `environment_id` IS NULL;
-UPDATE `omp_deploy_task`       SET `department_id` = 1, `environment_id` = 1 WHERE `department_id` IS NULL OR `environment_id` IS NULL;
-UPDATE `omp_release_record`    SET `department_id` = 1, `environment_id` = 1 WHERE `department_id` IS NULL OR `environment_id` IS NULL;
+UPDATE `opsdeck_server`            SET `department_id` = 1, `environment_id` = 1 WHERE `department_id` IS NULL OR `environment_id` IS NULL;
+UPDATE `opsdeck_services`          SET `department_id` = 1, `environment_id` = 1 WHERE `department_id` IS NULL OR `environment_id` IS NULL;
+UPDATE `opsdeck_service_version`   SET `department_id` = 1, `environment_id` = 1 WHERE `department_id` IS NULL OR `environment_id` IS NULL;
+UPDATE `opsdeck_service_instance`  SET `department_id` = 1, `environment_id` = 1 WHERE `department_id` IS NULL OR `environment_id` IS NULL;
+UPDATE `opsdeck_deploy_task`       SET `department_id` = 1, `environment_id` = 1 WHERE `department_id` IS NULL OR `environment_id` IS NULL;
+UPDATE `opsdeck_release_record`    SET `department_id` = 1, `environment_id` = 1 WHERE `department_id` IS NULL OR `environment_id` IS NULL;
 
 -- 改为 NOT NULL（逐列判断，已 NOT NULL 则跳过）
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_server' AND column_name = 'department_id' AND is_nullable = 'YES');
-SET @s := IF(@c > 0, 'ALTER TABLE `omp_server` MODIFY COLUMN `department_id` BIGINT NOT NULL COMMENT ''归属部门''', 'DO 0');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_server' AND column_name = 'department_id' AND is_nullable = 'YES');
+SET @s := IF(@c > 0, 'ALTER TABLE `opsdeck_server` MODIFY COLUMN `department_id` BIGINT NOT NULL COMMENT ''归属部门''', 'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_server' AND column_name = 'environment_id' AND is_nullable = 'YES');
-SET @s := IF(@c > 0, 'ALTER TABLE `omp_server` MODIFY COLUMN `environment_id` BIGINT NOT NULL COMMENT ''归属环境''', 'DO 0');
-PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
-
-SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_services' AND column_name = 'department_id' AND is_nullable = 'YES');
-SET @s := IF(@c > 0, 'ALTER TABLE `omp_services` MODIFY COLUMN `department_id` BIGINT NOT NULL COMMENT ''归属部门''', 'DO 0');
-PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
-SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_services' AND column_name = 'environment_id' AND is_nullable = 'YES');
-SET @s := IF(@c > 0, 'ALTER TABLE `omp_services` MODIFY COLUMN `environment_id` BIGINT NOT NULL COMMENT ''归属环境''', 'DO 0');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_server' AND column_name = 'environment_id' AND is_nullable = 'YES');
+SET @s := IF(@c > 0, 'ALTER TABLE `opsdeck_server` MODIFY COLUMN `environment_id` BIGINT NOT NULL COMMENT ''归属环境''', 'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_service_version' AND column_name = 'department_id' AND is_nullable = 'YES');
-SET @s := IF(@c > 0, 'ALTER TABLE `omp_service_version` MODIFY COLUMN `department_id` BIGINT NOT NULL COMMENT ''归属部门(冗余自服务)''', 'DO 0');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_services' AND column_name = 'department_id' AND is_nullable = 'YES');
+SET @s := IF(@c > 0, 'ALTER TABLE `opsdeck_services` MODIFY COLUMN `department_id` BIGINT NOT NULL COMMENT ''归属部门''', 'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_service_version' AND column_name = 'environment_id' AND is_nullable = 'YES');
-SET @s := IF(@c > 0, 'ALTER TABLE `omp_service_version` MODIFY COLUMN `environment_id` BIGINT NOT NULL COMMENT ''归属环境(冗余自服务)''', 'DO 0');
-PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
-
-SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_service_instance' AND column_name = 'department_id' AND is_nullable = 'YES');
-SET @s := IF(@c > 0, 'ALTER TABLE `omp_service_instance` MODIFY COLUMN `department_id` BIGINT NOT NULL COMMENT ''归属部门(冗余自服务器)''', 'DO 0');
-PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
-SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_service_instance' AND column_name = 'environment_id' AND is_nullable = 'YES');
-SET @s := IF(@c > 0, 'ALTER TABLE `omp_service_instance` MODIFY COLUMN `environment_id` BIGINT NOT NULL COMMENT ''归属环境(冗余自服务器)''', 'DO 0');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_services' AND column_name = 'environment_id' AND is_nullable = 'YES');
+SET @s := IF(@c > 0, 'ALTER TABLE `opsdeck_services` MODIFY COLUMN `environment_id` BIGINT NOT NULL COMMENT ''归属环境''', 'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_deploy_task' AND column_name = 'department_id' AND is_nullable = 'YES');
-SET @s := IF(@c > 0, 'ALTER TABLE `omp_deploy_task` MODIFY COLUMN `department_id` BIGINT NOT NULL COMMENT ''归属部门(创建时快照)''', 'DO 0');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_service_version' AND column_name = 'department_id' AND is_nullable = 'YES');
+SET @s := IF(@c > 0, 'ALTER TABLE `opsdeck_service_version` MODIFY COLUMN `department_id` BIGINT NOT NULL COMMENT ''归属部门(冗余自服务)''', 'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_deploy_task' AND column_name = 'environment_id' AND is_nullable = 'YES');
-SET @s := IF(@c > 0, 'ALTER TABLE `omp_deploy_task` MODIFY COLUMN `environment_id` BIGINT NOT NULL COMMENT ''归属环境(创建时快照)''', 'DO 0');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_service_version' AND column_name = 'environment_id' AND is_nullable = 'YES');
+SET @s := IF(@c > 0, 'ALTER TABLE `opsdeck_service_version` MODIFY COLUMN `environment_id` BIGINT NOT NULL COMMENT ''归属环境(冗余自服务)''', 'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_release_record' AND column_name = 'department_id' AND is_nullable = 'YES');
-SET @s := IF(@c > 0, 'ALTER TABLE `omp_release_record` MODIFY COLUMN `department_id` BIGINT NOT NULL COMMENT ''归属部门(操作时快照)''', 'DO 0');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_service_instance' AND column_name = 'department_id' AND is_nullable = 'YES');
+SET @s := IF(@c > 0, 'ALTER TABLE `opsdeck_service_instance` MODIFY COLUMN `department_id` BIGINT NOT NULL COMMENT ''归属部门(冗余自服务器)''', 'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_release_record' AND column_name = 'environment_id' AND is_nullable = 'YES');
-SET @s := IF(@c > 0, 'ALTER TABLE `omp_release_record` MODIFY COLUMN `environment_id` BIGINT NOT NULL COMMENT ''归属环境(操作时快照)''', 'DO 0');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_service_instance' AND column_name = 'environment_id' AND is_nullable = 'YES');
+SET @s := IF(@c > 0, 'ALTER TABLE `opsdeck_service_instance` MODIFY COLUMN `environment_id` BIGINT NOT NULL COMMENT ''归属环境(冗余自服务器)''', 'DO 0');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_deploy_task' AND column_name = 'department_id' AND is_nullable = 'YES');
+SET @s := IF(@c > 0, 'ALTER TABLE `opsdeck_deploy_task` MODIFY COLUMN `department_id` BIGINT NOT NULL COMMENT ''归属部门(创建时快照)''', 'DO 0');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_deploy_task' AND column_name = 'environment_id' AND is_nullable = 'YES');
+SET @s := IF(@c > 0, 'ALTER TABLE `opsdeck_deploy_task` MODIFY COLUMN `environment_id` BIGINT NOT NULL COMMENT ''归属环境(创建时快照)''', 'DO 0');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_release_record' AND column_name = 'department_id' AND is_nullable = 'YES');
+SET @s := IF(@c > 0, 'ALTER TABLE `opsdeck_release_record` MODIFY COLUMN `department_id` BIGINT NOT NULL COMMENT ''归属部门(操作时快照)''', 'DO 0');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_release_record' AND column_name = 'environment_id' AND is_nullable = 'YES');
+SET @s := IF(@c > 0, 'ALTER TABLE `opsdeck_release_record` MODIFY COLUMN `environment_id` BIGINT NOT NULL COMMENT ''归属环境(操作时快照)''', 'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 -- ---------------------------------------------------------------------------
@@ -354,17 +354,17 @@ PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 -- ---------------------------------------------------------------------------
 
 SET @c := (SELECT COUNT(*) FROM information_schema.statistics
-           WHERE table_schema = 'omp' AND table_name = 'omp_server' AND index_name = 'uk_server_name');
-SET @s := IF(@c > 0, 'ALTER TABLE `omp_server` DROP INDEX `uk_server_name`', 'DO 0');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_server' AND index_name = 'uk_server_name');
+SET @s := IF(@c > 0, 'ALTER TABLE `opsdeck_server` DROP INDEX `uk_server_name`', 'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
-ALTER TABLE `omp_server`
+ALTER TABLE `opsdeck_server`
     ADD UNIQUE KEY `uk_server_name` (`server_name`, `department_id`, `environment_id`, `deleted`);
 
 SET @c := (SELECT COUNT(*) FROM information_schema.statistics
-           WHERE table_schema = 'omp' AND table_name = 'omp_services' AND index_name = 'uk_service_code');
-SET @s := IF(@c > 0, 'ALTER TABLE `omp_services` DROP INDEX `uk_service_code`', 'DO 0');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_services' AND index_name = 'uk_service_code');
+SET @s := IF(@c > 0, 'ALTER TABLE `opsdeck_services` DROP INDEX `uk_service_code`', 'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
-ALTER TABLE `omp_services`
+ALTER TABLE `opsdeck_services`
     ADD UNIQUE KEY `uk_service_code` (`service_code`, `department_id`, `environment_id`, `deleted`);
 
 -- ---------------------------------------------------------------------------
@@ -372,41 +372,41 @@ ALTER TABLE `omp_services`
 -- ---------------------------------------------------------------------------
 
 SET @c := (SELECT COUNT(*) FROM information_schema.statistics
-           WHERE table_schema = 'omp' AND table_name = 'omp_server' AND index_name = 'idx_dept_env');
-SET @s := IF(@c = 0, 'ALTER TABLE `omp_server` ADD KEY `idx_dept_env` (`department_id`, `environment_id`)', 'DO 0');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_server' AND index_name = 'idx_dept_env');
+SET @s := IF(@c = 0, 'ALTER TABLE `opsdeck_server` ADD KEY `idx_dept_env` (`department_id`, `environment_id`)', 'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @c := (SELECT COUNT(*) FROM information_schema.statistics
-           WHERE table_schema = 'omp' AND table_name = 'omp_services' AND index_name = 'idx_dept_env');
-SET @s := IF(@c = 0, 'ALTER TABLE `omp_services` ADD KEY `idx_dept_env` (`department_id`, `environment_id`)', 'DO 0');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_services' AND index_name = 'idx_dept_env');
+SET @s := IF(@c = 0, 'ALTER TABLE `opsdeck_services` ADD KEY `idx_dept_env` (`department_id`, `environment_id`)', 'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @c := (SELECT COUNT(*) FROM information_schema.statistics
-           WHERE table_schema = 'omp' AND table_name = 'omp_service_version' AND index_name = 'idx_dept_env');
-SET @s := IF(@c = 0, 'ALTER TABLE `omp_service_version` ADD KEY `idx_dept_env` (`department_id`, `environment_id`)', 'DO 0');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_service_version' AND index_name = 'idx_dept_env');
+SET @s := IF(@c = 0, 'ALTER TABLE `opsdeck_service_version` ADD KEY `idx_dept_env` (`department_id`, `environment_id`)', 'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @c := (SELECT COUNT(*) FROM information_schema.statistics
-           WHERE table_schema = 'omp' AND table_name = 'omp_service_instance' AND index_name = 'idx_dept_env');
-SET @s := IF(@c = 0, 'ALTER TABLE `omp_service_instance` ADD KEY `idx_dept_env` (`department_id`, `environment_id`)', 'DO 0');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_service_instance' AND index_name = 'idx_dept_env');
+SET @s := IF(@c = 0, 'ALTER TABLE `opsdeck_service_instance` ADD KEY `idx_dept_env` (`department_id`, `environment_id`)', 'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @c := (SELECT COUNT(*) FROM information_schema.statistics
-           WHERE table_schema = 'omp' AND table_name = 'omp_deploy_task' AND index_name = 'idx_dept_env_time');
-SET @s := IF(@c = 0, 'ALTER TABLE `omp_deploy_task` ADD KEY `idx_dept_env_time` (`department_id`, `environment_id`, `create_time`)', 'DO 0');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_deploy_task' AND index_name = 'idx_dept_env_time');
+SET @s := IF(@c = 0, 'ALTER TABLE `opsdeck_deploy_task` ADD KEY `idx_dept_env_time` (`department_id`, `environment_id`, `create_time`)', 'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @c := (SELECT COUNT(*) FROM information_schema.statistics
-           WHERE table_schema = 'omp' AND table_name = 'omp_release_record' AND index_name = 'idx_dept_env_time');
-SET @s := IF(@c = 0, 'ALTER TABLE `omp_release_record` ADD KEY `idx_dept_env_time` (`department_id`, `environment_id`, `create_time`)', 'DO 0');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_release_record' AND index_name = 'idx_dept_env_time');
+SET @s := IF(@c = 0, 'ALTER TABLE `opsdeck_release_record` ADD KEY `idx_dept_env_time` (`department_id`, `environment_id`, `create_time`)', 'DO 0');
 PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 -- ---------------------------------------------------------------------------
 -- 6. 校验建议（执行后手工跑）
 -- ---------------------------------------------------------------------------
--- SELECT COUNT(*) FROM omp_server WHERE department_id IS NULL OR environment_id IS NULL;
--- SELECT COUNT(*) FROM omp_services WHERE department_id IS NULL OR environment_id IS NULL;
--- SELECT COUNT(*) FROM omp_service_version WHERE department_id IS NULL OR environment_id IS NULL;
--- SELECT COUNT(*) FROM omp_service_instance WHERE department_id IS NULL OR environment_id IS NULL;
--- SELECT COUNT(*) FROM omp_deploy_task WHERE department_id IS NULL OR environment_id IS NULL;
--- SELECT COUNT(*) FROM omp_release_record WHERE department_id IS NULL OR environment_id IS NULL;
+-- SELECT COUNT(*) FROM opsdeck_server WHERE department_id IS NULL OR environment_id IS NULL;
+-- SELECT COUNT(*) FROM opsdeck_services WHERE department_id IS NULL OR environment_id IS NULL;
+-- SELECT COUNT(*) FROM opsdeck_service_version WHERE department_id IS NULL OR environment_id IS NULL;
+-- SELECT COUNT(*) FROM opsdeck_service_instance WHERE department_id IS NULL OR environment_id IS NULL;
+-- SELECT COUNT(*) FROM opsdeck_deploy_task WHERE department_id IS NULL OR environment_id IS NULL;
+-- SELECT COUNT(*) FROM opsdeck_release_record WHERE department_id IS NULL OR environment_id IS NULL;

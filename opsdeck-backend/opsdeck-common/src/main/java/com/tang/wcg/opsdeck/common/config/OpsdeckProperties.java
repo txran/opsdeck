@@ -55,7 +55,7 @@ public class OpsdeckProperties {
 
     @Data
     public static class Metric {
-        /** 列表与详情标红阈值（%）；采集间隔/保留天数在 omp_sys_config */
+        /** 列表与详情标红阈值（%）；采集间隔/保留天数在 opsdeck_sys_config */
         private int warnPercent = 85;
     }
 

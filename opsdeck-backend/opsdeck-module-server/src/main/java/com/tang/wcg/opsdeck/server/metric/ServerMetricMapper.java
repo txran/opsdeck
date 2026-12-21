@@ -17,6 +17,6 @@ public interface ServerMetricMapper extends BaseMapper<ServerMetric> {
      * 保留期清理必须是物理删除：BaseMapper.delete 会走 @TableLogic 变成
      * UPDATE deleted=id，行仍占着磁盘，百万级指标表会无限增长。
      */
-    @Delete("DELETE FROM omp_server_metric WHERE collect_time < #{before} LIMIT #{limit}")
+    @Delete("DELETE FROM opsdeck_server_metric WHERE collect_time < #{before} LIMIT #{limit}")
     int deleteBefore(@Param("before") LocalDateTime before, @Param("limit") int limit);
 }

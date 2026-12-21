@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
 /**
  * JDK 扫描与选择（PRD FR-04、技术设计 7.8）。
  * <p>
- * 扫描结果不再落独立表：按主版本归位写入 omp_server 的 jdk{8,11,17,21}_home 四列
+ * 扫描结果不再落独立表：按主版本归位写入 opsdeck_server 的 jdk{8,11,17,21}_home 四列
  * （值统一为 JAVA_HOME）。本次未扫到的主版本列置空；默认主版本失效时一并清空。
  */
 @Slf4j

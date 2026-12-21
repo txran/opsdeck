@@ -7,11 +7,11 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * 角色（表 omp_role）。全局生效，不随部门/环境变化。
+ * 角色（表 opsdeck_role）。全局生效，不随部门/环境变化。
  */
 @Getter
 @Setter
-@TableName("omp_role")
+@TableName("opsdeck_role")
 public class Role extends BaseEntity {
 
     private String roleCode;

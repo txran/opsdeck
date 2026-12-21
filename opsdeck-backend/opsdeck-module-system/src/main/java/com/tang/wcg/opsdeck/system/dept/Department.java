@@ -7,11 +7,11 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * 部门（表 omp_department）。树形结构，顶级为“总部”。
+ * 部门（表 opsdeck_department）。树形结构，顶级为“总部”。
  */
 @Getter
 @Setter
-@TableName("omp_department")
+@TableName("opsdeck_department")
 public class Department extends BaseEntity {
 
     /** 父部门；顶级为 null */

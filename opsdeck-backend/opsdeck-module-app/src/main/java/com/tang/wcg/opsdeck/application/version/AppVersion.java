@@ -8,14 +8,14 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 /**
- * 服务版本库（表 omp_service_version，PRD FR-08）。
+ * 服务版本库（表 opsdeck_service_version，PRD FR-08）。
  * <p>
  * 同一 version_no 可多次上传，用 build_no 区分；实例只指向其中一份。
  * 启动配置不在版本上保存。
  */
 @Getter
 @Setter
-@TableName("omp_service_version")
+@TableName("opsdeck_service_version")
 public class AppVersion extends BaseEntity {
 
     /** 归属部门（冗余自服务） */

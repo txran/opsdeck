@@ -6,11 +6,11 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * 用户授权范围（表 omp_user_scope）：一个（部门, 环境）对。
+ * 用户授权范围（表 opsdeck_user_scope）：一个（部门, 环境）对。
  */
 @Getter
 @Setter
-@TableName("omp_user_scope")
+@TableName("opsdeck_user_scope")
 public class UserScope extends BaseEntity {
 
     private Long userId;

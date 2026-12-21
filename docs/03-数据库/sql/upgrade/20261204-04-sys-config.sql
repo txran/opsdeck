@@ -1,10 +1,10 @@
 -- ----------------------------------------------------------------------------
 -- OpsDeck 增量脚本
--- 20261204-04 新增 omp_sys_config 系统配置表
+-- 20261204-04 新增 opsdeck_sys_config 系统配置表
 -- 目标版本：v1.3.0
 --
 -- 变更内容：
---   1. 建表 omp_sys_config
+--   1. 建表 opsdeck_sys_config
 --   2. 预置 5 条配置（采集开关、采集间隔、原始值保留天、聚合值保留天、探活间隔）
 --
 -- 为什么单独建表而不是塞进 application.yml：
@@ -24,11 +24,11 @@
 -- 幂等：CREATE TABLE IF NOT EXISTS + INSERT IGNORE。
 -- ----------------------------------------------------------------------------
 
-USE `omp`;
+USE `opsdeck`;
 
 SET NAMES utf8mb4;
 
-CREATE TABLE IF NOT EXISTS `omp_sys_config` (
+CREATE TABLE IF NOT EXISTS `opsdeck_sys_config` (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID, 1~999预留给脚本预置项)',
     config_key           VARCHAR(64)   NOT NULL COMMENT '配置键(点分小写, 如 metric.collect.interval.sec)',
     config_value         VARCHAR(1000) NOT NULL COMMENT '配置值(统一按字符串存, 由value_type解释)',
@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS `omp_sys_config` (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '系统配置';
 
 -- 预置项：与主脚本保持一致。改默认值只改这里，代码侧不写死数字。
-INSERT IGNORE INTO `omp_sys_config`
+INSERT IGNORE INTO `opsdeck_sys_config`
     (id, config_key, config_value, value_type, config_group, description, editable)
 VALUES
     (1, 'metric.collect.enabled',      'true', 'BOOL', 'METRIC', '是否采集服务器指标(维护窗口可临时关闭)', 1),
@@ -54,8 +54,8 @@ VALUES
     (5, 'server.probe.interval.sec',   '30',   'INT',  'SERVER', '服务器探活间隔(秒), 允许 10~600', 1);
 
 -- 自检
-SELECT 'omp_sys_config exists' AS item, COUNT(*) AS cnt
-FROM information_schema.tables WHERE table_schema = 'omp' AND table_name = 'omp_sys_config'
+SELECT 'opsdeck_sys_config exists' AS item, COUNT(*) AS cnt
+FROM information_schema.tables WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_sys_config'
 UNION ALL
-SELECT 'preset rows', COUNT(*) FROM `omp_sys_config` WHERE `id` BETWEEN 1 AND 5 AND `deleted` = 0;
+SELECT 'preset rows', COUNT(*) FROM `opsdeck_sys_config` WHERE `id` BETWEEN 1 AND 5 AND `deleted` = 0;
 -- 期望：1 / 5

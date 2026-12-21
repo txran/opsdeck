@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 代码定义的权限目录。启动时由 {@link PermissionInitializer} 同步到 omp_permission。
+ * 代码定义的权限目录。启动时由 {@link PermissionInitializer} 同步到 opsdeck_permission。
  * <p>
  * 节点顺序必须父节点在前；parentCode 为 null 表示顶级。
  */

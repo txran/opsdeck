@@ -19,7 +19,7 @@
 - 后端 Java 21，Spring Boot 3.5.16；不引入 Flyway，表结构用 `docs/03-数据库/sql/upgrade/` 手工脚本。
 - 业务模块（`opsdeck-module-*`）不出现 `@RestController`；Controller 只放 `opsdeck-web`。
 - 不建物理外键；逻辑删除继续用 `deleted = 0 / 本行 id`。
-- 所有新增表/字段必须同步 `omp_schema.sql`、`omp_schema_verify.sql`、数据库表设计文档。
+- 所有新增表/字段必须同步 `opsdeck_schema.sql`、`opsdeck_schema_verify.sql`、数据库表设计文档。
 - 所有接口必须登录（白名单除外）；接口权限用 `@PreAuthorize`；前端隐藏不作为安全边界。
 - 数据权限必须在 Service 层强制；详情/写操作先按 ID 取数再校验范围。
 - 台账异步写，失败不阻断业务；敏感字段脱敏；只追加、不提供改/删接口。
@@ -41,40 +41,40 @@
 ### Task 1: 表结构与迁移脚本
 
 **Files:**
-- Modify: `docs/03-数据库/sql/omp_schema.sql`
+- Modify: `docs/03-数据库/sql/opsdeck_schema.sql`
 - Create: `docs/03-数据库/sql/upgrade/20261211-01-permission-management.sql`
-- Modify: `docs/03-数据库/sql/omp_schema_verify.sql`
+- Modify: `docs/03-数据库/sql/opsdeck_schema_verify.sql`
 - Modify: `docs/03-数据库/数据库表设计.md`
 
 **Interfaces:**
-- Produces: 19 张表；六张业务表带 `department_id`、`environment_id`；`omp_department(1, HQ, 总部)`、`omp_environment(1, 1, dev, dev)`、`omp_role(1, SUPER_ADMIN)`。
+- Produces: 19 张表；六张业务表带 `department_id`、`environment_id`；`opsdeck_department(1, HQ, 总部)`、`opsdeck_environment(1, 1, dev, dev)`、`opsdeck_role(1, SUPER_ADMIN)`。
 
 - [ ] **Step 1: 在测试库执行升级脚本**
 
 Run:
 ```bash
-mysql -h192.168.5.200 -P18306 -uroot -proot omp < docs/03-数据库/sql/upgrade/20261211-01-permission-management.sql
+mysql -h192.168.5.200 -P18306 -uroot -proot opsdeck < docs/03-数据库/sql/upgrade/20261211-01-permission-management.sql
 ```
-Expected: 无报错；`SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='omp'` 返回 19。
+Expected: 无报错；`SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='opsdeck'` 返回 19。
 
 - [ ] **Step 2: 校验列与索引**
 
 Run:
 ```bash
-mysql -h192.168.5.200 -P18306 -uroot -proot omp < docs/03-数据库/sql/omp_schema_verify.sql
+mysql -h192.168.5.200 -P18306 -uroot -proot opsdeck < docs/03-数据库/sql/opsdeck_schema_verify.sql
 ```
-Expected: 第 2 段 `result` 全部 `OK`；`omp_server`/`omp_services` 的唯一索引包含 `department_id, environment_id`。
+Expected: 第 2 段 `result` 全部 `OK`；`opsdeck_server`/`opsdeck_services` 的唯一索引包含 `department_id, environment_id`。
 
 - [ ] **Step 3: 校验存量回填**
 
 Run:
 ```sql
-SELECT COUNT(*) FROM omp_server WHERE department_id IS NULL OR environment_id IS NULL;
-SELECT COUNT(*) FROM omp_services WHERE department_id IS NULL OR environment_id IS NULL;
-SELECT COUNT(*) FROM omp_service_version WHERE department_id IS NULL OR environment_id IS NULL;
-SELECT COUNT(*) FROM omp_service_instance WHERE department_id IS NULL OR environment_id IS NULL;
-SELECT COUNT(*) FROM omp_deploy_task WHERE department_id IS NULL OR environment_id IS NULL;
-SELECT COUNT(*) FROM omp_release_record WHERE department_id IS NULL OR environment_id IS NULL;
+SELECT COUNT(*) FROM opsdeck_server WHERE department_id IS NULL OR environment_id IS NULL;
+SELECT COUNT(*) FROM opsdeck_services WHERE department_id IS NULL OR environment_id IS NULL;
+SELECT COUNT(*) FROM opsdeck_service_version WHERE department_id IS NULL OR environment_id IS NULL;
+SELECT COUNT(*) FROM opsdeck_service_instance WHERE department_id IS NULL OR environment_id IS NULL;
+SELECT COUNT(*) FROM opsdeck_deploy_task WHERE department_id IS NULL OR environment_id IS NULL;
+SELECT COUNT(*) FROM opsdeck_release_record WHERE department_id IS NULL OR environment_id IS NULL;
 ```
 Expected: 全部 0。
 
@@ -260,7 +260,7 @@ Expected: 编译失败。
 
 - 关系表实体 `UserRole`、`RolePermission`、`UserScope`；`replaceScopes` 逻辑删除旧行后批量插入。
 - `UserService.setStatus`、`delete` 检查不能操作自己，且不能移除最后一个启用的 `SUPER_ADMIN`。
-- 角色删除前检查 `omp_user_role` 引用；内置角色拒绝。
+- 角色删除前检查 `opsdeck_user_role` 引用；内置角色拒绝。
 - 用户名唯一索引异常转 `BizException` 40031。
 
 - [ ] **Step 4: 运行确认通过**
@@ -711,7 +711,7 @@ Expected: 编译失败。
 Run:
 ```bash
 cd opsdeck-backend && mvn -q -DskipTests package
-java -jar opsdeck-web/target/opsdeck-web.jar > /tmp/omp-auth.log 2>&1 &
+java -jar opsdeck-web/target/opsdeck-web.jar > /tmp/opsdeck-auth.log 2>&1 &
 cd ../opsdeck-ui && npm run dev > /tmp/opsdeck-ui-auth.log 2>&1 &
 ```
 Expected:

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 把仍按旧设计实现的三个工程（后端 `omp_app` 表、拉模式 Agent、带路径变量的接口；前端旧字段与旧路径）改造成与《技术设计》v0.13、《数据库表设计》v1.3.1 完全一致，并保证三个工程各自可独立构建、可启动验证。
+**Goal:** 把仍按旧设计实现的三个工程（后端 `opsdeck_app` 表、拉模式 Agent、带路径变量的接口；前端旧字段与旧路径）改造成与《技术设计》v0.13、《数据库表设计》v1.3.1 完全一致，并保证三个工程各自可独立构建、可启动验证。
 
 **Architecture:** 保持现有「三个独立工程 + 后端四模块单向依赖」的结构不变。数据库表名与列名严格按表设计 v1.3.1，Java 侧实体类名保留 `App*`（表设计第十二章明确要求），只改 `@TableName` 与属性名；Agent 从「心跳 + 长轮询」改为「常驻 HTTP 服务 + 平台直连」；所有 Controller 改为 `/api/{模块}/{动作}` 固定路径、GET 读 / POST 写。
 
@@ -10,7 +10,7 @@
 
 **Spec:**
 - `docs/02-设计/微服务运维管理平台-技术设计文档.md`（v0.13）
-- `docs/03-数据库/数据库表设计.md`（v1.3.1）与 `docs/03-数据库/sql/omp_schema.sql`
+- `docs/03-数据库/数据库表设计.md`（v1.3.1）与 `docs/03-数据库/sql/opsdeck_schema.sql`
 - `docs/01-需求/微服务运维管理平台一期PRD.md`（v1.7）
 
 ## Global Constraints
@@ -19,10 +19,10 @@
 - **类名保留 `App*`**：`App` / `AppVersion` / `AppInstance` 等实体与 `AppService` 不改名；只把属性改成 `serviceId` / `serviceCode` / `serviceName`，并把 Controller 改名为 `ServiceController`、包改到 `web.service`（设计 5.2）。
 - **接口规范**：`/api/{模块}/{动作}`，路径不含 `{id}` 或任何变量；读 `GET`、写一律 `POST`；子资源最多三段；参数小驼峰。所有 `id` / `*Id` 输出为字符串，返回单个 ID 的接口用 `Result<String>`。
 - **Agent 协议**：Agent 监听 `0.0.0.0:{access_port}`（默认 9781），提供 `GET /healthz`、`GET /metrics`、`POST /exec`、`PUT /files`、`POST /token`；`/exec` 只认 12 种白名单 `type`（`FILE_DOWNLOAD` 已废弃，实现中返回不支持），未知类型 400；令牌常量时间比较，可选 `allowIps`。
-- **Agent 令牌**：`omp_server.agent_token` 存 SM4 密文 `v2:`（必须可还原）；注册码只存 SM3 摘要。重置令牌必须「先调 Agent `POST /token` 落盘成功、后改库」。
-- **系统配置**：`omp_sys_config` 预置 5 项，键与范围不可改：`metric.collect.enabled` BOOL、`metric.collect.interval.sec` INT 10~3600、`metric.raw.retain.days` INT 1~90、`metric.agg.retain.days` INT 7~3650、`server.probe.interval.sec` INT 10~600。启动全量加载到内存，读写不每次查库。
+- **Agent 令牌**：`opsdeck_server.agent_token` 存 SM4 密文 `v2:`（必须可还原）；注册码只存 SM3 摘要。重置令牌必须「先调 Agent `POST /token` 落盘成功、后改库」。
+- **系统配置**：`opsdeck_sys_config` 预置 5 项，键与范围不可改：`metric.collect.enabled` BOOL、`metric.collect.interval.sec` INT 10~3600、`metric.raw.retain.days` INT 1~90、`metric.agg.retain.days` INT 7~3650、`server.probe.interval.sec` INT 10~600。启动全量加载到内存，读写不每次查库。
 - **指标**：原始表 19 列，同时存使用率与总量/已用量；小时聚合表 19 列，总量取该小时**最后一个样本**、已用量存 avg/max、`sample_count`；采集失败写 NULL 不写 0；保留清理按批 5 万行、物理删除。
-- **版本库**：`omp_service_version` 唯一键 `(service_id, version_no, build_no, deleted)`；`build_no` 用 `SELECT MAX(...) FOR UPDATE` 分配且**不过滤 `deleted`**；文件路径 `{service_code}/{service_code}-{version_no}-{build_no}.jar`；MD5 相同返回 30012；同版本多份都保留、部署时按 `versionId` 明确选择。
+- **版本库**：`opsdeck_service_version` 唯一键 `(service_id, version_no, build_no, deleted)`；`build_no` 用 `SELECT MAX(...) FOR UPDATE` 分配且**不过滤 `deleted`**；文件路径 `{service_code}/{service_code}-{version_no}-{build_no}.jar`；MD5 相同返回 30012；同版本多份都保留、部署时按 `versionId` 明确选择。
 - **服务器**：`access_port` 只有一个，含义随 `access_type`；`server_type` 只有 `APP` / `REPO`，全局最多一台 `REPO`，`REPO` 必须 SSH 且 `repo_root` 非空；`APP`→`REPO` 时同一条 UPDATE 清空 JDK 四列、`default_jdk_major`、`install_root`。
 - **JDK**：服务器表内联四列 `jdk8_home`/`jdk11_home`/`jdk17_home`/`jdk21_home` + `default_jdk_major`；扫描结果不再落独立表；`{jdk}` 渲染为 JAVA_HOME。
 - **`.work` 目录**：平台与实例的工作文件都在 jar 所在目录下的 `.work`；版本库本地存储为 `.work/storage`，配置 REPO 后为 `{repo_root}`，两边结构一致。
@@ -63,7 +63,7 @@ Expected: `git log --oneline -1` 能看到提交。
 
 ---
 
-### Task 1: 系统配置（`omp_sys_config`）
+### Task 1: 系统配置（`opsdeck_sys_config`）
 
 **Files:**
 - Create: `opsdeck-backend/opsdeck-module-server/src/main/java/com/tang/wcg/opsdeck/system/config/SysConfig.java`
@@ -79,7 +79,7 @@ Expected: `git log --oneline -1` 能看到提交。
 **Interfaces:**
 - Consumes: `BaseEntity`、`StringRedisTemplate` 不需要。
 - Produces:
-  - `SysConfig`：`@TableName("omp_sys_config")`，字段 `configKey`、`configValue`、`valueType`、`configGroup`、`description`、`editable`。
+  - `SysConfig`：`@TableName("opsdeck_sys_config")`，字段 `configKey`、`configValue`、`valueType`、`configGroup`、`description`、`editable`。
   - `SysConfigRules.validate(String key, String value): String`（返回 null 表示合法，否则返回错误消息）。
   - `SysConfigService`：`String get(String key)`、`int getInt(String key)`、`boolean getBool(String key)`、`List<SysConfigVO> list()`、`void update(List<SysConfigItem> items)`、`void reload()`。
   - `SysConfigKeys`：`METRIC_COLLECT_ENABLED`、`METRIC_COLLECT_INTERVAL_SEC`、`METRIC_RAW_RETAIN_DAYS`、`METRIC_AGG_RETAIN_DAYS`、`SERVER_PROBE_INTERVAL_SEC`。
@@ -149,7 +149,7 @@ Expected: BUILD SUCCESS。
 ```bash
 cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-backend && mvn -q clean package -DskipTests
 cd /Users/txran/Documents/LearningSpace/opsdeck
-git add -A && git commit -m "feat: 新增 omp_sys_config 系统配置实体、缓存服务与读写接口"
+git add -A && git commit -m "feat: 新增 opsdeck_sys_config 系统配置实体、缓存服务与读写接口"
 ```
 
 ---
@@ -482,7 +482,7 @@ git add -A && git commit -m "feat: 指标补充总量/已用量，采集间隔�
 
 ---
 
-### Task 6: 服务定义改名与接口（`omp_services`）
+### Task 6: 服务定义改名与接口（`opsdeck_services`）
 
 **Files:**
 - Modify: `opsdeck-backend/opsdeck-module-app/.../application/app/App.java`、`AppCreateRequest.java`、`AppUpdateRequest.java`、`AppQuery.java`、`AppVO.java`、`AppService.java`
@@ -494,7 +494,7 @@ git add -A && git commit -m "feat: 指标补充总量/已用量，采集间隔�
 
 **Interfaces:**
 - Produces:
-  - `App`：`@TableName("omp_services")`；字段 `serviceCode`、`serviceName`、`defaultPort`、`startCmdTemplate`、`defaultJvmArgs`、`defaultProgArgs`、`envJson`；删除 `description`、`groupName`、`tags`。
+  - `App`：`@TableName("opsdeck_services")`；字段 `serviceCode`、`serviceName`、`defaultPort`、`startCmdTemplate`、`defaultJvmArgs`、`defaultProgArgs`、`envJson`；删除 `description`、`groupName`、`tags`。
   - `AppCreateRequest(String serviceCode, String serviceName, Integer defaultPort, String startCmdTemplate, String defaultJvmArgs, String defaultProgArgs, String envJson)`。
   - `AppUpdateRequest(String serviceName, Integer defaultPort, ...同上)`。
   - `AppVO`：`serviceCode`、`serviceName`、`serviceId`、计数字段等。
@@ -504,7 +504,7 @@ git add -A && git commit -m "feat: 指标补充总量/已用量，采集间隔�
 - [ ] **Step 1: 机械改名并改表映射**
 
 要点：
-- `App` 的 `@TableName("omp_services")`；`service_code`/`service_name` 属性。
+- `App` 的 `@TableName("opsdeck_services")`；`service_code`/`service_name` 属性。
 - 服务定义侧 `App.appCode` → `serviceCode`、`App.appName` → `serviceName`；`AppVO` 同步；`AppQuery` 改为 `serviceCode`、`serviceName`、`keyword`。`AppVersion`/`AppInstance` 的 `appId` 本任务不动。
 - `AppService`：删除描述/分组/标签的读写；`create/update` 只处理四项；`page` 支持 `serviceCode`/`serviceName` 过滤；`toVO` 计数改用 `serviceId`。
 - `AppErrorCode.VERSION_DUPLICATED` 消息改为 `文件未变化，已存在为 {版本号}#{小版本号}`（占位符由调用方传入）。
@@ -517,7 +517,7 @@ git add -A && git commit -m "feat: 指标补充总量/已用量，采集间隔�
 cd /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-backend && mvn -q clean package -DskipTests
 ```
 
-Expected: BUILD SUCCESS；`grep -rn "@TableName(\"omp_app\")" opsdeck-backend` 无结果。
+Expected: BUILD SUCCESS；`grep -rn "@TableName(\"opsdeck_app\")" opsdeck-backend` 无结果。
 
 - [ ] **Step 3: 提交**
 
@@ -543,7 +543,7 @@ git add -A && git commit -m "refactor: 服务定义表与字段统一为 service
 **Interfaces:**
 - Consumes: Task 2 的 `ServerService`/`ServerMapper`（找 REPO）、`RemoteChannelFactory`、Task 6 的 `App.getServiceCode()`。
 - Produces:
-  - `AppVersion`：`@TableName("omp_service_version")`；字段 `serviceId`、`versionNo`、`buildNo`、`fileName`、`filePath`、`storageServerId`、`fileSize`、`fileMd5`、`changeNote`、`enabled`、`uploadTime`。
+  - `AppVersion`：`@TableName("opsdeck_service_version")`；字段 `serviceId`、`versionNo`、`buildNo`、`fileName`、`filePath`、`storageServerId`、`fileSize`、`fileMd5`、`changeNote`、`enabled`、`uploadTime`。
   - `AppVersionMapper.selectMaxBuildNoForUpdate(Long serviceId, String versionNo): Integer`（自定义 SQL，不过滤 `deleted`）。
   - `VersionFileName.relPath(String serviceCode, String versionNo, int buildNo): String`；`validateVersionNo(String)`。
   - `VersionStorage`：`StoredFile store(MultipartFile file, App app, int buildNo)`、`InputStream open(AppVersion version)`、`boolean exists(AppVersion version)`、`void deleteFile(AppVersion version)`、`boolean repoConfigured()`；`record StoredFile(String relPath, Long storageServerId, long size, String md5)`。
@@ -626,7 +626,7 @@ git add -A && git commit -m "feat: 版本库支持 build_no 多次上传、按�
 **Interfaces:**
 - Consumes: Task 2 的 `Server` JDK 四列、Task 6 的 `serviceId`、Task 4 的 `RemoteChannel`。
 - Produces:
-  - `AppInstance`：`@TableName("omp_service_instance")`；`serviceId`。
+  - `AppInstance`：`@TableName("opsdeck_service_instance")`；`serviceId`。
   - `AppInstanceVO`：`serviceId`、`serviceCode`、`serviceName`、`versionNo`（展示含 `#buildNo`）。
   - `InstanceQuery`：`serviceId`。
   - `JdkResolver.resolve(Server server, String preferredJdkHome): String`：返回 JAVA_HOME；优先指定值（必须是该服务器四列之一，传入 `.../bin/java` 时先剥成 JAVA_HOME），否则用 `defaultJdkMajor` 对应列；都没有抛 30023。
@@ -911,10 +911,10 @@ git add -A && git commit -m "feat: 新增系统设置页，支持采集间隔与
 - Modify: `README.md`、`opsdeck-backend/README.md`、`opsdeck-agent/README.md`、`opsdeck-ui/README.md`（类/包/接口/Agent 端口配置的最终状态）
 - 无代码新增。
 
-**Prerequisites:** 执行前用户提供 `OPSDECK_DB_USER` / `OPSDECK_DB_PASSWORD`（远程库 `192.168.5.200:18306`）以及 `OPSDECK_REDIS_HOST` / `OPSDECK_REDIS_PORT` / `OPSDECK_REDIS_PASSWORD`。凭证只写进 `/tmp/omp-verify.env`（权限 600），不写进仓库；每个 shell 步骤先 source 它。
+**Prerequisites:** 执行前用户提供 `OPSDECK_DB_USER` / `OPSDECK_DB_PASSWORD`（远程库 `192.168.5.200:18306`）以及 `OPSDECK_REDIS_HOST` / `OPSDECK_REDIS_PORT` / `OPSDECK_REDIS_PASSWORD`。凭证只写进 `/tmp/opsdeck-verify.env`（权限 600），不写进仓库；每个 shell 步骤先 source 它。
 
 ```bash
-cat > /tmp/omp-verify.env <<'EOF'
+cat > /tmp/opsdeck-verify.env <<'EOF'
 OPSDECK_DB_HOST=192.168.5.200
 OPSDECK_DB_PORT=18306
 OPSDECK_DB_USER=<填写>
@@ -923,31 +923,31 @@ OPSDECK_REDIS_HOST=<填写>
 OPSDECK_REDIS_PORT=<填写>
 OPSDECK_REDIS_PASSWORD=<填写>
 EOF
-chmod 600 /tmp/omp-verify.env
+chmod 600 /tmp/opsdeck-verify.env
 ```
 
 - [ ] **Step 1: 备份并执行增量脚本**
 
 ```bash
-. /tmp/omp-verify.env
+. /tmp/opsdeck-verify.env
 cd /Users/txran/Documents/LearningSpace/opsdeck
 mysqldump -h"$OPSDECK_DB_HOST" -P"$OPSDECK_DB_PORT" -u"$OPSDECK_DB_USER" -p"$OPSDECK_DB_PASSWORD" \
-  --single-transaction omp > /tmp/omp-pre-v1.3.1.sql
+  --single-transaction opsdeck > /tmp/opsdeck-pre-v1.3.1.sql
 # 先判定当前结构：有 server_type 说明已是 v1.2.0，直接跑 20261204 系列；
 # 没有 server_type 说明仍停在 v1.1.x，先补跑 20261203-01~03。
-# 若 omp_server 已有 access_port，说明已是 v1.3.1，跳过 20261203 系列（否则会加回 agent_port）。
+# 若 opsdeck_server 已有 access_port，说明已是 v1.3.1，跳过 20261203 系列（否则会加回 agent_port）。
 HAS_TYPE=$(mysql -N -h"$OPSDECK_DB_HOST" -P"$OPSDECK_DB_PORT" -u"$OPSDECK_DB_USER" -p"$OPSDECK_DB_PASSWORD" \
-  -e "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='omp' AND table_name='omp_server' AND column_name='server_type'")
+  -e "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='opsdeck' AND table_name='opsdeck_server' AND column_name='server_type'")
 if [ "$HAS_TYPE" = "0" ]; then
   for f in docs/03-数据库/sql/upgrade/20261203-*.sql; do
-    mysql -h"$OPSDECK_DB_HOST" -P"$OPSDECK_DB_PORT" -u"$OPSDECK_DB_USER" -p"$OPSDECK_DB_PASSWORD" omp < "$f"
+    mysql -h"$OPSDECK_DB_HOST" -P"$OPSDECK_DB_PORT" -u"$OPSDECK_DB_USER" -p"$OPSDECK_DB_PASSWORD" opsdeck < "$f"
   done
 fi
 for f in docs/03-数据库/sql/upgrade/20261204-*.sql; do
-  mysql -h"$OPSDECK_DB_HOST" -P"$OPSDECK_DB_PORT" -u"$OPSDECK_DB_USER" -p"$OPSDECK_DB_PASSWORD" omp < "$f"
+  mysql -h"$OPSDECK_DB_HOST" -P"$OPSDECK_DB_PORT" -u"$OPSDECK_DB_USER" -p"$OPSDECK_DB_PASSWORD" opsdeck < "$f"
 done
-mysql -h"$OPSDECK_DB_HOST" -P"$OPSDECK_DB_PORT" -u"$OPSDECK_DB_USER" -p"$OPSDECK_DB_PASSWORD" omp \
-  < docs/03-数据库/sql/omp_schema_verify.sql
+mysql -h"$OPSDECK_DB_HOST" -P"$OPSDECK_DB_PORT" -u"$OPSDECK_DB_USER" -p"$OPSDECK_DB_PASSWORD" opsdeck \
+  < docs/03-数据库/sql/opsdeck_schema_verify.sql
 ```
 
 注意：20261203 系列的目标是 v1.1.x → v1.2.0；若库已是 v1.2.0（有 ssh_port + agent_port、无 access_port），重复执行是幂等的（会 `DO 0` 跳过或按目标结构补列）。若库已经是 v1.3.1（有 access_port），不要执行 20261203 系列（会把 agent_port 加回来），只跑 20261204 系列。
@@ -957,11 +957,11 @@ Expected: 5 个脚本无报错；verify 10 张表全部 OK。若库已是 v1.3.1
 - [ ] **Step 2: 启动平台并冒烟**
 
 ```bash
-. /tmp/omp-verify.env
-mkdir -p /tmp/omp-run
-cp /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-backend/opsdeck-web/target/opsdeck-web.jar /tmp/omp-run/app.jar
-cd /tmp/omp-run
-OPSDECK_DB_URL="jdbc:mysql://$OPSDECK_DB_HOST:$OPSDECK_DB_PORT/omp?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai" \
+. /tmp/opsdeck-verify.env
+mkdir -p /tmp/opsdeck-run
+cp /Users/txran/Documents/LearningSpace/opsdeck/opsdeck-backend/opsdeck-web/target/opsdeck-web.jar /tmp/opsdeck-run/app.jar
+cd /tmp/opsdeck-run
+OPSDECK_DB_URL="jdbc:mysql://$OPSDECK_DB_HOST:$OPSDECK_DB_PORT/opsdeck?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai" \
 OPSDECK_DB_USER="$OPSDECK_DB_USER" OPSDECK_DB_PASSWORD="$OPSDECK_DB_PASSWORD" \
 OPSDECK_REDIS_HOST="$OPSDECK_REDIS_HOST" OPSDECK_REDIS_PORT="$OPSDECK_REDIS_PORT" OPSDECK_REDIS_PASSWORD="$OPSDECK_REDIS_PASSWORD" \
 OPSDECK_CRYPTO_KEY='至少16个字符的测试密钥' \
@@ -997,7 +997,7 @@ V1=$(curl -s -X POST 'http://127.0.0.1:8080/api/service/version/upload' \
 V2=$(curl -s -X POST 'http://127.0.0.1:8080/api/service/version/upload' \
   -F "serviceId=$SID" -F 'versionNo=1.2.0' -F 'file=@/tmp/b.jar' | grep -o '"data":"[^"]*"' | cut -d'"' -f4)
 curl -s "http://127.0.0.1:8080/api/service/version/page?serviceId=$SID"
-ls /tmp/omp-run/.work/storage/e2e-demo/
+ls /tmp/opsdeck-run/.work/storage/e2e-demo/
 ```
 
 Expected: 列表出现 `1.2.0#1` 与 `1.2.0#2`；目录下两个 jar 文件名分别为 `e2e-demo-1.2.0-1.jar`、`e2e-demo-1.2.0-2.jar`。再次上传 `/tmp/a.jar` 应返回 30012（文件未变化，已存在为 `1.2.0#1`）。删除 `#2` 后再传一个不同的 `c.jar`，应得到 `#3`（号段不复用）。
@@ -1049,7 +1049,7 @@ Expected: 构建成功。启动 `npm run dev` 后逐页检查：服务器列表�
 - [ ] **Step 8: 停止所有进程并同步文档**
 
 ```bash
-pkill -f '/tmp/omp-run/app.jar' || true
+pkill -f '/tmp/opsdeck-run/app.jar' || true
 pkill -f '/tmp/opsdeck-agent-e2e' || true
 pkill -f 'vite' || true
 ```

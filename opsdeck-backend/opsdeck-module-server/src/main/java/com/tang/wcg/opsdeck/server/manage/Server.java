@@ -8,14 +8,14 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 /**
- * 服务器（表 omp_server）。下划线字段由 MyBatis-Plus 自动映射为小驼峰。
+ * 服务器（表 opsdeck_server）。下划线字段由 MyBatis-Plus 自动映射为小驼峰。
  * <p>
- * 只存「身份与配置」：在线状态是投影列，容量与使用率归 omp_server_metric。
+ * 只存「身份与配置」：在线状态是投影列，容量与使用率归 opsdeck_server_metric。
  * 注意：实体的 authSecret、agentToken 是密文，禁止直接作为接口返回对象；返回一律用 VO。
  */
 @Getter
 @Setter
-@TableName("omp_server")
+@TableName("opsdeck_server")
 public class Server extends BaseEntity {
 
     /** 归属部门 */

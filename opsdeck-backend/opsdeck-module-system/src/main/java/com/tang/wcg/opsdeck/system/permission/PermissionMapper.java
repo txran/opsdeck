@@ -11,10 +11,10 @@ import java.util.List;
 public interface PermissionMapper extends BaseMapper<Permission> {
 
     @Select("""
-            SELECT DISTINCT p.perm_code FROM omp_permission p
-            JOIN omp_role_permission rp ON rp.permission_id = p.id AND rp.deleted = 0
-            JOIN omp_user_role ur ON ur.role_id = rp.role_id AND ur.deleted = 0
-            JOIN omp_role r ON r.id = ur.role_id AND r.deleted = 0 AND r.status = 'ENABLED'
+            SELECT DISTINCT p.perm_code FROM opsdeck_permission p
+            JOIN opsdeck_role_permission rp ON rp.permission_id = p.id AND rp.deleted = 0
+            JOIN opsdeck_user_role ur ON ur.role_id = rp.role_id AND ur.deleted = 0
+            JOIN opsdeck_role r ON r.id = ur.role_id AND r.deleted = 0 AND r.status = 'ENABLED'
             WHERE ur.user_id = #{userId} AND p.deleted = 0
             """)
     List<String> selectCodesByUserId(@Param("userId") Long userId);

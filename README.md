@@ -62,9 +62,8 @@ Agent 不继承平台父 pom，产物与目标机上的 JDK 无关（自带 jlin
 ### 1. 建库
 
 ```bash
-mysql -uroot -p < docs/03-数据库/sql/omp_schema.sql
-mysql -uroot -p omp < docs/03-数据库/sql/omp_schema_verify.sql   # 校验表结构
-# 说明：数据库名 omp 与表前缀 omp_ 为兼容存量库保留，未随项目更名修改
+mysql -uroot -p < docs/03-数据库/sql/opsdeck_schema.sql
+mysql -uroot -p opsdeck < docs/03-数据库/sql/opsdeck_schema_verify.sql   # 校验表结构
 ```
 
 ### 2. 启动后端
@@ -72,14 +71,13 @@ mysql -uroot -p omp < docs/03-数据库/sql/omp_schema_verify.sql   # 校验表�
 敏感配置一律走环境变量，不写进 `application.yml`：
 
 ```bash
-export OPSDECK_DB_URL='jdbc:mysql://127.0.0.1:3306/omp?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai'
+export OPSDECK_DB_URL='jdbc:mysql://127.0.0.1:3306/opsdeck?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai'
 export OPSDECK_DB_USER=root
 export OPSDECK_DB_PASSWORD=******
 export OPSDECK_REDIS_HOST=127.0.0.1
 export OPSDECK_CRYPTO_KEY='至少16个字符的密钥'   # 主密钥：经 SM3 派生 SM4 密钥，设置后不可更改
 export OPSDECK_SM2_PRIVATE_KEY='64位十六进制私钥' # 可选：不解密前端口令时每次启动随机生成
 # export OPSDECK_SM2_PUBLIC_KEY='04开头的130位十六进制公钥'  # 可选，留空由私钥推导
-# 旧的 OMP_* 环境变量仍兼容读取，新部署请使用 OPSDECK_*。
 
 java -jar opsdeck-backend/opsdeck-web/target/opsdeck-web.jar
 ```

@@ -29,22 +29,6 @@ class AgentConfigTest {
         assertEquals(9782, config.port());
     }
 
-    @Test
-    void loads_legacy_omp_properties_for_existing_installations() throws Exception {
-        Path file = writeProperties("""
-                omp.agent.server=http://127.0.0.1:8080
-                omp.agent.code=OLDCODE
-                omp.agent.port=9781
-                omp.agent.workDir=%s
-                """.formatted(tempDir.resolve("old-work")));
-
-        AgentConfig config = AgentConfig.load(file);
-
-        assertEquals("http://127.0.0.1:8080", config.server());
-        assertEquals("OLDCODE", config.code());
-        assertEquals(9781, config.port());
-    }
-
     private Path writeProperties(String content) throws Exception {
         Path file = tempDir.resolve("agent.properties");
         Files.writeString(file, content);

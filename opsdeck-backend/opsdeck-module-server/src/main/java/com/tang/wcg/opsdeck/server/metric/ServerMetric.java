@@ -10,12 +10,12 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * 服务器指标原始值（表 omp_server_metric，PRD FR-05）。保留 7 天。
+ * 服务器指标原始值（表 opsdeck_server_metric，PRD FR-05）。保留 7 天。
  * disk_detail 是 JSON 文本（各挂载点明细），保持字符串形式由前端解析。
  */
 @Getter
 @Setter
-@TableName("omp_server_metric")
+@TableName("opsdeck_server_metric")
 public class ServerMetric extends BaseEntity {
 
     private Long serverId;

@@ -8,12 +8,12 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * 发布记录（表 omp_release_record）。部署、回滚、纳管、启停各写一条。
+ * 发布记录（表 opsdeck_release_record）。部署、回滚、纳管、启停各写一条。
  * 一期不做操作审计，本表只记录与服务发布相关的事实（PRD v1.1）。
  */
 @Getter
 @Setter
-@TableName("omp_release_record")
+@TableName("opsdeck_release_record")
 public class ReleaseRecord extends BaseEntity {
 
     /** 归属部门（操作时快照） */

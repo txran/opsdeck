@@ -10,11 +10,11 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 /**
- * 部署任务（表 omp_deploy_task，PRD FR-09、FR-13）。一次部署或回滚一个任务，每个实例一个任务项。
+ * 部署任务（表 opsdeck_deploy_task，PRD FR-09、FR-13）。一次部署或回滚一个任务，每个实例一个任务项。
  */
 @Getter
 @Setter
-@TableName("omp_deploy_task")
+@TableName("opsdeck_deploy_task")
 public class DeployTask extends BaseEntity {
 
     /** 归属部门（创建时快照） */

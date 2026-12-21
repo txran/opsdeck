@@ -38,7 +38,7 @@ public final class CommandTemplates {
     private static String dirWriteTest(RemoteCommand.DirWriteTest cmd) {
         String dir = PathUtil.shellQuote(PathUtil.normalizeDir(cmd.dir()));
         return "mkdir -p " + dir + " && cd " + dir
-                + " && touch .omp_write_test && rm -f .omp_write_test && echo OK";
+                + " && touch .opsdeck_write_test && rm -f .opsdeck_write_test && echo OK";
     }
 
     private static String portCheck(RemoteCommand.PortCheck cmd) {

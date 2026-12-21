@@ -7,21 +7,21 @@
 --       架构决策见 docs/02-设计/微服务运维管理平台-技术设计文档.md 第六章
 --
 -- 执行方式（手工一次性执行，平台启动时不会自动改表）：
---   mysql -uroot -p < omp_schema.sql
+--   mysql -uroot -p < opsdeck_schema.sql
 -- 兼容：MySQL 8.0 与 9.x（未使用 9 才有的语法）
 -- 约定：
---   1. 库表以 omp_ 前缀，字段小写下划线，避开 MySQL 关键字（见各字段注释）
+--   1. 库表以 opsdeck_ 前缀，字段小写下划线，避开 MySQL 关键字（见各字段注释）
 --   2. 主键为雪花 ID，由应用生成
 --   3. 逻辑删除字段 deleted：0 未删除，删除时写入本行主键，
 --      唯一索引统一建成 (业务字段, deleted)，同名已删除行互不冲突
 --   4. 后续表结构变更写在同目录 upgrade/ 下，按日期命名，手工执行
 -- ----------------------------------------------------------------------------
 
-CREATE DATABASE IF NOT EXISTS `omp`
+CREATE DATABASE IF NOT EXISTS `opsdeck`
     DEFAULT CHARACTER SET utf8mb4
     COLLATE utf8mb4_0900_ai_ci;
 
-USE `omp`;
+USE `opsdeck`;
 
 SET NAMES utf8mb4;
 
@@ -30,7 +30,7 @@ SET NAMES utf8mb4;
 -- ----------------------------------------------------------------------------
 
 -- 服务器
-CREATE TABLE IF NOT EXISTS omp_server (
+CREATE TABLE IF NOT EXISTS opsdeck_server (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     department_id        BIGINT        NOT NULL COMMENT '归属部门',
     environment_id       BIGINT        NOT NULL COMMENT '归属环境(必须属于该部门子树)',
@@ -72,7 +72,7 @@ CREATE TABLE IF NOT EXISTS omp_server (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '服务器';
 
 -- 服务器指标（原始值，保留 7 天）
-CREATE TABLE IF NOT EXISTS omp_server_metric (
+CREATE TABLE IF NOT EXISTS opsdeck_server_metric (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     server_id            BIGINT        NOT NULL COMMENT '服务器ID',
     collect_time         DATETIME      NOT NULL COMMENT '采集时间',
@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS omp_server_metric (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '服务器指标原始值';
 
 -- 服务器指标（小时聚合，保留 90 天）
-CREATE TABLE IF NOT EXISTS omp_server_metric_hourly (
+CREATE TABLE IF NOT EXISTS opsdeck_server_metric_hourly (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     server_id            BIGINT        NOT NULL COMMENT '服务器ID',
     stat_hour            DATETIME      NOT NULL COMMENT '统计小时(整点)',
@@ -123,15 +123,15 @@ CREATE TABLE IF NOT EXISTS omp_server_metric_hourly (
     KEY idx_stat_hour (stat_hour)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '服务器指标小时聚合';
 
--- 注：omp_agent_task 已于 v1.2.0 删除。Agent 改为常驻 HTTP 服务、平台直接 POST /exec 调用，
+-- 注：opsdeck_agent_task 已于 v1.2.0 删除。Agent 改为常驻 HTTP 服务、平台直接 POST /exec 调用，
 --     指令不再落库，任务队列与五态状态机一并取消（技术设计 ADR-005、表设计 6.5）。
 
 -- ----------------------------------------------------------------------------
--- 服务模块（PRD 中的「服务」，表名 omp_services，类名仍用 App* 与代码分层的 Service 区分）
+-- 服务模块（PRD 中的「服务」，表名 opsdeck_services，类名仍用 App* 与代码分层的 Service 区分）
 -- ----------------------------------------------------------------------------
 
 -- 服务定义
-CREATE TABLE IF NOT EXISTS omp_services (
+CREATE TABLE IF NOT EXISTS opsdeck_services (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     department_id        BIGINT        NOT NULL COMMENT '归属部门',
     environment_id       BIGINT        NOT NULL COMMENT '归属环境(必须属于该部门子树)',
@@ -151,7 +151,7 @@ CREATE TABLE IF NOT EXISTS omp_services (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '服务定义';
 
 -- 服务版本库（同一版本号可多次上传，build_no 区分）
-CREATE TABLE IF NOT EXISTS omp_service_version (
+CREATE TABLE IF NOT EXISTS opsdeck_service_version (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     department_id        BIGINT        NOT NULL COMMENT '归属部门(冗余自服务)',
     environment_id       BIGINT        NOT NULL COMMENT '归属环境(冗余自服务)',
@@ -176,7 +176,7 @@ CREATE TABLE IF NOT EXISTS omp_service_version (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '服务版本库';
 
 -- 服务实例
-CREATE TABLE IF NOT EXISTS omp_service_instance (
+CREATE TABLE IF NOT EXISTS opsdeck_service_instance (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     department_id        BIGINT        NOT NULL COMMENT '归属部门(冗余自服务器)',
     environment_id       BIGINT        NOT NULL COMMENT '归属环境(冗余自服务器)',
@@ -206,7 +206,7 @@ CREATE TABLE IF NOT EXISTS omp_service_instance (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '服务实例';
 
 -- 部署任务
-CREATE TABLE IF NOT EXISTS omp_deploy_task (
+CREATE TABLE IF NOT EXISTS opsdeck_deploy_task (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     department_id        BIGINT        NOT NULL COMMENT '归属部门(创建时当前上下文快照)',
     environment_id       BIGINT        NOT NULL COMMENT '归属环境(创建时当前上下文快照)',
@@ -232,7 +232,7 @@ CREATE TABLE IF NOT EXISTS omp_deploy_task (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '部署任务';
 
 -- 部署任务项（每个实例一行）
-CREATE TABLE IF NOT EXISTS omp_deploy_item (
+CREATE TABLE IF NOT EXISTS opsdeck_deploy_item (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     task_id              BIGINT        NOT NULL COMMENT '任务ID',
     server_id            BIGINT        NOT NULL COMMENT '服务器ID',
@@ -253,7 +253,7 @@ CREATE TABLE IF NOT EXISTS omp_deploy_item (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '部署任务项';
 
 -- 发布记录
-CREATE TABLE IF NOT EXISTS omp_release_record (
+CREATE TABLE IF NOT EXISTS opsdeck_release_record (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     department_id        BIGINT        NOT NULL COMMENT '归属部门(操作时当前上下文快照)',
     environment_id       BIGINT        NOT NULL COMMENT '归属环境(操作时当前上下文快照)',
@@ -277,7 +277,7 @@ CREATE TABLE IF NOT EXISTS omp_release_record (
 -- 系统配置（运行期可改的参数，改完即时生效，不需要重启）
 -- ----------------------------------------------------------------------------
 
-CREATE TABLE IF NOT EXISTS omp_sys_config (
+CREATE TABLE IF NOT EXISTS opsdeck_sys_config (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID, 1~999预留给脚本预置项)',
     config_key           VARCHAR(64)   NOT NULL COMMENT '配置键(点分小写, 如 metric.collect.interval.sec)',
     config_value         VARCHAR(1000) NOT NULL COMMENT '配置值(统一按字符串存, 由value_type解释)',
@@ -292,7 +292,7 @@ CREATE TABLE IF NOT EXISTS omp_sys_config (
     UNIQUE KEY uk_config_key (config_key, deleted)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '系统配置';
 
-INSERT IGNORE INTO omp_sys_config
+INSERT IGNORE INTO opsdeck_sys_config
     (id, config_key, config_value, value_type, config_group, description, editable)
 VALUES
     (1, 'metric.collect.enabled',      'true', 'BOOL', 'METRIC', '是否采集服务器指标(维护窗口可临时关闭)', 1),
@@ -306,7 +306,7 @@ VALUES
 -- ----------------------------------------------------------------------------
 
 -- 部门（树，顶级为总部）
-CREATE TABLE IF NOT EXISTS omp_department (
+CREATE TABLE IF NOT EXISTS opsdeck_department (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     parent_id            BIGINT        NULL COMMENT '父部门ID, 顶级为NULL',
     dept_code            VARCHAR(64)   NOT NULL COMMENT '部门编码, 创建后不可改',
@@ -323,7 +323,7 @@ CREATE TABLE IF NOT EXISTS omp_department (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '部门';
 
 -- 环境（归属部门，创建部门时自动生成 dev）
-CREATE TABLE IF NOT EXISTS omp_environment (
+CREATE TABLE IF NOT EXISTS opsdeck_environment (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     department_id        BIGINT        NOT NULL COMMENT '归属部门',
     env_code             VARCHAR(64)   NOT NULL COMMENT '环境编码, 部门内唯一',
@@ -340,7 +340,7 @@ CREATE TABLE IF NOT EXISTS omp_environment (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '环境';
 
 -- 用户（本地账号）
-CREATE TABLE IF NOT EXISTS omp_user (
+CREATE TABLE IF NOT EXISTS opsdeck_user (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     username             VARCHAR(64)   NOT NULL COMMENT '登录名, 全局唯一',
     display_name         VARCHAR(128)  NOT NULL COMMENT '姓名/展示名',
@@ -357,7 +357,7 @@ CREATE TABLE IF NOT EXISTS omp_user (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '用户';
 
 -- 角色（全局）
-CREATE TABLE IF NOT EXISTS omp_role (
+CREATE TABLE IF NOT EXISTS opsdeck_role (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     role_code            VARCHAR(64)   NOT NULL COMMENT '角色编码, 创建后不可改',
     role_name            VARCHAR(128)  NOT NULL COMMENT '角色名称',
@@ -374,7 +374,7 @@ CREATE TABLE IF NOT EXISTS omp_role (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '角色';
 
 -- 权限（代码定义，启动同步）
-CREATE TABLE IF NOT EXISTS omp_permission (
+CREATE TABLE IF NOT EXISTS opsdeck_permission (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     parent_id            BIGINT        NULL COMMENT '父节点, 顶级为NULL',
     perm_code            VARCHAR(128)  NOT NULL COMMENT '权限码, 全局唯一',
@@ -395,7 +395,7 @@ CREATE TABLE IF NOT EXISTS omp_permission (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '权限';
 
 -- 用户角色
-CREATE TABLE IF NOT EXISTS omp_user_role (
+CREATE TABLE IF NOT EXISTS opsdeck_user_role (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     user_id              BIGINT        NOT NULL COMMENT '用户ID',
     role_id              BIGINT        NOT NULL COMMENT '角色ID',
@@ -408,7 +408,7 @@ CREATE TABLE IF NOT EXISTS omp_user_role (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '用户角色';
 
 -- 用户授权范围（部门, 环境）
-CREATE TABLE IF NOT EXISTS omp_user_scope (
+CREATE TABLE IF NOT EXISTS opsdeck_user_scope (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     user_id              BIGINT        NOT NULL COMMENT '用户ID',
     department_id        BIGINT        NOT NULL COMMENT '部门ID',
@@ -423,7 +423,7 @@ CREATE TABLE IF NOT EXISTS omp_user_scope (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '用户授权范围';
 
 -- 角色权限
-CREATE TABLE IF NOT EXISTS omp_role_permission (
+CREATE TABLE IF NOT EXISTS opsdeck_role_permission (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     role_id              BIGINT        NOT NULL COMMENT '角色ID',
     permission_id        BIGINT        NOT NULL COMMENT '权限ID',
@@ -436,7 +436,7 @@ CREATE TABLE IF NOT EXISTS omp_role_permission (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '角色权限';
 
 -- 操作台账（追加型，90天物理清理；无 update_time / deleted）
-CREATE TABLE IF NOT EXISTS omp_audit_log (
+CREATE TABLE IF NOT EXISTS opsdeck_audit_log (
     id                   BIGINT        NOT NULL COMMENT '主键(雪花ID)',
     trace_id             VARCHAR(64)   NOT NULL COMMENT '链路ID',
     user_id              BIGINT        NULL COMMENT '用户ID, 登录失败等可为空',
@@ -466,17 +466,17 @@ CREATE TABLE IF NOT EXISTS omp_audit_log (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '操作台账';
 
 -- 初始部门、环境、内置角色（admin 用户由应用启动时创建）
-INSERT IGNORE INTO omp_department
+INSERT IGNORE INTO opsdeck_department
     (id, parent_id, dept_code, dept_name, sort, status)
 VALUES
     (1, NULL, 'HQ', '总部', 0, 'ENABLED');
 
-INSERT IGNORE INTO omp_environment
+INSERT IGNORE INTO opsdeck_environment
     (id, department_id, env_code, env_name, sort, status)
 VALUES
     (1, 1, 'dev', 'dev', 0, 'ENABLED');
 
-INSERT IGNORE INTO omp_role
+INSERT IGNORE INTO opsdeck_role
     (id, role_code, role_name, role_desc, built_in, sort, status)
 VALUES
     (1, 'SUPER_ADMIN', '超级管理员', '内置角色, 拥有全部权限', 1, 0, 'ENABLED');

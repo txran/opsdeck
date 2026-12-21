@@ -22,7 +22,7 @@ import java.util.Map;
  * 指标读写（PRD FR-05，技术设计 7.6）。
  * <p>
  * 原始值与小时聚合分表；使用率与绝对值同时写；列表页最新指标走 Redis 缓存。
- * 保留天数从 omp_sys_config 读取，清理按批 5 万行物理删除。
+ * 保留天数从 opsdeck_sys_config 读取，清理按批 5 万行物理删除。
  */
 @Slf4j
 @Service
@@ -99,7 +99,7 @@ public class MetricService {
             List<ServerMetric> rows = metricMapper.selectList(Wrappers.<ServerMetric>query()
                     .in("server_id", missing)
                     .inSql("id", "SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY server_id"
-                            + " ORDER BY collect_time DESC) rn FROM omp_server_metric"
+                            + " ORDER BY collect_time DESC) rn FROM opsdeck_server_metric"
                             + " WHERE deleted = 0 AND server_id IN (" + joinIds(missing) + ")) t WHERE rn = 1")
                     .orderByDesc("collect_time"));
             for (ServerMetric row : rows) {

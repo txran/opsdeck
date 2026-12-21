@@ -10,13 +10,13 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 /**
- * 部署任务项（表 omp_deploy_item）。每个实例一行。
+ * 部署任务项（表 opsdeck_deploy_item）。每个实例一行。
  * <p>
  * 步骤明细不单独建表，以「时间 + 步骤名 + 结果 + 输出」逐行追加到 stepLog。
  */
 @Getter
 @Setter
-@TableName("omp_deploy_item")
+@TableName("opsdeck_deploy_item")
 public class DeployItem extends BaseEntity {
 
     private Long taskId;

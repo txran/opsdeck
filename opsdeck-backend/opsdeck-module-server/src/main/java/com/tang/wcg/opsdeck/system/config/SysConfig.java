@@ -6,14 +6,14 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * 运行期可改的系统配置（表 omp_sys_config，ADR-016）。
+ * 运行期可改的系统配置（表 opsdeck_sys_config，ADR-016）。
  * <p>
  * 键值表：config_value 统一按字符串存，由 value_type 解释；范围校验在
  * {@link SysConfigRules} 里，不落库。
  */
 @Getter
 @Setter
-@TableName("omp_sys_config")
+@TableName("opsdeck_sys_config")
 public class SysConfig extends BaseEntity {
 
     private String configKey;

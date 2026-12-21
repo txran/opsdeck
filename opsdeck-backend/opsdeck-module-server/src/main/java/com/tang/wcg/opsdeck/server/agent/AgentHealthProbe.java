@@ -29,7 +29,7 @@ import java.util.List;
  * 服务器探活（技术设计 7.2、7.7）。SSH 与 Agent 共用一套判定：
  * 平台主动探测，连续 3 次失败按「曾在线 → LOST，从未在线 → OFFLINE」处理。
  * <p>
- * 探测间隔来自 omp_sys_config（server.probe.interval.sec）；这里用固定 10 秒 tick，
+ * 探测间隔来自 opsdeck_sys_config（server.probe.interval.sec）；这里用固定 10 秒 tick，
  * 累计到配置间隔才跑一轮，避免把配置表变成热表。
  */
 @Slf4j

@@ -26,7 +26,7 @@ import java.util.List;
  * 指标采集与清理（技术设计 7.6）。
  * <p>
  * SSH 与 Agent 都由平台主动拉取：SSH 执行组合命令，Agent 走 GET /metrics，
- * 差异只在 RemoteChannel 实现。采集间隔与开关来自 omp_sys_config；用固定 10 秒 tick
+ * 差异只在 RemoteChannel 实现。采集间隔与开关来自 opsdeck_sys_config；用固定 10 秒 tick
  * 累计到配置间隔才跑一轮，避免每次查库。
  * <p>
  * 采集失败只记日志，不改在线状态——探活由 AgentHealthProbe 统一维护。

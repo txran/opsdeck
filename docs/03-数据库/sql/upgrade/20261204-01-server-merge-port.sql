@@ -4,7 +4,7 @@
 -- 目标版本：v1.3.0
 --
 -- 变更内容：
---   1. omp_server 增加 access_port    —— 一个服务器同时只有一种接入通道，端口二选一
+--   1. opsdeck_server 增加 access_port    —— 一个服务器同时只有一种接入通道，端口二选一
 --   2. 按 access_type 回填存量数据     —— AGENT 取 agent_port，其余取 ssh_port
 --   3. 删除 ssh_port、agent_port
 --   4. 增加 ck_access_port 约束
@@ -22,15 +22,15 @@
 -- 执行顺序：先执行本脚本再上代码。旧代码读 ssh_port / agent_port，删列后会启动失败。
 -- ----------------------------------------------------------------------------
 
-USE `omp`;
+USE `opsdeck`;
 
 SET NAMES utf8mb4;
 
 -- 1. 新增 access_port（先允许为空，回填后再收紧）
 SET @c := (SELECT COUNT(*) FROM information_schema.columns
-           WHERE table_schema = 'omp' AND table_name = 'omp_server' AND column_name = 'access_port');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_server' AND column_name = 'access_port');
 SET @s := IF(@c = 0,
-    'ALTER TABLE `omp_server` ADD COLUMN `access_port` INT NULL COMMENT ''接入端口(随access_type: SSH默认22, Agent默认9781)'' AFTER `access_type`',
+    'ALTER TABLE `opsdeck_server` ADD COLUMN `access_port` INT NULL COMMENT ''接入端口(随access_type: SSH默认22, Agent默认9781)'' AFTER `access_type`',
     'DO 0');
 PREPARE stmt FROM @s;
 EXECUTE stmt;
@@ -38,13 +38,13 @@ DEALLOCATE PREPARE stmt;
 
 -- 2. 回填：优先取当前通道对应的端口，其次取另一个，最后兜底 22
 SET @has_ssh   := (SELECT COUNT(*) FROM information_schema.columns
-                   WHERE table_schema = 'omp' AND table_name = 'omp_server' AND column_name = 'ssh_port');
+                   WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_server' AND column_name = 'ssh_port');
 SET @has_agent := (SELECT COUNT(*) FROM information_schema.columns
-                   WHERE table_schema = 'omp' AND table_name = 'omp_server' AND column_name = 'agent_port');
+                   WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_server' AND column_name = 'agent_port');
 
 SET @s := IF(@has_ssh + @has_agent > 0,
     CONCAT(
-      'UPDATE `omp_server` SET `access_port` = CASE ',
+      'UPDATE `opsdeck_server` SET `access_port` = CASE ',
         IF(@has_agent > 0, 'WHEN `access_type` = ''AGENT'' AND `agent_port` IS NOT NULL AND `agent_port` > 0 THEN `agent_port` ', ''),
         IF(@has_ssh   > 0, 'WHEN `ssh_port` IS NOT NULL AND `ssh_port` > 0 THEN `ssh_port` ', ''),
         IF(@has_agent > 0, 'WHEN `agent_port` IS NOT NULL AND `agent_port` > 0 THEN `agent_port` ', ''),
@@ -56,43 +56,43 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 -- 3. 收紧为 NOT NULL
-UPDATE `omp_server` SET `access_port` = 22 WHERE `access_port` IS NULL;
-ALTER TABLE `omp_server`
+UPDATE `opsdeck_server` SET `access_port` = 22 WHERE `access_port` IS NULL;
+ALTER TABLE `opsdeck_server`
     MODIFY COLUMN `access_port` INT NOT NULL COMMENT '接入端口(随access_type: SSH默认22, Agent默认9781)';
 
 -- 4. 删除旧的两列
-SET @s := IF(@has_ssh > 0, 'ALTER TABLE `omp_server` DROP COLUMN `ssh_port`', 'DO 0');
+SET @s := IF(@has_ssh > 0, 'ALTER TABLE `opsdeck_server` DROP COLUMN `ssh_port`', 'DO 0');
 PREPARE stmt FROM @s;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
-SET @s := IF(@has_agent > 0, 'ALTER TABLE `omp_server` DROP COLUMN `agent_port`', 'DO 0');
+SET @s := IF(@has_agent > 0, 'ALTER TABLE `opsdeck_server` DROP COLUMN `agent_port`', 'DO 0');
 PREPARE stmt FROM @s;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 -- 5. 端口范围约束
 SET @c := (SELECT COUNT(*) FROM information_schema.table_constraints
-           WHERE table_schema = 'omp' AND table_name = 'omp_server' AND constraint_name = 'ck_access_port');
+           WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_server' AND constraint_name = 'ck_access_port');
 SET @s := IF(@c = 0,
-    'ALTER TABLE `omp_server` ADD CONSTRAINT `ck_access_port` CHECK (`access_port` BETWEEN 1 AND 65535)',
+    'ALTER TABLE `opsdeck_server` ADD CONSTRAINT `ck_access_port` CHECK (`access_port` BETWEEN 1 AND 65535)',
     'DO 0');
 PREPARE stmt FROM @s;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 -- 6. 自检
-SELECT 'omp_server.access_port' AS item, COUNT(*) AS cnt
+SELECT 'opsdeck_server.access_port' AS item, COUNT(*) AS cnt
 FROM information_schema.columns
-WHERE table_schema = 'omp' AND table_name = 'omp_server' AND column_name = 'access_port'
+WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_server' AND column_name = 'access_port'
 UNION ALL
 SELECT 'legacy port columns left', COUNT(*)
 FROM information_schema.columns
-WHERE table_schema = 'omp' AND table_name = 'omp_server' AND column_name IN ('ssh_port', 'agent_port')
+WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_server' AND column_name IN ('ssh_port', 'agent_port')
 UNION ALL
 SELECT 'ck_access_port', COUNT(*)
 FROM information_schema.table_constraints
-WHERE table_schema = 'omp' AND table_name = 'omp_server' AND constraint_name = 'ck_access_port'
+WHERE table_schema = 'opsdeck' AND table_name = 'opsdeck_server' AND constraint_name = 'ck_access_port'
 UNION ALL
-SELECT 'null access_port', COUNT(*) FROM `omp_server` WHERE `access_port` IS NULL;
+SELECT 'null access_port', COUNT(*) FROM `opsdeck_server` WHERE `access_port` IS NULL;
 -- 期望：1 / 0 / 1 / 0
