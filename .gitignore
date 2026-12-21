@@ -46,3 +46,6 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# ---- 本地 AI 工作日志 ----
+.workbuddy/
