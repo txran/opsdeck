@@ -16,7 +16,7 @@ SELECT e.table_name,
        IFNULL(a.column_count, 0) AS actual_columns,
        IF(e.column_count = IFNULL(a.column_count, 0), 'OK', 'MISMATCH') AS result
 FROM (
-    SELECT 'opsdeck_server'              AS table_name, 30 AS column_count
+    SELECT 'opsdeck_server'              AS table_name, 32 AS column_count
     UNION ALL SELECT 'opsdeck_server_metric',         19
     UNION ALL SELECT 'opsdeck_server_metric_hourly',  19
     UNION ALL SELECT 'opsdeck_department',             9
@@ -28,7 +28,7 @@ FROM (
     UNION ALL SELECT 'opsdeck_user_scope',             7
     UNION ALL SELECT 'opsdeck_role_permission',        6
     UNION ALL SELECT 'opsdeck_audit_log',             21
-    UNION ALL SELECT 'opsdeck_services',              13
+    UNION ALL SELECT 'opsdeck_services',              12
     UNION ALL SELECT 'opsdeck_service_version',       17
     UNION ALL SELECT 'opsdeck_service_instance',      21
     UNION ALL SELECT 'opsdeck_deploy_task',           17

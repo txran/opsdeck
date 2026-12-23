@@ -53,7 +53,6 @@ public class AppService {
         app.setEnvironmentId(scope.environmentId());
         app.setServiceCode(request.serviceCode());
         app.setServiceName(request.serviceName());
-        app.setDefaultPort(request.defaultPort());
         app.setStartCmdTemplate(StringUtils.hasText(request.startCmdTemplate())
                 ? request.startCmdTemplate().trim() : DEFAULT_START_CMD);
         app.setDefaultJvmArgs(emptyToNull(request.defaultJvmArgs()));
@@ -72,7 +71,6 @@ public class AppService {
         appMapper.update(null, Wrappers.<App>lambdaUpdate()
                 .eq(App::getId, app.getId())
                 .set(App::getServiceName, request.serviceName())
-                .set(App::getDefaultPort, request.defaultPort())
                 .set(App::getStartCmdTemplate, StringUtils.hasText(request.startCmdTemplate())
                         ? request.startCmdTemplate().trim() : DEFAULT_START_CMD)
                 .set(App::getDefaultJvmArgs, emptyToNull(request.defaultJvmArgs()))
@@ -163,7 +161,6 @@ public class AppService {
         vo.setId(app.getId());
         vo.setServiceCode(app.getServiceCode());
         vo.setServiceName(app.getServiceName());
-        vo.setDefaultPort(app.getDefaultPort());
         vo.setStartCmdTemplate(app.getStartCmdTemplate());
         vo.setDefaultJvmArgs(app.getDefaultJvmArgs());
         vo.setDefaultProgArgs(app.getDefaultProgArgs());

@@ -23,6 +23,7 @@ import com.tang.wcg.opsdeck.server.channel.RemoteCommand;
 import com.tang.wcg.opsdeck.server.manage.OnlineStatus;
 import com.tang.wcg.opsdeck.server.manage.Server;
 import com.tang.wcg.opsdeck.server.manage.ServerMapper;
+import com.tang.wcg.opsdeck.server.manage.ServerPortPool;
 import com.tang.wcg.opsdeck.system.scope.DataScope;
 import com.tang.wcg.opsdeck.system.scope.DataScopeService;
 import lombok.extern.slf4j.Slf4j;
@@ -38,9 +39,11 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -158,7 +161,13 @@ public class DeployService {
             }
 
             if (!server.isApp()) {
-                errors.add("该服务器是版本库类型，不能部署服务");
+                errors.add("该服务器是制品库类型，不能部署服务");
+            }
+            if (instance == null && server.isApp()) {
+                String poolError = newInstancePortPoolError(server, port);
+                if (poolError != null) {
+                    errors.add(poolError);
+                }
             }
             if (server.getOnlineStatus() != OnlineStatus.ONLINE) {
                 errors.add("服务器未在线（当前状态：" + server.getOnlineStatus().getLabel() + "）");
@@ -221,6 +230,86 @@ public class DeployService {
 
         boolean passed = results.stream().allMatch(DeployPrecheckResult.ItemResult::ok);
         return new DeployPrecheckResult(passed, version.getFileSize() == null ? 0 : version.getFileSize(), results);
+    }
+
+    /**
+     * 按服务器端口池为新实例分配端口：每台服务器独立取池内最小未占用端口。
+     * 已删除实例不占用端口；已有实例重新部署不经过这里，沿用原端口。
+     */
+    public PortAllocationResult allocatePorts(PortAllocationRequest request) {
+        DataScope scope = dataScopeService.current();
+        List<Long> serverIds = request.serverIds() == null ? List.of() : request.serverIds().stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (serverIds.isEmpty()) {
+            return new PortAllocationResult(List.of());
+        }
+
+        Map<Long, Set<Integer>> occupied = new HashMap<>();
+        List<AppInstance> instances = instanceMapper.selectList(Wrappers.<AppInstance>lambdaQuery()
+                .in(AppInstance::getServerId, serverIds));
+        if (instances != null) {
+            for (AppInstance instance : instances) {
+                if (instance.getServerId() != null && instance.getPort() != null) {
+                    occupied.computeIfAbsent(instance.getServerId(), k -> new HashSet<>()).add(instance.getPort());
+                }
+            }
+        }
+
+        List<PortAllocationItem> items = new ArrayList<>();
+        for (Long serverId : serverIds) {
+            Server server = serverMapper.selectById(serverId);
+            if (server == null) {
+                items.add(new PortAllocationItem(serverId, null, null, "服务器不存在"));
+                continue;
+            }
+            if (!scope.allows(server.getDepartmentId(), server.getEnvironmentId())) {
+                items.add(new PortAllocationItem(serverId, server.getServerName(), null, "服务器不在当前部门/环境"));
+                continue;
+            }
+            if (!server.isApp()) {
+                items.add(new PortAllocationItem(serverId, server.getServerName(), null, "该服务器是制品库，不能分配服务端口"));
+                continue;
+            }
+            if (!validPool(server)) {
+                items.add(new PortAllocationItem(serverId, server.getServerName(), null, "请先为该服务器配置服务端口池"));
+                continue;
+            }
+            Set<Integer> used = occupied.getOrDefault(serverId, Set.of());
+            Integer allocated = null;
+            for (int port = server.getServicePortStart(); port <= server.getServicePortEnd(); port++) {
+                if (!used.contains(port)) {
+                    allocated = port;
+                    break;
+                }
+            }
+            if (allocated == null) {
+                items.add(new PortAllocationItem(serverId, server.getServerName(), null,
+                        "端口池已耗尽（" + server.getServicePortStart() + "-" + server.getServicePortEnd() + "）"));
+            } else {
+                items.add(new PortAllocationItem(serverId, server.getServerName(), allocated, null));
+            }
+        }
+        return new PortAllocationResult(items);
+    }
+
+    private static boolean validPool(Server server) {
+        Integer start = server.getServicePortStart();
+        Integer end = server.getServicePortEnd();
+        return start != null && end != null && start >= ServerPortPool.MIN_PORT
+                && end <= ServerPortPool.MAX_PORT && start <= end;
+    }
+
+    private static String newInstancePortPoolError(Server server, Integer port) {
+        if (!validPool(server)) {
+            return "请先为该服务器配置服务端口池";
+        }
+        if (!ServerPortPool.contains(server.getServicePortStart(), server.getServicePortEnd(), port)) {
+            return "端口 " + port + " 不在服务端口池 " + server.getServicePortStart()
+                    + "-" + server.getServicePortEnd() + " 内";
+        }
+        return null;
     }
 
     // ---------------- 创建任务 ----------------
@@ -428,6 +517,10 @@ public class DeployService {
                 throw new BizException(com.tang.wcg.opsdeck.server.manage.ServerErrorCode.SERVER_NOT_FOUND);
             }
             checkDeployable(server, app, item.port());
+            String poolError = newInstancePortPoolError(server, item.port());
+            if (poolError != null) {
+                throw BizException.paramError(poolError);
+            }
             Long occupied = instanceMapper.selectCount(Wrappers.<AppInstance>lambdaQuery()
                     .eq(AppInstance::getServerId, server.getId())
                     .eq(AppInstance::getPort, item.port()));
@@ -459,7 +552,7 @@ public class DeployService {
                     "服务与服务器不在同一部门+环境");
         }
         if (!server.isApp()) {
-            throw BizException.paramError("该服务器是版本库类型，不能部署服务");
+            throw BizException.paramError("该服务器是制品库类型，不能部署服务");
         }
         if (server.getOnlineStatus() != OnlineStatus.ONLINE) {
             throw new BizException(AppErrorCode.SERVER_STATUS_UNCONFIRMED);

@@ -79,7 +79,7 @@ public class JdkScanService {
     public ScanState scan(Long serverId) {
         Server server = getServer(serverId);
         if (!server.isApp()) {
-            throw BizException.paramError("版本库服务器不执行 JDK 扫描");
+            throw BizException.paramError("制品库服务器不执行 JDK 扫描");
         }
         ScanState current = states.get(serverId);
         if (current != null && current.running()) {

@@ -22,9 +22,9 @@ public class AppVersionServerDeleteChecker implements ServerDeleteChecker {
     public Optional<String> blockReason(Long serverId) {
         Long count = versionMapper.countByStorageServerIncludingDeleted(serverId);
         if (count != null && count > 0) {
-            return Optional.of("该服务器是版本库，仍有 " + count
+            return Optional.of("该服务器是制品库，仍有 " + count
                     + " 条版本记录（含已删除记录）指向这里；请先清理物理文件、删除版本记录，"
-                    + "已删除记录留下的文件需在版本库服务器上手工清理后再删除服务器");
+                    + "已删除记录留下的文件需在制品库服务器上手工清理后再删除服务器");
         }
         return Optional.empty();
     }

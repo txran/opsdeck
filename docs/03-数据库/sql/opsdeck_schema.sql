@@ -1,6 +1,6 @@
 -- ----------------------------------------------------------------------------
 -- OpsDeck 微服务运维管理平台 建库建表脚本
--- 版本：v1.4.0    日期：2026-12-11
+-- 版本：v1.5.0    日期：2026-12-23
 -- 说明：本脚本反映当前完整结构（含二期权限管理），供全新建库使用。存量库请勿重跑本脚本
 --       （全是 IF NOT EXISTS，不会改已存在的表），按序执行 upgrade/ 下的增量脚本。
 -- 依据：docs/03-数据库/数据库表设计.md（表结构的唯一权威描述；本脚本是它的落地实现）
@@ -57,6 +57,8 @@ CREATE TABLE IF NOT EXISTS opsdeck_server (
     jdk21_home           VARCHAR(255)  NULL COMMENT 'JDK21的JAVA_HOME',
     default_jdk_major    TINYINT       NULL COMMENT '默认JDK主版本 8/11/17/21, 实例未指定时使用',
     install_root         VARCHAR(255)  NULL COMMENT '实例安装目录(绝对路径), 为空时该服务器不可部署',
+    service_port_start   INT           NULL COMMENT '服务端口池起始端口, 仅APP有效',
+    service_port_end     INT           NULL COMMENT '服务端口池结束端口, 仅APP有效',
     repo_root            VARCHAR(255)  NULL COMMENT '版本库存放根目录(绝对路径), 仅REPO类型有效',
     create_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     update_time          DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '更新时间(业务更新时由应用显式写入, 探活不刷新)',
@@ -68,6 +70,7 @@ CREATE TABLE IF NOT EXISTS opsdeck_server (
     CONSTRAINT ck_default_jdk_major CHECK (default_jdk_major IS NULL OR default_jdk_major IN (8, 11, 17, 21)),
     CONSTRAINT ck_server_type CHECK (server_type IN ('APP', 'REPO')),
     CONSTRAINT ck_access_port CHECK (access_port BETWEEN 1 AND 65535),
+    CONSTRAINT ck_service_port_pool CHECK ((server_type = 'REPO' AND service_port_start IS NULL AND service_port_end IS NULL) OR (server_type = 'APP' AND service_port_start IS NOT NULL AND service_port_end IS NOT NULL AND service_port_start >= 1024 AND service_port_end <= 65535 AND service_port_start <= service_port_end)),
     CONSTRAINT ck_repo_no_jdk CHECK (server_type = 'APP' OR (jdk8_home IS NULL AND jdk11_home IS NULL AND jdk17_home IS NULL AND jdk21_home IS NULL AND default_jdk_major IS NULL AND install_root IS NULL))
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '服务器';
 
@@ -137,7 +140,6 @@ CREATE TABLE IF NOT EXISTS opsdeck_services (
     environment_id       BIGINT        NOT NULL COMMENT '归属环境(必须属于该部门子树)',
     service_code         VARCHAR(64)   NOT NULL COMMENT '服务编码, 创建后不可改',
     service_name         VARCHAR(128)  NOT NULL COMMENT '服务名称',
-    default_port         INT           NULL COMMENT '默认端口(default为关键字)',
     start_cmd_template   TEXT          NULL COMMENT '启动命令模板',
     default_jvm_args     TEXT          NULL COMMENT '默认JVM参数',
     default_prog_args    TEXT          NULL COMMENT '默认程序参数',

@@ -22,7 +22,6 @@
             <div class="sub mono">{{ row.serviceCode }}</div>
           </template>
         </el-table-column>
-        <el-table-column prop="defaultPort" label="默认端口" width="90" />
         <el-table-column label="实例（运行/总）" width="130">
           <template #default="{ row }">
             <!-- 点数字直接进该服务的实例列表，不用先进详情再找 tab -->

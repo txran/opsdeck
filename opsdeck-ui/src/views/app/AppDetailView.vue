@@ -8,7 +8,6 @@
             <span class="code mono">{{ service.serviceCode }}</span>
           </div>
           <div class="meta">
-            <span>默认端口：{{ service.defaultPort || '-' }}</span>
             <span>版本：{{ versions.length }}</span>
             <span>实例：{{ instances.length }}</span>
             <span>创建时间：{{ service.createTime }}</span>

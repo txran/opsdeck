@@ -8,6 +8,11 @@ export function precheckDeploy(data) {
   return request.post('/deploy/precheck', data, { timeout: 120000 })
 }
 
+/** 按服务器端口池为新实例分配端口，入参 { serverIds: [] } */
+export function allocateDeployPorts(serverIds) {
+  return request.post('/deploy/allocate-ports', { serverIds })
+}
+
 /** 创建部署任务，返回任务 id */
 export function createDeploy(data) {
   return request.post('/deploy/create', data)

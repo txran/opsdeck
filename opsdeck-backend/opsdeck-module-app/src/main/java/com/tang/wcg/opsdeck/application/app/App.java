@@ -27,9 +27,6 @@ public class App extends BaseEntity {
 
     private String serviceName;
 
-    /** 默认端口 */
-    private Integer defaultPort;
-
     /** 启动命令模板，支持 {jdk} {jvm} {jar} {args} {port} {dir} */
     private String startCmdTemplate;
 

@@ -13,7 +13,6 @@ public class AppVO {
     private Long id;
     private String serviceCode;
     private String serviceName;
-    private Integer defaultPort;
     private String startCmdTemplate;
     private String defaultJvmArgs;
     private String defaultProgArgs;

@@ -10,8 +10,8 @@ import lombok.Getter;
 @Getter
 public enum ServerType {
 
-    APP("服务运行"),
-    REPO("版本库");
+    APP("运行节点"),
+    REPO("制品库");
 
     @EnumValue
     @JsonValue

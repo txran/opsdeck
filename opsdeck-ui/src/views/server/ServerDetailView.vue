@@ -32,7 +32,13 @@
         <el-descriptions-item v-if="isApp" label="实例安装目录">
           <span class="mono">{{ detail?.installRoot || '未配置' }}</span>
         </el-descriptions-item>
-        <el-descriptions-item v-else label="版本库存放根目录">
+        <el-descriptions-item v-if="isApp" label="服务端口池">
+          <span v-if="detail?.servicePortStart != null && detail?.servicePortEnd != null" class="mono">
+            {{ detail.servicePortStart }} ~ {{ detail.servicePortEnd }}
+          </span>
+          <el-tag v-else type="warning" disable-transitions>未配置</el-tag>
+        </el-descriptions-item>
+        <el-descriptions-item v-else label="制品库存放根目录">
           <span class="mono">{{ detail?.repoRoot || '未配置' }}</span>
         </el-descriptions-item>
         <el-descriptions-item v-if="isApp" label="默认 JDK">

@@ -48,7 +48,7 @@ public class VersionStorage {
     public StagedFile stage(MultipartFile file, Long departmentId, Long environmentId) throws IOException {
         Server repo = serverService.findRepoServer(departmentId, environmentId);
         if (repo == null) {
-            throw BizException.paramError("当前部门/环境未配置在线的版本库服务器，无法上传版本");
+            throw BizException.paramError("当前部门/环境未配置在线的制品库服务器，无法上传版本");
         }
         return stageRepo(repo, file);
     }
@@ -181,7 +181,7 @@ public class VersionStorage {
 
     private StagedFile stageRepo(Server repo, MultipartFile file) throws IOException {
         if (repo.getAccessType() == null || !repo.getAccessType().isSsh()) {
-            throw BizException.paramError("版本库服务器必须配置 SSH 凭证，上传走 SFTP");
+            throw BizException.paramError("制品库服务器必须配置 SSH 凭证，上传走 SFTP");
         }
         String root = requireRepoRoot(repo);
         String tempRemote = root + "/.tmp/" + UUID.randomUUID() + ".part";
@@ -224,7 +224,7 @@ public class VersionStorage {
 
     private static String requireRepoRoot(Server repo) {
         if (repo.getRepoRoot() == null || repo.getRepoRoot().isBlank()) {
-            throw BizException.paramError("版本库服务器未配置存放根目录");
+            throw BizException.paramError("制品库服务器未配置存放根目录");
         }
         return repo.getRepoRoot();
     }

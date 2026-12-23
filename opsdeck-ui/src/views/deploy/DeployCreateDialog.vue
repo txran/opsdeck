@@ -97,7 +97,18 @@
           <el-tag v-else type="warning" disable-transitions>待配置</el-tag>
         </template>
       </el-table-column>
+      <el-table-column label="分配端口" width="110">
+        <template #default="{ row }">
+          <span v-if="portOf(row) != null" class="mono">{{ portOf(row) }}</span>
+          <el-tooltip v-else :content="portErrorOf(row) || '端口分配中'" placement="top">
+            <span class="port-error">{{ portErrorOf(row) || '分配中…' }}</span>
+          </el-tooltip>
+        </template>
+      </el-table-column>
     </el-table>
+    <div v-if="mode === 'server'" class="help">
+      端口由平台按目标服务器的服务端口池统一分配，避免同机多服务、多实例冲突。
+    </div>
 
     <el-collapse class="override">
       <el-collapse-item title="覆盖启动参数（可选，留空沿用服务默认值）" name="override">
@@ -158,7 +169,7 @@ import { ACCESS_TYPE, INSTANCE_STATUS, ONLINE_STATUS } from '../../constants/sta
 import { listVersions } from '../../api/version'
 import { pageInstances } from '../../api/instance'
 import { pageServers } from '../../api/server'
-import { createDeploy, precheckDeploy } from '../../api/deploy'
+import { allocateDeployPorts, createDeploy, precheckDeploy } from '../../api/deploy'
 
 const props = defineProps({
   apps: { type: Array, default: () => [] }
@@ -170,6 +181,7 @@ const mode = ref('instance')
 const versions = ref([])
 const instances = ref([])
 const servers = ref([])
+const portAllocations = ref({})
 const selectedInstances = ref([])
 const selectedServers = ref([])
 const checking = ref(false)
@@ -206,6 +218,7 @@ function reset() {
   mode.value = 'instance'
   versions.value = []
   instances.value = []
+  portAllocations.value = {}
   selectedInstances.value = []
   selectedServers.value = []
   precheckResult.value = null
@@ -225,6 +238,21 @@ async function onServiceChange(serviceId) {
 async function loadServers() {
   const data = await pageServers({ pageNum: 1, pageSize: 200 })
   servers.value = (data.list || []).filter((s) => s.serverType === 'APP' && s.installRootConfigured)
+  if (!servers.value.length) return
+  const allocation = await allocateDeployPorts(servers.value.map((s) => s.id))
+  const map = {}
+  ;(allocation?.items || []).forEach((item) => {
+    map[String(item.serverId)] = item
+  })
+  portAllocations.value = map
+}
+
+function portOf(server) {
+  return portAllocations.value[String(server.id)]?.port ?? null
+}
+
+function portErrorOf(server) {
+  return portAllocations.value[String(server.id)]?.error || ''
 }
 
 function onModeChange() {
@@ -240,13 +268,7 @@ function buildItems() {
   if (mode.value === 'instance') {
     return selectedInstances.value.map((row) => ({ instanceId: row.id, port: row.port, ...extra }))
   }
-  return selectedServers.value.map((row) => ({ serverId: row.id, port: defaultPortOf(row), ...extra }))
-}
-
-/** 新实例端口默认取服务默认端口 + 该服务器上已占用端口的偏移，避免明显冲突 */
-function defaultPortOf(server) {
-  const app = props.apps.find((a) => String(a.id) === String(form.serviceId))
-  return app?.defaultPort || 8080
+  return selectedServers.value.map((row) => ({ serverId: row.id, port: portOf(row), ...extra }))
 }
 
 function validate() {
@@ -261,6 +283,15 @@ function validate() {
   if (!selectedCount.value) {
     ElMessage.warning(mode.value === 'instance' ? '请选择要部署的实例' : '请选择目标服务器')
     return false
+  }
+  if (mode.value === 'server') {
+    const invalid = selectedServers.value.find((row) => portOf(row) == null)
+    if (invalid) {
+      ElMessage.warning(portErrorOf(invalid)
+        ? `服务器「${invalid.serverName}」无法分配端口：${portErrorOf(invalid)}`
+        : `服务器「${invalid.serverName}」尚未分配端口，请稍后重试`)
+      return false
+    }
   }
   return true
 }
@@ -309,6 +340,11 @@ defineExpose({ open })
 <style scoped>
 .sub {
   color: #909399;
+  font-size: 12px;
+}
+
+.port-error {
+  color: #f56c6c;
   font-size: 12px;
 }
 

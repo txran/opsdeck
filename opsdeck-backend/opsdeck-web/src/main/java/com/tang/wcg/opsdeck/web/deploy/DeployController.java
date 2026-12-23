@@ -6,6 +6,8 @@ import com.tang.wcg.opsdeck.application.deploy.DeployPrecheckResult;
 import com.tang.wcg.opsdeck.application.deploy.DeployQuery;
 import com.tang.wcg.opsdeck.application.deploy.DeployService;
 import com.tang.wcg.opsdeck.application.deploy.DeployTaskVO;
+import com.tang.wcg.opsdeck.application.deploy.PortAllocationRequest;
+import com.tang.wcg.opsdeck.application.deploy.PortAllocationResult;
 import com.tang.wcg.opsdeck.common.result.PageResult;
 import com.tang.wcg.opsdeck.common.result.Result;
 import jakarta.validation.Valid;
@@ -33,6 +35,12 @@ public class DeployController {
     @PreAuthorize("hasAuthority('deploy:create')")
     public Result<DeployPrecheckResult> precheck(@Valid @RequestBody DeployPrecheckRequest request) {
         return Result.ok(deployService.precheck(request));
+    }
+
+    @PostMapping("/allocate-ports")
+    @PreAuthorize("hasAuthority('deploy:create')")
+    public Result<PortAllocationResult> allocatePorts(@Valid @RequestBody PortAllocationRequest request) {
+        return Result.ok(deployService.allocatePorts(request));
     }
 
     @PostMapping("/create")

@@ -43,7 +43,7 @@ class AppServiceUpdateNullTest {
 
         AppService service = new AppService(appMapper, mock(AppVersionMapper.class),
                 mock(AppInstanceMapper.class), mock(DataScopeService.class));
-        AppUpdateRequest request = new AppUpdateRequest("demo", 8080, AppService.DEFAULT_START_CMD,
+        AppUpdateRequest request = new AppUpdateRequest("demo", AppService.DEFAULT_START_CMD,
                 "  ", null, "");
 
         service.update(1L, request);

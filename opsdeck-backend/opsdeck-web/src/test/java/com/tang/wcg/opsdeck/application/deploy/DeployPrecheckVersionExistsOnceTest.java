@@ -68,8 +68,8 @@ class DeployPrecheckVersionExistsOnceTest {
                 scopeService, mock(ThreadPoolTaskExecutor.class));
 
         service.precheck(new DeployPrecheckRequest(10L, 30L, List.of(
-                new DeployItemRequest(null, 1L, 8080, null, null, null, null, null),
-                new DeployItemRequest(null, 2L, 8081, null, null, null, null, null))));
+                new DeployItemRequest(null, 1L, 20000, null, null, null, null, null),
+                new DeployItemRequest(null, 2L, 20001, null, null, null, null, null))));
 
         verify(versionStorage, times(1)).exists(version);
     }
@@ -82,6 +82,8 @@ class DeployPrecheckVersionExistsOnceTest {
         server.setServerType(ServerType.APP);
         server.setOnlineStatus(OnlineStatus.ONLINE);
         server.setInstallRoot("/opt/opsdeck");
+        server.setServicePortStart(20000);
+        server.setServicePortEnd(29999);
         server.setDepartmentId(1L);
         server.setEnvironmentId(1L);
         return server;

@@ -22,9 +22,6 @@
       <el-form-item label="服务名称" prop="serviceName">
         <el-input v-model="form.serviceName" maxlength="128" />
       </el-form-item>
-      <el-form-item label="默认端口">
-        <el-input-number v-model="form.defaultPort" :min="1" :max="65535" controls-position="right" />
-      </el-form-item>
 
       <el-divider content-position="left">默认启动配置</el-divider>
 
@@ -70,7 +67,6 @@ const isEdit = computed(() => currentId.value != null)
 const emptyForm = () => ({
   serviceCode: '',
   serviceName: '',
-  defaultPort: 8080,
   startCmdTemplate: '',
   defaultJvmArgs: '',
   defaultProgArgs: '',
@@ -98,7 +94,6 @@ function open(row) {
     Object.assign(form, {
       serviceCode: row.serviceCode,
       serviceName: row.serviceName,
-      defaultPort: row.defaultPort || 8080,
       startCmdTemplate: row.startCmdTemplate || '',
       defaultJvmArgs: row.defaultJvmArgs || '',
       defaultProgArgs: row.defaultProgArgs || '',

@@ -4,8 +4,8 @@
  */
 
 export const SERVER_TYPE = {
-  APP: { label: '服务运行', tag: 'primary' },
-  REPO: { label: '版本库', tag: 'warning' }
+  APP: { label: '运行节点', tag: 'primary' },
+  REPO: { label: '制品库', tag: 'warning' }
 }
 
 export const ACCESS_TYPE = {

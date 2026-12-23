@@ -121,6 +121,8 @@ public class AgentService {
         server.setServerName(uniqueName(request));
         server.setHostIp(hostIp);
         server.setServerType(ServerType.APP);
+        server.setServicePortStart(com.tang.wcg.opsdeck.server.manage.ServerPortPool.DEFAULT_START);
+        server.setServicePortEnd(com.tang.wcg.opsdeck.server.manage.ServerPortPool.DEFAULT_END);
         server.setAccessType(AccessType.AGENT);
         server.setAccessPort(port);
         server.setAgentId(agentId);

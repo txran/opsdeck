@@ -57,8 +57,14 @@ public class ServerCreateRequest {
     @Size(max = 255, message = "实例安装目录最多 255 个字符")
     private String installRoot;
 
+    /** 服务端口池起始端口，APP 必填 */
+    private Integer servicePortStart;
+
+    /** 服务端口池结束端口，APP 必填 */
+    private Integer servicePortEnd;
+
     /** 版本库存放根目录，REPO 必填（ADR-014） */
-    @Size(max = 255, message = "版本库存放根目录最多 255 个字符")
+    @Size(max = 255, message = "制品库存放根目录最多 255 个字符")
     private String repoRoot;
 
     public SshConnectInfo toSshInfo() {

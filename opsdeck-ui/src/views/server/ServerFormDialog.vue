@@ -1,7 +1,7 @@
 <template>
   <el-dialog
     v-model="visible"
-    :title="isEdit ? '编辑服务器' : '新增服务器'"
+    :title="dialogTitle"
     width="640px"
     :close-on-click-modal="false"
     @closed="reset"
@@ -24,12 +24,12 @@
     />
 
     <el-form ref="formRef" :model="form" :rules="rules" label-width="120px">
-      <el-form-item label="服务器类型" prop="serverType">
+      <el-form-item v-if="isEdit" label="服务器类型" prop="serverType">
         <el-radio-group v-model="form.serverType" :disabled="isAgentServer">
-          <el-radio value="APP">服务运行</el-radio>
-          <el-radio value="REPO">版本库</el-radio>
+          <el-radio value="APP">运行节点</el-radio>
+          <el-radio value="REPO">制品库</el-radio>
         </el-radio-group>
-        <div class="help">版本库只存 jar 制品，不承载实例；全局只能有一台。</div>
+        <div class="help">制品库只存 jar 制品，不承载实例；全局只能有一台。</div>
       </el-form-item>
 
       <el-form-item label="名称" prop="serverName">
@@ -70,7 +70,15 @@
         <el-input v-model="form.installRoot" maxlength="255" placeholder="/data/services" class="mono" />
         <div class="help">实例目录为「安装目录/服务编码/端口」，保存时平台会连接服务器检查该目录可写。</div>
       </el-form-item>
-      <el-form-item v-else label="版本库存放根目录" prop="repoRoot">
+      <el-form-item v-if="form.serverType === 'APP'" label="服务端口池" prop="servicePortEnd">
+        <div class="port-pool">
+          <el-input-number v-model="form.servicePortStart" :min="1024" :max="65535" controls-position="right" />
+          <span class="range-sep">~</span>
+          <el-input-number v-model="form.servicePortEnd" :min="1024" :max="65535" controls-position="right" />
+        </div>
+        <div class="help">部署新实例时平台在此范围内自动分配端口，同一台服务器上的实例不会重复占用端口。</div>
+      </el-form-item>
+      <el-form-item v-else label="制品库存放根目录" prop="repoRoot">
         <el-input v-model="form.repoRoot" maxlength="255" placeholder="/data/opsdeck-repo" class="mono" />
         <div class="help">jar 会以「服务编码/服务编码-版本号-小版本号.jar」落在该目录下。</div>
       </el-form-item>
@@ -120,11 +128,18 @@ function emptyForm() {
     authSecret: '',
     keyPassphrase: '',
     installRoot: '/data/services',
+    servicePortStart: 20000,
+    servicePortEnd: 29999,
     repoRoot: '/data/opsdeck-repo'
   }
 }
 
 const form = reactive(emptyForm())
+
+const dialogTitle = computed(() => {
+  const typeLabel = form.serverType === 'REPO' ? '制品库' : '服务器'
+  return `${isEdit.value ? '编辑' : '新增'}${typeLabel}`
+})
 
 const rules = {
   serverName: [{ required: true, message: '请输入服务器名称', trigger: 'blur' }],
@@ -152,8 +167,25 @@ const rules = {
     { required: true, message: '请输入实例安装目录', trigger: 'blur' },
     { pattern: /^\/[A-Za-z0-9._/-]*$/, message: '必须是绝对路径，只能包含字母、数字和 / . - _', trigger: 'blur' }
   ],
+  servicePortEnd: [
+    {
+      validator: (rule, value, callback) => {
+        const { servicePortStart, servicePortEnd } = form
+        if (servicePortStart == null || servicePortEnd == null) {
+          callback(new Error('请填写服务端口池起止端口'))
+          return
+        }
+        if (servicePortStart < 1024 || servicePortEnd > 65535 || servicePortStart > servicePortEnd) {
+          callback(new Error('服务端口池必须在 1024 到 65535 之间，且起始端口不能大于结束端口'))
+          return
+        }
+        callback()
+      },
+      trigger: ['blur', 'change']
+    }
+  ],
   repoRoot: [
-    { required: true, message: '请输入版本库存放根目录', trigger: 'blur' },
+    { required: true, message: '请输入制品库存放根目录', trigger: 'blur' },
     { pattern: /^\/[A-Za-z0-9._/-]*$/, message: '必须是绝对路径，只能包含字母、数字和 / . - _', trigger: 'blur' }
   ]
 }
@@ -180,6 +212,8 @@ watch(visible, (value) => {
       accessPort: props.server.accessPort,
       sshUser: props.server.sshUser || 'root',
       installRoot: props.server.installRoot || '/data/services',
+      servicePortStart: props.server.servicePortStart ?? 20000,
+      servicePortEnd: props.server.servicePortEnd ?? 29999,
       repoRoot: props.server.repoRoot || '/data/opsdeck-repo'
     })
   }
@@ -228,6 +262,8 @@ async function save() {
       authSecret: form.authSecret ? await encryptSecret(form.authSecret) : undefined,
       keyPassphrase: form.keyPassphrase ? await encryptSecret(form.keyPassphrase) : undefined,
       installRoot: form.serverType === 'APP' ? form.installRoot : undefined,
+      servicePortStart: form.serverType === 'APP' ? form.servicePortStart : undefined,
+      servicePortEnd: form.serverType === 'APP' ? form.servicePortEnd : undefined,
       repoRoot: form.serverType === 'REPO' ? form.repoRoot : undefined
     }
     if (isEdit.value) {
@@ -259,5 +295,15 @@ function reset() {
   color: #909399;
   font-size: 12px;
   line-height: 18px;
+}
+
+.port-pool {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.range-sep {
+  color: #909399;
 }
 </style>

@@ -1,7 +1,5 @@
 package com.tang.wcg.opsdeck.application.app;
 
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -12,10 +10,6 @@ public record AppUpdateRequest(
         @NotBlank(message = "服务名称不能为空")
         @Size(max = 128, message = "服务名称不能超过 128 个字符")
         String serviceName,
-
-        @Min(value = 1, message = "默认端口必须在 1 到 65535 之间")
-        @Max(value = 65535, message = "默认端口必须在 1 到 65535 之间")
-        Integer defaultPort,
 
         String startCmdTemplate,
         String defaultJvmArgs,

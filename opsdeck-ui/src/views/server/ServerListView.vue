@@ -2,8 +2,8 @@
   <div class="page">
     <el-card>
       <el-tabs v-model="activeType" @tab-change="onTabChange">
-        <el-tab-pane label="服务运行" name="APP" />
-        <el-tab-pane label="版本库" name="REPO" />
+        <el-tab-pane label="运行节点" name="APP" />
+        <el-tab-pane label="制品库" name="REPO" />
       </el-tabs>
 
       <div class="toolbar">
@@ -30,7 +30,7 @@
         <el-button v-if="activeType === 'APP'" type="primary" :icon="Plus" @click="openCreate('APP')">新增服务器</el-button>
         <el-button v-if="activeType === 'APP'" @click="agentVisible = true">新增 Agent</el-button>
         <el-button v-if="activeType === 'REPO'" type="primary" :disabled="repoExists" @click="openCreate('REPO')">
-          新增版本库
+          新增制品库
         </el-button>
       </div>
 
@@ -76,6 +76,14 @@
           <el-table-column label="实例安装目录" min-width="200">
             <template #default="{ row }">
               <span v-if="row.installRootConfigured" class="mono">{{ row.installRoot }}</span>
+              <el-tag v-else type="warning" disable-transitions>待配置</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="服务端口池" width="130">
+            <template #default="{ row }">
+              <span v-if="row.servicePortStart != null && row.servicePortEnd != null" class="mono">
+                {{ row.servicePortStart }} ~ {{ row.servicePortEnd }}
+              </span>
               <el-tag v-else type="warning" disable-transitions>待配置</el-tag>
             </template>
           </el-table-column>

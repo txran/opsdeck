@@ -71,13 +71,16 @@ public class ServerService {
         if (type == ServerType.REPO) {
             checkRepoSshOnly(request.getAccessType());
             checkRepoUnique(null, scope);
-            checkRootFormat(request.getRepoRoot(), "版本库存放根目录");
+            checkRootFormat(request.getRepoRoot(), "制品库存放根目录");
             checkPathWritable(info, PathUtil.normalizeDir(request.getRepoRoot()), request.getServerName(), false);
             server.setRepoRoot(PathUtil.normalizeDir(request.getRepoRoot()));
         } else {
+            ServerPortPool.validate(request.getServicePortStart(), request.getServicePortEnd());
             checkRootFormat(request.getInstallRoot(), "实例安装目录");
             checkPathWritable(info, PathUtil.normalizeDir(request.getInstallRoot()), request.getServerName(), true);
             server.setInstallRoot(PathUtil.normalizeDir(request.getInstallRoot()));
+            server.setServicePortStart(request.getServicePortStart());
+            server.setServicePortEnd(request.getServicePortEnd());
         }
         HostMeta meta = readHostMeta(info);
         if (meta != null) {
@@ -118,21 +121,24 @@ public class ServerService {
         if (newType == ServerType.REPO) {
             checkRepoSshOnly(server.getAccessType());
             checkRepoUnique(id, scope);
-            checkRootFormat(request.getRepoRoot(), "版本库存放根目录");
+            checkRootFormat(request.getRepoRoot(), "制品库存放根目录");
             boolean repoChanged = !PathUtil.normalizeDir(request.getRepoRoot()).equals(server.getRepoRoot());
             if (ssh && (remoteCheck || repoChanged)) {
                 checkPathWritable(mergeSshInfo(server, request), PathUtil.normalizeDir(request.getRepoRoot()),
                         request.getServerName(), false);
             }
             server.setRepoRoot(PathUtil.normalizeDir(request.getRepoRoot()));
-            // APP -> REPO：同一条更新里清空 JDK 四列、默认主版本与安装目录（ck_repo_no_jdk）
+            // APP -> REPO：同一条更新里清空 JDK 四列、默认主版本、安装目录与端口池（ck_repo_no_jdk）
             server.setJdk8Home(null);
             server.setJdk11Home(null);
             server.setJdk17Home(null);
             server.setJdk21Home(null);
             server.setDefaultJdkMajor(null);
             server.setInstallRoot(null);
+            server.setServicePortStart(null);
+            server.setServicePortEnd(null);
         } else {
+            ServerPortPool.validate(request.getServicePortStart(), request.getServicePortEnd());
             checkRootFormat(request.getInstallRoot(), "实例安装目录");
             boolean installChanged = !PathUtil.normalizeDir(request.getInstallRoot()).equals(server.getInstallRoot());
             if (ssh && (remoteCheck || installChanged)) {
@@ -140,6 +146,8 @@ public class ServerService {
                         request.getServerName(), true);
             }
             server.setInstallRoot(PathUtil.normalizeDir(request.getInstallRoot()));
+            server.setServicePortStart(request.getServicePortStart());
+            server.setServicePortEnd(request.getServicePortEnd());
             // REPO -> APP 保留 repoRoot，便于再切回
         }
 
@@ -164,7 +172,7 @@ public class ServerService {
                 ServerInstanceStatsProvider.ServerInstanceStats counts = stats.stats(id);
                 if (counts != null && counts.total() > 0) {
                     throw new BizException(ServerErrorCode.SERVER_IN_USE,
-                            "该服务器上仍有 " + counts.total() + " 个实例，请先迁移或删除实例后再切换为版本库");
+                            "该服务器上仍有 " + counts.total() + " 个实例，请先迁移或删除实例后再切换为制品库");
                 }
             }
             serverMapper.update(null, Wrappers.<Server>lambdaUpdate()
@@ -174,7 +182,9 @@ public class ServerService {
                     .set(Server::getJdk17Home, null)
                     .set(Server::getJdk21Home, null)
                     .set(Server::getDefaultJdkMajor, null)
-                    .set(Server::getInstallRoot, null));
+                    .set(Server::getInstallRoot, null)
+                    .set(Server::getServicePortStart, null)
+                    .set(Server::getServicePortEnd, null));
         }
         if (ssh && remoteCheck) {
             HostMeta meta = readHostMeta(mergeSshInfo(server, request));
@@ -341,13 +351,13 @@ public class ServerService {
                 .eq(Server::getEnvironmentId, scope.environmentId())
                 .ne(excludeId != null, Server::getId, excludeId));
         if (count != null && count > 0) {
-            throw BizException.paramError("当前部门+环境下版本库服务器只能有一台");
+            throw BizException.paramError("当前部门+环境下制品库服务器只能有一台");
         }
     }
 
     private static void checkRepoSshOnly(AccessType accessType) {
         if (accessType == null || !accessType.isSsh()) {
-            throw BizException.paramError("版本库服务器必须配置 SSH 凭证，上传走 SFTP");
+            throw BizException.paramError("制品库服务器必须配置 SSH 凭证，上传走 SFTP");
         }
     }
 
@@ -375,7 +385,7 @@ public class ServerService {
                     throw new BizException(ServerErrorCode.INSTALL_ROOT_UNWRITABLE,
                             ServerErrorCode.INSTALL_ROOT_UNWRITABLE.format(serverName));
                 }
-                throw BizException.paramError("版本库存放根目录不可写，请检查权限：" + path);
+                throw BizException.paramError("制品库存放根目录不可写，请检查权限：" + path);
             }
         }
     }
@@ -440,6 +450,8 @@ public class ServerService {
         vo.setOsName(server.getOsName());
         vo.setInstallRoot(server.getInstallRoot());
         vo.setInstallRootConfigured(server.hasInstallRoot());
+        vo.setServicePortStart(server.getServicePortStart());
+        vo.setServicePortEnd(server.getServicePortEnd());
         vo.setRepoRoot(server.getRepoRoot());
         vo.setDefaultJdkMajor(server.getDefaultJdkMajor());
         vo.setAgentVersion(server.getAgentVersion());

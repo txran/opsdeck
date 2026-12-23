@@ -28,6 +28,9 @@ public class ServerListVO {
     private String installRoot;
     /** 实例安装目录是否已配置；未配置的服务器不能用于部署 */
     private Boolean installRootConfigured;
+    /** 服务端口池起止端口，仅 APP 有效 */
+    private Integer servicePortStart;
+    private Integer servicePortEnd;
     private String repoRoot;
     private Integer defaultJdkMajor;
     private String agentVersion;

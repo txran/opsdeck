@@ -73,6 +73,12 @@ public class Server extends BaseEntity {
     /** 实例安装目录（绝对路径），仅 APP 有效；为空时该服务器不可部署（ADR-013） */
     private String installRoot;
 
+    /** 服务端口池起始端口，仅 APP 有效 */
+    private Integer servicePortStart;
+
+    /** 服务端口池结束端口，仅 APP 有效 */
+    private Integer servicePortEnd;
+
     /** 版本库存放根目录（绝对路径），仅 REPO 有效 */
     private String repoRoot;
 

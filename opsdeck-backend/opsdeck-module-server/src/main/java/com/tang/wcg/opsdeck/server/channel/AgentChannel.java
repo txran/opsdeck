@@ -90,7 +90,7 @@ public class AgentChannel implements RemoteChannel {
             case RemoteCommand.Md5 cmd -> run("FILE_MD5", Map.of("path", cmd.path()),
                     properties.getAgent().getFileTransferTimeoutSec());
             case RemoteCommand.DeleteFile ignored -> throw new IllegalStateException(
-                    "Agent 通道不支持删除文件；版本库必须是 SSH 服务器");
+                    "Agent 通道不支持删除文件；制品库必须是 SSH 服务器");
         };
     }
 
