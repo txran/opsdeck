@@ -149,8 +149,30 @@ class AuthServiceTest {
 
         assertTrue(result.needScope());
         assertEquals(2, result.scopes().size());
-        assertTrue(result.scopes().stream().anyMatch(o -> o.environmentId().equals(2L)
+        assertTrue(result.scopes().stream().anyMatch(o -> o.departmentId().equals(1L)
+                && o.environmentId().equals(1L)));
+        assertTrue(result.scopes().stream().anyMatch(o -> o.departmentId().equals(2L)
+                && "分部A".equals(o.departmentName())
+                && o.environmentId().equals(2L)
                 && "分部A".equals(o.environmentDepartmentName())));
+    }
+
+    @Test
+    void super_admin_can_select_expanded_child_department_scope() {
+        when(userService.getByIdOrThrow(1L)).thenReturn(user());
+        when(userService.hasSuperAdminRole(1L)).thenReturn(true);
+        when(userScopeService.scopesOf(1L)).thenReturn(List.of(new ScopePair(1L, 1L)));
+        when(departmentService.getByIdOrThrow(1L)).thenReturn(dept(1L, "总部"));
+        when(departmentService.subtreeIds(1L)).thenReturn(Set.of(1L, 2L));
+        when(departmentService.subtreeIds(2L)).thenReturn(Set.of(2L));
+        when(environmentService.listAll()).thenReturn(List.of(
+                env(1L, 1L, "dev"), env(2L, 2L, "dev")));
+
+        UserPrincipal principal = authService.selectScope(1L, 2L, 2L);
+
+        assertEquals(2L, principal.getDepartmentId());
+        assertEquals(2L, principal.getEnvironmentId());
+        assertEquals(Set.of(2L), principal.getDepartmentIds());
     }
 
     @Test

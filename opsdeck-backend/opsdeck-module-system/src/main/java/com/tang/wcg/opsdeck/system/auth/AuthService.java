@@ -171,6 +171,7 @@ public class AuthService {
             return result;
         }
         // 超管也受绑定部门约束：绑定部门的子树内所有启用环境都作为可选范围；
+        // 每个环境与它实际归属的部门配对，登录页选择部门后只展示该部门下的环境。
         // 顶层部门（如总部）的子树覆盖下级分部，因此总部超管可查看全部，分部超管只能看本子树。
         Set<ScopePair> expanded = new LinkedHashSet<>();
         List<Environment> environments = environmentService.listAll();
@@ -188,7 +189,7 @@ public class AuthService {
             for (Environment env : environments) {
                 if (env.getStatus() == EnabledStatus.ENABLED
                         && subtree.contains(env.getDepartmentId())) {
-                    expanded.add(new ScopePair(dept.getId(), env.getId()));
+                    expanded.add(new ScopePair(env.getDepartmentId(), env.getId()));
                 }
             }
         }
