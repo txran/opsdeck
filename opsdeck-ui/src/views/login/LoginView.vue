@@ -9,9 +9,14 @@
         </div>
       </div>
 
-      <el-form v-if="step === 1" label-position="top" @submit.prevent="submitLogin">
+      <el-form label-position="top" @submit.prevent="handleSubmit">
         <el-form-item label="用户名">
-          <el-input v-model="form.username" size="large" autocomplete="username" />
+          <el-input
+            v-model="form.username"
+            size="large"
+            autocomplete="username"
+            @input="onCredentialChange"
+          />
         </el-form-item>
         <el-form-item label="密码">
           <el-input
@@ -20,35 +25,62 @@
             size="large"
             show-password
             autocomplete="current-password"
-            @keyup.enter="submitLogin"
+            @input="onCredentialChange"
+            @keyup.enter="handleSubmit"
           />
         </el-form-item>
-        <el-button type="primary" size="large" class="submit" :loading="loading" @click="submitLogin">
-          登录
-        </el-button>
-      </el-form>
-
-      <el-form v-else label-position="top" @submit.prevent="submitScope">
-        <div class="scope-tip">请选择本次登录的部门和环境</div>
-        <el-form-item label="部门 / 环境">
-          <el-select v-model="selectedScope" size="large" class="scope-select" placeholder="请选择">
+        <el-form-item label="部门">
+          <el-select
+            v-model="form.departmentId"
+            size="large"
+            class="scope-select"
+            :disabled="!verified"
+            :placeholder="verified ? '请选择部门' : '请先验证用户名和密码'"
+            @change="onDepartmentChange"
+          >
             <el-option
-              v-for="scope in auth.scopes"
-              :key="scopeKey(scope)"
-              :label="scopeLabel(scope)"
-              :value="scopeKey(scope)"
+              v-for="dept in departmentOptions"
+              :key="dept.id"
+              :label="dept.name"
+              :value="dept.id"
             />
           </el-select>
         </el-form-item>
-        <div v-if="auth.superAdmin" class="manage-row">
+        <el-form-item label="环境">
+          <el-select
+            v-model="form.environmentId"
+            size="large"
+            class="scope-select"
+            :disabled="!verified || !form.departmentId"
+            :placeholder="environmentPlaceholder"
+          >
+            <el-option
+              v-for="env in environmentOptions"
+              :key="env.id"
+              :label="env.name"
+              :value="env.id"
+            />
+          </el-select>
+        </el-form-item>
+
+        <div class="login-tip" :class="{ verified }">
+          <template v-if="verified">账号验证成功，请选择部门与环境后再次点击“登录”。</template>
+          <template v-else>输入用户名和密码后点击“登录”，验证通过后选择部门与环境，再次点击“登录”进入平台。</template>
+        </div>
+
+        <div v-if="verified && auth.superAdmin" class="manage-row">
           <el-button link type="primary" @click="openOrgManage">管理部门与环境</el-button>
         </div>
-        <div class="actions">
-          <el-button size="large" @click="step = 1">返回</el-button>
-          <el-button type="primary" size="large" :loading="loading" @click="submitScope">
-            进入平台
-          </el-button>
-        </div>
+
+        <el-button
+          type="primary"
+          size="large"
+          class="submit"
+          :loading="loading"
+          @click="handleSubmit"
+        >
+          登录
+        </el-button>
       </el-form>
     </el-card>
 
@@ -62,26 +94,91 @@
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '../../store/auth'
 import { encryptPassword, newNonce } from '../../utils/crypto'
-import { scopeKey, scopeLabel } from '../../utils/scope'
+import { environmentLabel } from '../../utils/scope'
 import OrgManagePanel from '../../components/OrgManagePanel.vue'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
-const step = ref(1)
+const verified = ref(false)
 const loading = ref(false)
-const selectedScope = ref('')
 const orgVisible = ref(false)
-const form = reactive({ username: '', password: '' })
+const form = reactive({
+  username: '',
+  password: '',
+  departmentId: null,
+  environmentId: null
+})
 
-async function submitLogin() {
-  if (!form.username || !form.password) {
+const departmentOptions = computed(() => {
+  const map = new Map()
+  auth.scopes.forEach((scope) => {
+    if (!map.has(scope.departmentId)) {
+      map.set(scope.departmentId, { id: scope.departmentId, name: scope.departmentName })
+    }
+  })
+  return Array.from(map.values())
+})
+
+const environmentOptions = computed(() => {
+  if (!form.departmentId) return []
+  return auth.scopes
+    .filter((scope) => String(scope.departmentId) === String(form.departmentId))
+    .map((scope) => ({
+      id: scope.environmentId,
+      name: environmentLabel(scope)
+    }))
+})
+
+const environmentPlaceholder = computed(() => {
+  if (!verified.value) return '请先验证用户名和密码'
+  if (!form.departmentId) return '请先选择部门'
+  return '请选择环境'
+})
+
+function onCredentialChange() {
+  if (!verified.value) return
+  verified.value = false
+  form.departmentId = null
+  form.environmentId = null
+}
+
+function applyDefaultScope() {
+  const departments = departmentOptions.value
+  if (departments.length === 1) {
+    form.departmentId = departments[0].id
+    applyDefaultEnvironment()
+  } else {
+    form.departmentId = null
+    form.environmentId = null
+  }
+}
+
+function applyDefaultEnvironment() {
+  const environments = environmentOptions.value
+  form.environmentId = environments.length === 1 ? environments[0].id : null
+}
+
+function onDepartmentChange() {
+  applyDefaultEnvironment()
+}
+
+async function handleSubmit() {
+  if (!verified.value) {
+    await verifyCredentials()
+    return
+  }
+  await submitScope()
+}
+
+async function verifyCredentials() {
+  if (!form.username.trim() || !form.password) {
     ElMessage.warning('请输入用户名和密码')
     return
   }
@@ -94,29 +191,26 @@ async function submitLogin() {
       timestamp: Date.now(),
       nonce: newNonce()
     })
-    if (result.needScope) {
-      step.value = 2
-      selectedScope.value = ''
-      if (auth.scopes.length === 1) {
-        selectedScope.value = scopeKey(auth.scopes[0])
-      }
-    } else {
+    if (!result.needScope) {
       finishLogin()
+      return
     }
+    verified.value = true
+    applyDefaultScope()
+    ElMessage.success('账号验证成功，请选择部门和环境')
   } finally {
     loading.value = false
   }
 }
 
 async function submitScope() {
-  if (!selectedScope.value) {
-    ElMessage.warning('请选择部门与环境')
+  if (!form.departmentId || !form.environmentId) {
+    ElMessage.warning('请选择部门和环境')
     return
   }
   loading.value = true
   try {
-    const [departmentId, environmentId] = selectedScope.value.split(':')
-    await auth.selectScope(departmentId, environmentId)
+    await auth.selectScope(form.departmentId, form.environmentId)
     finishLogin()
   } finally {
     loading.value = false
@@ -129,9 +223,21 @@ function openOrgManage() {
 
 async function reloadScopes() {
   await auth.fetchScopes()
-  const exists = auth.scopes.some((scope) => scopeKey(scope) === selectedScope.value)
-  if (!exists) {
-    selectedScope.value = ''
+  if (!verified.value) return
+  const deptExists = departmentOptions.value.some(
+    (dept) => String(dept.id) === String(form.departmentId)
+  )
+  if (!deptExists) {
+    form.departmentId = null
+    form.environmentId = null
+    applyDefaultScope()
+    return
+  }
+  const envExists = environmentOptions.value.some(
+    (env) => String(env.id) === String(form.environmentId)
+  )
+  if (!envExists) {
+    applyDefaultEnvironment()
   }
 }
 
@@ -191,21 +297,18 @@ function finishLogin() {
   width: 100%;
 }
 
-.scope-tip {
-  margin-bottom: 16px;
-  color: #606266;
+.login-tip {
+  margin: -4px 0 16px;
+  color: #909399;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.login-tip.verified {
+  color: #67c23a;
 }
 
 .manage-row {
   margin: -8px 0 12px;
-}
-
-.actions {
-  display: flex;
-  gap: 12px;
-}
-
-.actions .el-button {
-  flex: 1;
 }
 </style>

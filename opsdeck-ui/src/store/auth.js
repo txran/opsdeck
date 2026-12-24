@@ -46,11 +46,10 @@ export const useAuthStore = defineStore('auth', {
     async login(payload) {
       const result = await authApi.login(payload)
       this.superAdmin = !!result.superAdmin
-      if (result.needScope) {
-        this.scopes = result.scopes || []
-        return result
+      this.scopes = result.scopes || []
+      if (!result.needScope && result.me) {
+        this.applyMe(result.me)
       }
-      this.applyMe(result.me)
       return result
     },
     async selectScope(departmentId, environmentId) {

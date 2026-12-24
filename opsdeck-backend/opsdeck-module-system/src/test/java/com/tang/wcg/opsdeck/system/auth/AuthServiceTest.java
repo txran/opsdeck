@@ -28,6 +28,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -66,7 +67,7 @@ class AuthServiceTest {
     }
 
     @Test
-    void login_with_one_scope_returns_session_directly() {
+    void login_with_one_scope_still_requires_scope_selection() {
         when(loginAttemptService.isLocked("admin", "127.0.0.1")).thenReturn(false);
         when(userService.findByUsername("admin")).thenReturn(user());
         when(userService.hasSuperAdminRole(1L)).thenReturn(false);
@@ -76,14 +77,15 @@ class AuthServiceTest {
         when(environmentService.listAll()).thenReturn(List.of(env(1L, 1L, "dev")));
         when(departmentService.getByIdOrThrow(1L)).thenReturn(dept(1L, "总部"));
         when(environmentService.getByIdOrThrow(1L)).thenReturn(env(1L, 1L, "dev"));
-        when(permissionService.codesOf(1L)).thenReturn(Set.of());
-        when(permissionService.menuTree(false, Set.of())).thenReturn(List.of());
 
         LoginResult result = authService.login(request("admin", "Admin@123"), "127.0.0.1");
 
-        assertFalse(result.needScope());
-        assertNotNull(result.principal());
-        assertEquals(1L, result.principal().getDepartmentId());
+        assertTrue(result.needScope());
+        assertNull(result.principal());
+        assertEquals(1L, result.userId());
+        assertEquals(1, result.scopes().size());
+        assertEquals(1L, result.scopes().get(0).departmentId());
+        assertEquals(1L, result.scopes().get(0).environmentId());
     }
 
     @Test

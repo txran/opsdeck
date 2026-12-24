@@ -85,10 +85,8 @@ public class AuthService {
             throw new BizException(SystemErrorCode.AUTH_NO_SCOPE);
         }
         List<ScopeOption> options = toOptions(pairs);
-        if (pairs.size() == 1) {
-            UserPrincipal principal = buildPrincipal(user, pairs.get(0), superAdmin);
-            return new LoginResult(false, options, superAdmin, principal, user.getId(), me(principal));
-        }
+        // 登录页始终展示部门与环境字段：首次点击只验证账号并返回可选范围，
+        // 用户选择范围后再次点击登录，再换取绑定范围的短令牌。
         return new LoginResult(true, options, superAdmin, null, user.getId(), null);
     }
 
