@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * 白名单任务执行器（技术设计 7.2、15.7）。
  * <p>
- * 只认 12 种 type 中的 11 种（FILE_DOWNLOAD 已废弃，平台改用 PUT /files）；
+ * 只认白名单中的 type（FILE_DOWNLOAD 已废弃，平台改用 PUT /files）；
  * 参数只包含路径与数字，不接受任何命令串。返回值统一为
  * {"exitStatus":0,"stdout":"...","stderr":""}，与平台 SSH 通道结果形态一致。
  */
@@ -37,6 +37,8 @@ public final class TaskRunner {
             case "JDK_SCAN" -> JdkScanner.scan(params.path("timeoutSec").asLong(270));
             case "LOG_TAIL" -> ProcessManager.tailLog(requireText(params, "installDir"),
                     params.path("lines").asInt(500));
+            case "DIR_LIST" -> dirList(params);
+            case "DIR_CREATE" -> dirCreate(params);
             case "FILE_DOWNLOAD" -> throw new IllegalArgumentException(
                     "FILE_DOWNLOAD 已废弃，平台改用 PUT /files");
             default -> throw new IllegalArgumentException("不支持的任务类型：" + type);
@@ -119,6 +121,26 @@ public final class TaskRunner {
         boolean forced = ProcessManager.stop(requireText(payload, "installDir"),
                 payload.path("graceSec").asInt(30));
         return forced ? "FORCED" : "STOPPED";
+    }
+
+    private String dirList(JsonNode payload) throws IOException {
+        Path dir = Path.of(requireText(payload, "path"));
+        if (!Files.isDirectory(dir)) {
+            throw new IOException("目录不存在：" + dir);
+        }
+        StringBuilder sb = new StringBuilder();
+        try (var stream = Files.list(dir)) {
+            for (Path entry : stream.sorted().toList()) {
+                String name = entry.getFileName().toString();
+                sb.append(Files.isDirectory(entry) ? "D" : "F").append('\t').append(name).append('\n');
+            }
+        }
+        return sb.toString();
+    }
+
+    private String dirCreate(JsonNode payload) throws IOException {
+        Files.createDirectory(Path.of(requireText(payload, "path")));
+        return "OK";
     }
 
     private String fileWrite(JsonNode payload) throws IOException {

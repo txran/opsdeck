@@ -45,7 +45,7 @@ opsdeck/
 | 技术栈 | Java 21 + Jackson，手写 `HttpServer`，无框架 |
 | 构建 | `./build.sh x64` 或 `./build.sh arm64`（docker + jlink，需在有 Docker 的机器上跑） |
 | 产物 | `opsdeck-agent-{版本}-linux-{arch}.tar.gz`，含自带运行时与 `install.sh` |
-| 运行方式 | 常驻 HTTP 服务（默认 9781），平台主动调用：查进程、启停进程、收文件、扫描 JDK、取日志等 12 种 |
+| 运行方式 | 常驻 HTTP 服务（默认 9781），平台主动调用：查进程、启停进程、收文件、扫描 JDK、取日志、浏览目录等 14 种 |
 
 Agent 不继承平台父 pom，产物与目标机上的 JDK 无关（自带 jlink 裁剪的运行时），最低支持 CentOS 7（GLIBC 2.17）。
 
@@ -103,7 +103,7 @@ cd opsdeck-ui && npm install && npm run dev
 
   安装后平台侧状态变为在线。手工调试可用包内 `bin/agent.sh` 前台运行，配置见 `agent.properties.example`。
 
-部署前必须给服务器配置**实例安装目录**（绝对路径），为空时该服务器不可部署。
+实例安装目录默认使用服务器登录用户的 `~/.opsdeck`（保存服务器时自动解析为绝对路径），无需手工填写。
 
 ## 文档
 
@@ -118,5 +118,5 @@ cd opsdeck-ui && npm install && npm run dev
 
 - **表结构只有一个出处**：`docs/03-数据库/数据库表设计.md`，改表走 `sql/upgrade/` 增量脚本，不重跑主脚本。
 - **凭证只走国密**：口令传输用 SM2、落库用 SM4-GCM（密钥经 SM3 派生）；Agent 令牌存 SM4 密文，注册码存 SM3 摘要。
-- **Agent 只执行白名单操作**：`/exec` 的 `type` 固定 12 种，平台不下发任意命令，Agent 侧拒绝未登记类型。
+- **Agent 只执行白名单操作**：`/exec` 的 `type` 固定白名单（14 种，含已废弃的 `FILE_DOWNLOAD`），平台不下发任意命令，Agent 侧拒绝未登记类型。
 - **接口 ID 一律字符串**：雪花 ID 为 19 位，超出 JavaScript 安全整数范围，序列化时统一转字符串。

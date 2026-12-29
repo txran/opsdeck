@@ -26,6 +26,9 @@ import java.util.List;
  */
 public final class MetricParser {
 
+    /** 小于该容量的挂载点（如 efivarfs、小光盘、容器内的特殊挂载）不参与磁盘使用率统计 */
+    private static final long MIN_DISK_MB = 100;
+
     private MetricParser() {
     }
 
@@ -121,20 +124,25 @@ public final class MetricParser {
         Long memTotalMb = mem == null ? null : mem[0];
         Long memUsedMb = mem == null ? null : mem[1];
 
-        MetricSample.DiskItem fullest = null;
+        // 磁盘使用率 = 所有挂载点合计已用 / 合计总量；明细仍保留在 disk_detail
+        long diskTotalSum = 0;
+        long diskUsedSum = 0;
         for (MetricSample.DiskItem item : disks) {
-            if (item.usage() != null && (fullest == null || item.usage().compareTo(fullest.usage()) > 0)) {
-                fullest = item;
+            if (item.totalMb() > 0) {
+                diskTotalSum += item.totalMb();
+            }
+            if (item.usedMb() > 0) {
+                diskUsedSum += item.usedMb();
             }
         }
-        BigDecimal diskMax = fullest == null ? null : fullest.usage();
-        Long diskTotalMb = fullest == null ? null : fullest.totalMb();
-        Long diskUsedMb = fullest == null ? null : fullest.usedMb();
+        BigDecimal diskUsage = diskTotalSum > 0 ? percent(diskUsedSum, diskTotalSum) : null;
+        Long diskTotalMb = diskTotalSum > 0 ? diskTotalSum : null;
+        Long diskUsedMb = diskTotalSum > 0 ? diskUsedSum : null;
         String diskDetail = toDiskJson(disks);
         BigDecimal[] load = parseLoad(loadLine);
 
         return new MetricSample(cpu, memUsage, memTotalMb, memUsedMb,
-                diskMax, diskTotalMb, diskUsedMb, diskDetail,
+                diskUsage, diskTotalMb, diskUsedMb, diskDetail,
                 load[0], load[1], load[2], null, null);
     }
 
@@ -203,15 +211,21 @@ public final class MetricParser {
             return null;
         }
         try {
+            String mount = String.join(" ", java.util.Arrays.copyOfRange(parts, 5, parts.length));
+            if (mount.startsWith("/proc") || mount.startsWith("/sys") || mount.startsWith("/dev")) {
+                return null;
+            }
             long total = Long.parseLong(parts[1]);
             long used = Long.parseLong(parts[2]);
             long available = Long.parseLong(parts[3]);
+            if (total < MIN_DISK_MB) {
+                return null;
+            }
             long base = used + available;
             if (base <= 0) {
                 return null;
             }
-            return new MetricSample.DiskItem(String.join(" ", java.util.Arrays.copyOfRange(parts, 5, parts.length)),
-                    total, used, percent(used, base));
+            return new MetricSample.DiskItem(mount, total, used, percent(used, base));
         } catch (NumberFormatException e) {
             return null;
         }

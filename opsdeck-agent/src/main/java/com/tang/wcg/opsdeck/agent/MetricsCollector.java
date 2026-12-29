@@ -18,6 +18,9 @@ public final class MetricsCollector {
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
+    /** 小于该容量的挂载点不参与磁盘使用率统计，避免微小挂载点抢占「最满磁盘」 */
+    private static final long MIN_DISK_MB = 100;
+
     /** 伪文件系统，不计入磁盘使用率 */
     private static final Set<String> PSEUDO_FS = Set.of(
             "proc", "sysfs", "devtmpfs", "devpts", "tmpfs", "cgroup", "cgroup2",
@@ -45,11 +48,17 @@ public final class MetricsCollector {
         }
         List<DiskItem> disks = disks();
         if (!disks.isEmpty()) {
-            DiskItem fullest = disks.stream().max((a, b) -> Double.compare(a.usage, b.usage)).orElse(null);
-            if (fullest != null) {
-                node.put("diskUsage", round(fullest.usage));
-                node.put("diskTotalMb", fullest.totalMb);
-                node.put("diskUsedMb", fullest.usedMb);
+            // 磁盘使用率 = 所有挂载点合计已用 / 合计总量
+            long totalMb = 0;
+            long usedMb = 0;
+            for (DiskItem item : disks) {
+                totalMb += item.totalMb;
+                usedMb += item.usedMb;
+            }
+            if (totalMb > 0) {
+                node.put("diskUsage", round(usedMb * 100.0 / totalMb));
+                node.put("diskTotalMb", totalMb);
+                node.put("diskUsedMb", usedMb);
             }
             node.put("diskDetail", diskDetailJson(disks));
         }
@@ -202,13 +211,14 @@ public final class MetricsCollector {
                 }
                 String mountPoint = parts[1].replace("\\040", " ");
                 String fsType = parts[2];
-                if (PSEUDO_FS.contains(fsType)) {
+                if (PSEUDO_FS.contains(fsType)
+                        || mountPoint.startsWith("/proc") || mountPoint.startsWith("/sys") || mountPoint.startsWith("/dev")) {
                     continue;
                 }
                 File dir = new File(mountPoint);
                 long total = dir.getTotalSpace();
                 long usable = dir.getUsableSpace();
-                if (total <= 0) {
+                if (total < MIN_DISK_MB * 1024L * 1024L) {
                     continue;
                 }
                 long used = total - usable;
@@ -251,7 +261,7 @@ public final class MetricsCollector {
         for (File root : File.listRoots()) {
             long total = root.getTotalSpace();
             long usable = root.getUsableSpace();
-            if (total <= 0) {
+            if (total < MIN_DISK_MB * 1024L * 1024L) {
                 continue;
             }
             long used = total - usable;

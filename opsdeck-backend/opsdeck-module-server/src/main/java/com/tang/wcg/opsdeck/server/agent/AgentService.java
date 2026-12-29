@@ -12,6 +12,7 @@ import com.tang.wcg.opsdeck.server.manage.Server;
 import com.tang.wcg.opsdeck.server.manage.ServerErrorCode;
 import com.tang.wcg.opsdeck.server.manage.ServerMapper;
 import com.tang.wcg.opsdeck.server.manage.ServerRegisteredEvent;
+import com.tang.wcg.opsdeck.server.manage.ServerService;
 import com.tang.wcg.opsdeck.server.manage.ServerType;
 import com.tang.wcg.opsdeck.system.scope.DataScope;
 import com.tang.wcg.opsdeck.system.scope.DataScopeService;
@@ -134,7 +135,11 @@ public class AgentService {
         server.setOsName(request.osName());
         server.setCpuArch(request.cpuArch());
         server.setCpuCores(request.cpuCores());
-        // 实例安装目录由用户在服务器配置里补填，未填前该服务器不能部署（EX-22）
+        // 实例安装目录默认用 Agent 运行用户的 ~/.opsdeck，无需手工填写
+        String installRoot = ServerService.defaultInstallRoot(request.homeDir());
+        if (installRoot != null) {
+            server.setInstallRoot(installRoot);
+        }
         serverMapper.insert(server);
 
         // 注册完成后自动扫一次 JDK（PRD FR-02）

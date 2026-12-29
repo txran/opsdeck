@@ -1,31 +1,32 @@
 <template>
-  <FormDialog v-model="visible" :title="dialogTitle" :width="640" :submit="save" :form-ref="formRef">
+  <FormDialog
+    v-model="visible"
+    :title="dialogTitle"
+    :width="640"
+    :submit="submitDialog"
+    :form-ref="isAgentMode ? null : formRef"
+    :confirm-text="isAgentMode ? '关闭' : '确定'"
+    :show-cancel="!isAgentMode"
+  >
+    <template v-if="!isEdit && form.serverType === 'APP'">
+      <el-tabs v-model="createMode" class="mode-tabs">
+        <el-tab-pane label="SSH 模式" name="ssh" />
+        <el-tab-pane label="Agent 模式" name="agent" />
+      </el-tabs>
+    </template>
+
     <el-alert
       v-if="isEdit"
       type="info"
       :closable="false"
       show-icon
-      title="密码或私钥留空表示不修改；接入方式创建后不可更改。"
-      class="tip"
-    />
-    <el-alert
-      v-else
-      type="info"
-      :closable="false"
-      show-icon
-      title="Agent 模式的服务器不在这里新增：在「服务器」页点「新增 Agent」生成注册码并安装。"
+      title="密码或私钥留空表示不修改；连接信息未改动时测试连接直接使用已保存的凭证。"
       class="tip"
     />
 
-    <el-form ref="formRef" :model="form" :rules="rules" label-width="120px">
-      <el-form-item v-if="isEdit" label="服务器类型" prop="serverType">
-        <el-radio-group v-model="form.serverType" :disabled="isAgentServer">
-          <el-radio value="APP">运行节点</el-radio>
-          <el-radio value="REPO">制品库</el-radio>
-        </el-radio-group>
-        <div class="help">制品库只存 jar 制品，不承载实例；全局只能有一台。</div>
-      </el-form-item>
+    <AgentRegisterPanel v-if="isAgentMode" :active="isAgentMode" @generated="emit('saved')" />
 
+    <el-form v-else ref="formRef" :model="form" :rules="rules" label-width="120px">
       <el-form-item label="名称" prop="serverName">
         <el-input v-model="form.serverName" maxlength="64" />
       </el-form-item>
@@ -60,9 +61,20 @@
         </template>
       </template>
 
-      <el-form-item v-if="form.serverType === 'APP'" label="实例安装目录" prop="installRoot">
-        <el-input v-model="form.installRoot" maxlength="255" placeholder="/data/services" class="mono" />
-        <div class="help">实例目录为「安装目录/服务编码/端口」，保存时平台会连接服务器检查该目录可写。</div>
+      <el-form-item v-if="form.serverType === 'APP'" label="实例安装目录">
+        <div class="install-root-row">
+          <span class="mono install-root-path">{{ installRootDisplay }}</span>
+          <el-tooltip :disabled="connectionVerified" content="请先测试连接通过" placement="top">
+            <span>
+              <el-button link type="primary" :disabled="!connectionVerified" @click="openBrowser">
+                修改
+              </el-button>
+            </span>
+          </el-tooltip>
+        </div>
+        <div class="help">
+          默认使用服务器登录用户的 ~/.opsdeck；测试连接通过后可浏览主目录、新建文件夹并选择其他目录。实例目录为「安装目录/服务编码/端口」。
+        </div>
       </el-form-item>
       <el-form-item v-if="form.serverType === 'APP'" label="服务端口池" prop="servicePortEnd">
         <div class="port-pool">
@@ -79,8 +91,15 @@
     </el-form>
 
     <template #footer-extra>
-      <el-button v-if="!isAgentServer" :loading="testing" @click="test">测试连接</el-button>
+      <el-button v-if="!isAgentMode" :loading="testing" @click="test">测试连接</el-button>
     </template>
+
+    <ServerDirBrowserDialog
+      v-model="browserVisible"
+      :connection="verifiedConnection"
+      :initial-path="browserInitialPath"
+      @select="onSelectDir"
+    />
   </FormDialog>
 </template>
 
@@ -89,6 +108,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { createServer, testConnection, updateServer } from '../../api/server'
 import FormDialog from '../../components/FormDialog.vue'
+import AgentRegisterPanel from './AgentRegisterPanel.vue'
+import ServerDirBrowserDialog from './ServerDirBrowserDialog.vue'
 import { encryptSecret } from '../../utils/sm2'
 
 const props = defineProps({
@@ -105,9 +126,16 @@ const visible = computed({
 const isEdit = computed(() => !!props.server)
 const isAgentServer = computed(() => props.server?.accessType === 'AGENT')
 const portLabel = computed(() => isAgentServer.value ? 'Agent 端口' : 'SSH 端口')
+const createMode = ref('ssh')
+const isAgentMode = computed(() => !isEdit.value && form.serverType === 'APP' && createMode.value === 'agent')
+const installRootDisplay = computed(() => form.installRoot || '~/.opsdeck')
+const browserInitialPath = computed(() => form.installRoot && form.installRoot.startsWith('/') ? form.installRoot : null)
 
 const formRef = ref()
 const testing = ref(false)
+const connectionVerified = ref(false)
+const verifiedConnection = ref(null)
+const browserVisible = ref(false)
 
 function emptyForm() {
   return {
@@ -119,7 +147,7 @@ function emptyForm() {
     sshUser: 'root',
     authSecret: '',
     keyPassphrase: '',
-    installRoot: '/data/services',
+    installRoot: '',
     servicePortStart: 20000,
     servicePortEnd: 29999,
     repoRoot: '/data/opsdeck-repo'
@@ -154,10 +182,6 @@ const rules = {
       },
       trigger: 'blur'
     }
-  ],
-  installRoot: [
-    { required: true, message: '请输入实例安装目录', trigger: 'blur' },
-    { pattern: /^\/[A-Za-z0-9._/-]*$/, message: '必须是绝对路径，只能包含字母、数字和 / . - _', trigger: 'blur' }
   ],
   servicePortEnd: [
     {
@@ -194,6 +218,10 @@ function onAccessTypeChange() {
 
 watch(visible, (value) => {
   if (!value) return
+  createMode.value = 'ssh'
+  connectionVerified.value = false
+  verifiedConnection.value = null
+  browserVisible.value = false
   Object.assign(form, emptyForm())
   if (props.server) {
     Object.assign(form, {
@@ -203,7 +231,7 @@ watch(visible, (value) => {
       accessType: props.server.accessType,
       accessPort: props.server.accessPort,
       sshUser: props.server.sshUser || 'root',
-      installRoot: props.server.installRoot || '/data/services',
+      installRoot: props.server.installRoot || '',
       servicePortStart: props.server.servicePortStart ?? 20000,
       servicePortEnd: props.server.servicePortEnd ?? 29999,
       repoRoot: props.server.repoRoot || '/data/opsdeck-repo'
@@ -211,33 +239,78 @@ watch(visible, (value) => {
   }
 })
 
-/** 测试连接只做校验与认证，不保存。编辑时凭证不回显，所以必须重新输入密码或私钥才能测试 */
-async function test() {
-  if (!form.hostIp || !form.sshUser) {
-    ElMessage.warning('请先填写 IP 和用户名')
-    return
+// 连接信息变化后需要重新测试连接，才能再次修改安装目录
+watch(
+  () => [form.hostIp, form.accessPort, form.sshUser, form.accessType, form.authSecret, form.keyPassphrase],
+  () => {
+    connectionVerified.value = false
+    verifiedConnection.value = null
   }
-  if (!form.authSecret) {
-    ElMessage.warning(isEdit.value ? '编辑时测试连接需要重新输入密码或私钥' : '请先填写密码或私钥')
-    return
+)
+
+/** 编辑时连接目标（IP、端口、用户名）与保存值一致，才能复用已保存的凭证测试连接 */
+function connectionTargetUnchanged() {
+  if (!isEdit.value || !props.server) return false
+  return form.hostIp === props.server.hostIp
+    && form.accessPort === props.server.accessPort
+    && form.sshUser === (props.server.sshUser || 'root')
+}
+
+/** 测试连接只做校验与认证，不保存。编辑且未改连接信息时复用已保存凭证，无需重输密码 */
+async function test() {
+  if (!isAgentServer.value) {
+    if (!form.hostIp || !form.sshUser) {
+      ElMessage.warning('请先填写 IP 和用户名')
+      return
+    }
+    if (!form.authSecret && !connectionTargetUnchanged()) {
+      ElMessage.warning(isEdit.value ? '连接信息已改动，测试连接需要重新输入密码或私钥' : '请先填写密码或私钥')
+      return
+    }
   }
   testing.value = true
   try {
-    const body = {
-      hostIp: form.hostIp,
-      accessPort: form.accessPort,
-      sshUser: form.sshUser,
-      accessType: form.accessType,
-      authSecret: await encryptSecret(form.authSecret)
+    let body
+    if (isAgentServer.value) {
+      body = { serverId: props.server.id }
+    } else if (isEdit.value && !form.authSecret && connectionTargetUnchanged()) {
+      body = { serverId: props.server.id }
+    } else {
+      body = {
+        hostIp: form.hostIp,
+        accessPort: form.accessPort,
+        sshUser: form.sshUser,
+        accessType: form.accessType,
+        authSecret: await encryptSecret(form.authSecret)
+      }
+      if (form.keyPassphrase) body.keyPassphrase = await encryptSecret(form.keyPassphrase)
     }
-    if (form.keyPassphrase) body.keyPassphrase = await encryptSecret(form.keyPassphrase)
     await testConnection(body)
+    verifiedConnection.value = body
+    connectionVerified.value = true
     ElMessage.success('连接成功')
+    return true
   } catch {
     // 错误提示由请求拦截器统一弹出
+    return false
   } finally {
     testing.value = false
   }
+}
+
+function openBrowser() {
+  if (!connectionVerified.value || !verifiedConnection.value) return
+  browserVisible.value = true
+}
+
+function onSelectDir(path) {
+  form.installRoot = path
+  ElMessage.success('已选择实例安装目录')
+}
+
+async function submitDialog() {
+  if (isAgentMode.value) return
+  await save()
 }
 
 async function save() {
@@ -250,7 +323,7 @@ async function save() {
     sshUser: form.sshUser,
     authSecret: form.authSecret ? await encryptSecret(form.authSecret) : undefined,
     keyPassphrase: form.keyPassphrase ? await encryptSecret(form.keyPassphrase) : undefined,
-    installRoot: form.serverType === 'APP' ? form.installRoot : undefined,
+    installRoot: form.serverType === 'APP' && form.installRoot ? form.installRoot : undefined,
     servicePortStart: form.serverType === 'APP' ? form.servicePortStart : undefined,
     servicePortEnd: form.serverType === 'APP' ? form.servicePortEnd : undefined,
     repoRoot: form.serverType === 'REPO' ? form.repoRoot : undefined
@@ -266,6 +339,14 @@ async function save() {
 </script>
 
 <style scoped>
+.mode-tabs {
+  margin-bottom: var(--od-space-4);
+}
+
+.mode-tabs :deep(.el-tabs__header) {
+  margin-bottom: 0;
+}
+
 .tip {
   margin-bottom: var(--od-space-4);
 }
@@ -274,6 +355,16 @@ async function save() {
   color: var(--od-text-secondary);
   font-size: 12px;
   line-height: 18px;
+}
+
+.install-root-row {
+  display: flex;
+  align-items: center;
+  gap: var(--od-space-3);
+}
+
+.install-root-path {
+  word-break: break-all;
 }
 
 .port-pool {

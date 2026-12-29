@@ -71,7 +71,7 @@
           <div class="kpis">
             <StatCard label="CPU" :value="latest.cpu != null ? `${latest.cpu}%` : '-'" tone="primary" />
             <StatCard label="内存" :value="usageText(latest.mem, latest.memUsedMb, latest.memTotalMb)" tone="warning" />
-            <StatCard label="磁盘（最满挂载点）" :value="usageText(latest.disk, latest.diskUsedMb, latest.diskTotalMb)" tone="success" />
+            <StatCard label="磁盘（全部挂载点合计）" :value="usageText(latest.disk, latest.diskUsedMb, latest.diskTotalMb)" tone="success" />
           </div>
 
           <div v-show="points.length" ref="chartEl" class="chart" />

@@ -17,6 +17,7 @@ public record AgentRegisterRequest(
         String osName,
         String cpuArch,
         Integer cpuCores,
-        String agentVersion
+        String agentVersion,
+        String homeDir
 ) {
 }

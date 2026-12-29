@@ -36,7 +36,11 @@ public enum ServerErrorCode implements ErrorCode {
     /** EX-22 */
     INSTALL_ROOT_MISSING(20022, "请先为 {服务器} 配置实例安装目录"),
     /** EX-23 */
-    INSTALL_ROOT_UNWRITABLE(20023, "{服务器} 的实例安装目录不可写，请检查权限");
+    INSTALL_ROOT_UNWRITABLE(20023, "{服务器} 的实例安装目录不可写，请检查权限"),
+    /** 默认安装目录 ~/.opsdeck 无法确定用户主目录 */
+    HOME_DIR_UNRESOLVED(20024, "无法获取服务器用户主目录，不能使用默认安装目录 ~/.opsdeck"),
+    /** 浏览或新建目录失败 */
+    DIR_OPERATION_FAILED(20025, "目录操作失败：{原因}");
 
     private final int code;
     private final String message;

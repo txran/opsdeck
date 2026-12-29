@@ -6,6 +6,8 @@ import com.tang.wcg.opsdeck.server.agent.AgentService;
 import com.tang.wcg.opsdeck.server.jdk.JdkScanService;
 import com.tang.wcg.opsdeck.server.manage.ServerCreateRequest;
 import com.tang.wcg.opsdeck.server.manage.ServerDetailVO;
+import com.tang.wcg.opsdeck.server.manage.ServerDirRequest;
+import com.tang.wcg.opsdeck.server.manage.ServerDirService;
 import com.tang.wcg.opsdeck.server.manage.ServerListVO;
 import com.tang.wcg.opsdeck.server.manage.ServerPageQuery;
 import com.tang.wcg.opsdeck.server.manage.ServerService;
@@ -36,6 +38,7 @@ import java.util.List;
 public class ServerController {
 
     private final ServerService serverService;
+    private final ServerDirService serverDirService;
     private final AgentService agentService;
     private final JdkScanService jdkScanService;
     private final MetricService metricService;
@@ -81,6 +84,20 @@ public class ServerController {
     public Result<Void> testConnection(@Valid @RequestBody ServerTestConnectionRequest request) {
         serverService.testConnection(request);
         return Result.ok();
+    }
+
+    /** 浏览服务器登录用户主目录下的文件与文件夹（选择实例安装目录） */
+    @PostMapping("/browseDir")
+    @PreAuthorize("hasAuthority('server:update')")
+    public Result<ServerDirService.DirListing> browseDir(@RequestBody ServerDirRequest request) {
+        return Result.ok(serverDirService.browse(request));
+    }
+
+    /** 在服务器登录用户主目录下新建文件夹 */
+    @PostMapping("/createDir")
+    @PreAuthorize("hasAuthority('server:update')")
+    public Result<String> createDir(@RequestBody ServerDirRequest request) {
+        return Result.ok(serverDirService.createDir(request));
     }
 
     @PostMapping("/createRegisterCode")

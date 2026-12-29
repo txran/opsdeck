@@ -86,6 +86,28 @@ public sealed interface RemoteCommand {
     record SystemInfo() implements RemoteCommand {
     }
 
+    /** 当前登录用户的主目录（~ 的真实绝对路径），输出一行路径 */
+    record HomeDir() implements RemoteCommand {
+    }
+
+    /** 列出目录下的直接子项，每行 `D\t名称` 或 `F\t名称` */
+    record DirList(String path) implements RemoteCommand {
+        public DirList {
+            if (!PathUtil.isSafeAbsolutePath(path)) {
+                throw BizException.paramError("目录必须是安全的绝对路径：" + path);
+            }
+        }
+    }
+
+    /** 新建单层文件夹，父目录必须已存在，输出 OK */
+    record DirCreate(String path) implements RemoteCommand {
+        public DirCreate {
+            if (!PathUtil.isSafeAbsolutePath(path)) {
+                throw BizException.paramError("目录必须是安全的绝对路径：" + path);
+            }
+        }
+    }
+
     /**
      * 写入文本文件（启动脚本、环境变量脚本）。内容用 Base64 传输，避免引号、换行在不同 shell 下的转义问题。
      *

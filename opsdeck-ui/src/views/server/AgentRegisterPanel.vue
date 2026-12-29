@@ -1,12 +1,5 @@
 <template>
-  <FormDialog
-    v-model="visible"
-    title="新增 Agent 服务器"
-    :width="680"
-    :submit="close"
-    confirm-text="关闭"
-    :show-cancel="false"
-  >
+  <div class="agent-panel">
     <el-alert
       type="warning"
       :closable="false"
@@ -37,25 +30,21 @@
 
     <div class="muted">
       到目标机执行上面的命令后，Agent 会自动注册；平台验证端口可达后，服务器列表出现该机器。
-      注册生成的服务器默认是「运行节点」类型，还需要在服务器配置里补填实例安装目录才能部署。
+      注册生成的服务器默认是「运行节点」类型，实例安装目录自动设为运行用户的 ~/.opsdeck，无需手工填写。
     </div>
-  </FormDialog>
+  </div>
 </template>
 
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { CopyDocument } from '@element-plus/icons-vue'
-import FormDialog from '../../components/FormDialog.vue'
 import { createRegisterCode } from '../../api/server'
 
-const props = defineProps({ modelValue: { type: Boolean, required: true } })
-const emit = defineEmits(['update:modelValue', 'saved'])
-
-const visible = computed({
-  get: () => props.modelValue,
-  set: (value) => emit('update:modelValue', value)
+const props = defineProps({
+  active: { type: Boolean, default: true }
 })
+const emit = defineEmits(['generated'])
 
 const port = ref(9781)
 const code = ref('')
@@ -68,21 +57,25 @@ const command = computed(() => {
     + `--server ${platformBase} --code ${code.value} --port ${port.value}`
 })
 
-watch(visible, (value) => {
-  if (!value) {
-    code.value = ''
-    return
-  }
-  if (!code.value) {
-    generate()
-  }
-})
+watch(
+  () => props.active,
+  (active) => {
+    if (!active) {
+      code.value = ''
+      return
+    }
+    if (!code.value) {
+      generate()
+    }
+  },
+  { immediate: true }
+)
 
 async function generate() {
   loading.value = true
   try {
     code.value = await createRegisterCode()
-    emit('saved')
+    emit('generated')
   } finally {
     loading.value = false
   }
@@ -96,8 +89,6 @@ async function copy() {
     ElMessage.warning('浏览器不允许自动复制，请手动选中命令复制')
   }
 }
-
-async function close() {}
 </script>
 
 <style scoped>

@@ -60,13 +60,14 @@ public class AgentHttpClient {
                             .build(),
                     HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) {
-                return new Health(false, null, null);
+                return new Health(false, null, null, null);
             }
             JsonNode body = objectMapper.readTree(response.body());
-            return new Health(true, body.path("version").asText(null), body.path("port").asInt(port));
+            return new Health(true, body.path("version").asText(null), body.path("port").asInt(port),
+                    body.path("homeDir").asText(null));
         } catch (Exception e) {
             log.warn("Agent 端口探测失败 {}:{} — {}", hostIp, port, e.getMessage());
-            return new Health(false, null, null);
+            return new Health(false, null, null, null);
         }
     }
 
@@ -76,7 +77,7 @@ public class AgentHttpClient {
         try {
             token = tokenOf(server);
         } catch (Exception e) {
-            return new Health(false, null, null);
+            return new Health(false, null, null, null);
         }
         return healthz(server.getHostIp(), server.getAccessPort(), token);
     }
@@ -182,6 +183,6 @@ public class AgentHttpClient {
     }
 
     /** 探活结果；version/port 在失败时为 null */
-    public record Health(boolean ok, String version, Integer port) {
+    public record Health(boolean ok, String version, Integer port, String homeDir) {
     }
 }

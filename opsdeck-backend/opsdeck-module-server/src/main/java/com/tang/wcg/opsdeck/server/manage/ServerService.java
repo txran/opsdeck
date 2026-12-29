@@ -7,6 +7,7 @@ import com.tang.wcg.opsdeck.common.exception.BizException;
 import com.tang.wcg.opsdeck.common.result.PageResult;
 import com.tang.wcg.opsdeck.common.util.CryptoUtil;
 import com.tang.wcg.opsdeck.common.util.PathUtil;
+import com.tang.wcg.opsdeck.server.channel.ExecResult;
 import com.tang.wcg.opsdeck.server.channel.HostMeta;
 import com.tang.wcg.opsdeck.server.channel.RemoteChannel;
 import com.tang.wcg.opsdeck.server.channel.RemoteChannelFactory;
@@ -35,6 +36,9 @@ import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 public class ServerService {
+
+    /** 默认实例安装目录：服务器登录用户主目录下的 .opsdeck */
+    public static final String DEFAULT_INSTALL_DIR = ".opsdeck";
 
     private final ServerMapper serverMapper;
     private final RemoteChannelFactory channelFactory;
@@ -76,9 +80,12 @@ public class ServerService {
             server.setRepoRoot(PathUtil.normalizeDir(request.getRepoRoot()));
         } else {
             ServerPortPool.validate(request.getServicePortStart(), request.getServicePortEnd());
-            checkRootFormat(request.getInstallRoot(), "实例安装目录");
-            checkPathWritable(info, PathUtil.normalizeDir(request.getInstallRoot()), request.getServerName(), true);
-            server.setInstallRoot(PathUtil.normalizeDir(request.getInstallRoot()));
+            String installRoot = StringUtils.hasText(request.getInstallRoot())
+                    ? request.getInstallRoot()
+                    : resolveDefaultInstallRoot(info);
+            checkRootFormat(installRoot, "实例安装目录");
+            checkPathWritable(info, PathUtil.normalizeDir(installRoot), request.getServerName(), true);
+            server.setInstallRoot(PathUtil.normalizeDir(installRoot));
             server.setServicePortStart(request.getServicePortStart());
             server.setServicePortEnd(request.getServicePortEnd());
         }
@@ -139,13 +146,21 @@ public class ServerService {
             server.setServicePortEnd(null);
         } else {
             ServerPortPool.validate(request.getServicePortStart(), request.getServicePortEnd());
-            checkRootFormat(request.getInstallRoot(), "实例安装目录");
-            boolean installChanged = !PathUtil.normalizeDir(request.getInstallRoot()).equals(server.getInstallRoot());
+            String installRoot;
+            if (StringUtils.hasText(request.getInstallRoot())) {
+                installRoot = request.getInstallRoot();
+            } else if (server.hasInstallRoot()) {
+                installRoot = server.getInstallRoot();
+            } else {
+                installRoot = resolveDefaultInstallRoot(server);
+            }
+            checkRootFormat(installRoot, "实例安装目录");
+            boolean installChanged = !PathUtil.normalizeDir(installRoot).equals(server.getInstallRoot());
             if (ssh && (remoteCheck || installChanged)) {
-                checkPathWritable(mergeSshInfo(server, request), PathUtil.normalizeDir(request.getInstallRoot()),
+                checkPathWritable(mergeSshInfo(server, request), PathUtil.normalizeDir(installRoot),
                         request.getServerName(), true);
             }
-            server.setInstallRoot(PathUtil.normalizeDir(request.getInstallRoot()));
+            server.setInstallRoot(PathUtil.normalizeDir(installRoot));
             server.setServicePortStart(request.getServicePortStart());
             server.setServicePortEnd(request.getServicePortEnd());
             // REPO -> APP 保留 repoRoot，便于再切回
@@ -253,6 +268,13 @@ public class ServerService {
 
     /** 测试连接：只建立连接并完成认证，不执行任何命令。 */
     public void testConnection(ServerTestConnectionRequest request) {
+        if (request.getServerId() != null) {
+            Server server = getByIdInScopeOrThrow(request.getServerId());
+            try (RemoteChannel channel = channelFactory.open(server)) {
+                channel.connect();
+            }
+            return;
+        }
         try (RemoteChannel channel = channelFactory.open(request.toSshInfo())) {
             channel.connect();
         }
@@ -399,6 +421,43 @@ public class ServerService {
             log.warn("采集主机信息失败 {}：{}", info, e.getMessage());
             return null;
         }
+    }
+
+    /**
+     * 默认实例安装目录 {homeDir}/.opsdeck；homeDir 不是安全绝对路径时返回 null。
+     * 供 SSH 通道、Agent 通道与 Agent 注册共用。
+     */
+    public static String defaultInstallRoot(String homeDir) {
+        if (!PathUtil.isSafeAbsolutePath(homeDir)) {
+            return null;
+        }
+        return PathUtil.normalizeDir(homeDir) + "/" + DEFAULT_INSTALL_DIR;
+    }
+
+    private String resolveDefaultInstallRoot(SshConnectInfo info) {
+        try (RemoteChannel channel = channelFactory.open(info)) {
+            channel.connect();
+            return homeInstallRoot(channel.execute(new RemoteCommand.HomeDir()));
+        }
+    }
+
+    private String resolveDefaultInstallRoot(Server server) {
+        try (RemoteChannel channel = channelFactory.open(server)) {
+            channel.connect();
+            return homeInstallRoot(channel.execute(new RemoteCommand.HomeDir()));
+        }
+    }
+
+    private static String homeInstallRoot(ExecResult result) {
+        String home = null;
+        if (result != null && result.isOk() && result.stdout() != null) {
+            home = result.stdout().lines().findFirst().orElse("").trim();
+        }
+        String installRoot = defaultInstallRoot(home);
+        if (installRoot == null) {
+            throw new BizException(ServerErrorCode.HOME_DIR_UNRESOLVED);
+        }
+        return installRoot;
     }
 
     /** 用编辑表单的内容覆盖已保存的连接信息：留空的凭证沿用库里的密文 */

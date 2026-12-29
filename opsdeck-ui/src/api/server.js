@@ -33,6 +33,16 @@ export function testConnection(data) {
   return request.post('/server/testConnection', data)
 }
 
+/** 浏览服务器登录用户主目录（~）下的文件与文件夹 */
+export function browseServerDir(data) {
+  return request.post('/server/browseDir', data)
+}
+
+/** 在服务器登录用户主目录下新建文件夹 */
+export function createServerDir(data) {
+  return request.post('/server/createDir', data)
+}
+
 // ---------------- JDK 与指标 ----------------
 
 /** 四列 JDK：8/11/17/21 的 JAVA_HOME 与默认标记 */

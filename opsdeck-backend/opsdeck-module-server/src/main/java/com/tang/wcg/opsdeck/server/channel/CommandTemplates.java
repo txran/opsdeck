@@ -23,6 +23,9 @@ public final class CommandTemplates {
             case RemoteCommand.JdkScan cmd -> jdkScan(cmd);
             case RemoteCommand.MetricSample ignored -> metricSample();
             case RemoteCommand.SystemInfo ignored -> systemInfo();
+            case RemoteCommand.HomeDir ignored -> homeDir();
+            case RemoteCommand.DirList cmd -> dirList(cmd);
+            case RemoteCommand.DirCreate cmd -> dirCreate(cmd);
             case RemoteCommand.WriteFile cmd -> writeFile(cmd);
             case RemoteCommand.StartInstance cmd -> startInstance(cmd);
             case RemoteCommand.StopInstance cmd -> stopInstance(cmd);
@@ -102,7 +105,7 @@ public final class CommandTemplates {
 
     private static String metricSample() {
         return "head -1 /proc/stat; sleep 1; head -1 /proc/stat; echo __MEM__;"
-                + " free -m | awk 'NR==2 {print $2, $3}'; echo __DISK__; df -Pm -x tmpfs -x devtmpfs;"
+                + " free -m | awk 'NR==2 {print $2, $3}'; echo __DISK__; df -Pm -x tmpfs -x devtmpfs -x squashfs -x efivarfs;"
                 + " echo __LOAD__; cat /proc/loadavg";
     }
 
@@ -113,6 +116,22 @@ public final class CommandTemplates {
                 + "[ -n \"$os\" ] || os=$(uname -sr 2>/dev/null); "
                 + "cores=$(nproc 2>/dev/null || grep -c '^processor' /proc/cpuinfo 2>/dev/null); "
                 + "printf '%s|%s|%s\\n' \"$arch\" \"$os\" \"$cores\"";
+    }
+
+    /** 登录用户主目录：优先 $HOME，取不到按用户名从 passwd 查 */
+    private static String homeDir() {
+        return "h=${HOME:-$(getent passwd \"$(id -un)\" 2>/dev/null | cut -d: -f6)}; printf '%s\\n' \"$h\"";
+    }
+
+    private static String dirList(RemoteCommand.DirList cmd) {
+        String dir = PathUtil.shellQuote(PathUtil.normalizeDir(cmd.path()));
+        return "cd " + dir + " && ls -1A | while IFS= read -r n; do "
+                + "if [ -d \"$n\" ]; then printf 'D\\t%s\\n' \"$n\"; else printf 'F\\t%s\\n' \"$n\"; fi; done";
+    }
+
+    private static String dirCreate(RemoteCommand.DirCreate cmd) {
+        String dir = PathUtil.shellQuote(PathUtil.normalizeDir(cmd.path()));
+        return "mkdir " + dir + " && echo OK";
     }
 
     private static String writeFile(RemoteCommand.WriteFile cmd) {

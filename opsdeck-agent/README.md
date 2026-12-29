@@ -80,7 +80,7 @@ opsdeck-agent-1.0.0-linux-x64/
 
 ## 类型白名单
 
-`/exec` 平台只传以下 12 种 `type`，Agent 侧是 `switch` 分支而非命令拼接，未登记的 type 直接拒绝——这是「不执行任意命令」的技术落点，见技术设计第十章。
+`/exec` 平台只传以下白名单 `type`，Agent 侧是 `switch` 分支而非命令拼接，未登记的 type 直接拒绝——这是「不执行任意命令」的技术落点，见技术设计第十章。
 
 | 类型 | 用途 |
 |---|---|
@@ -95,6 +95,8 @@ opsdeck-agent-1.0.0-linux-x64/
 | `FILE_WRITE` | 写启动脚本、环境变量脚本 |
 | `FILE_COPY` | 备份、恢复、替换 `app.jar` |
 | `FILE_MD5` | 计算 MD5，传输后校验 |
+| `DIR_LIST` | 列出目录下的直接子项（选择实例安装目录） |
+| `DIR_CREATE` | 新建单层文件夹（选择实例安装目录） |
 | `FILE_DOWNLOAD` | 已废弃：平台推送改为 `PUT /files`，保留枚举待代码清理 |
 
 ## 代码结构

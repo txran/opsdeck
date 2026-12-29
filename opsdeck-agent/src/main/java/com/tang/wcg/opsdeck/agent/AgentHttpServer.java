@@ -83,6 +83,7 @@ public final class AgentHttpServer {
         result.put("version", HostInfo.VERSION);
         result.put("startedAt", startedAt);
         result.put("port", config.port());
+        result.put("homeDir", HostInfo.homeDir());
         sendJson(exchange, 200, result);
     }
 
@@ -219,7 +220,8 @@ public final class AgentHttpServer {
     /** allowRoots 不只管 /files：文件类 /exec 任务也必须受同一个根目录约束。 */
     private boolean execPathsAllowed(String type, JsonNode params) {
         return switch (type) {
-            case "FILE_WRITE", "FILE_MD5" -> pathAllowed(params.path("path").asText(null));
+            case "FILE_WRITE", "FILE_MD5", "DIR_LIST", "DIR_CREATE" ->
+                    pathAllowed(params.path("path").asText(null));
             case "FILE_COPY" -> pathAllowed(params.path("from").asText(null))
                     && pathAllowed(params.path("to").asText(null));
             default -> true;

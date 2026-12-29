@@ -17,7 +17,7 @@ class AgentRegisterRequestValidationTest {
     @Test
     void rejectsHostIpWithUrlControlCharacters() {
         AgentRegisterRequest request = new AgentRegisterRequest("code", "host", "evil/host?x=1",
-                9781, "Linux", "x64", 4, "1.0.0");
+                9781, "Linux", "x64", 4, "1.0.0", "/root");
 
         assertFalse(validator.validate(request).isEmpty());
     }
@@ -25,7 +25,7 @@ class AgentRegisterRequestValidationTest {
     @Test
     void acceptsIpv4AndHostname() {
         AgentRegisterRequest request = new AgentRegisterRequest("code", "host", "192.168.5.10",
-                9781, "Linux", "x64", 4, "1.0.0");
+                9781, "Linux", "x64", 4, "1.0.0", "/root");
 
         assertTrue(validator.validate(request).isEmpty());
     }

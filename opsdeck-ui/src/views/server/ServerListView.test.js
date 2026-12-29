@@ -3,7 +3,7 @@ import { h } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import ServerListView from './ServerListView.vue'
-import { pageServers } from '../../api/server'
+import { createRegisterCode, pageServers } from '../../api/server'
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ meta: { title: '服务器' } })
@@ -36,6 +36,7 @@ const mountView = () =>
 describe('ServerListView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
     pageServers.mockImplementation(async (params) => {
       if (params.serverType === 'APP') {
         return {
@@ -78,6 +79,36 @@ describe('ServerListView', () => {
     expect(pageServers).toHaveBeenCalledWith(expect.objectContaining({ serverType: 'APP', pageNum: 1, pageSize: 20 }))
     expect(wrapper.text()).toContain('节点A')
     expect(wrapper.text()).toContain('服务器')
+  })
+
+  it('切换到卡片视图后展示服务器卡片与 CPU/内存/磁盘电量环', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    const cardButton = wrapper.findAll('.el-radio-button').find((btn) => btn.text().includes('卡片'))
+    await cardButton.find('input').setValue(true)
+    await flushPromises()
+    expect(wrapper.findAll('.server-card')).toHaveLength(1)
+    expect(wrapper.findAll('.usage-ring')).toHaveLength(3)
+    expect(wrapper.find('.usage-ring[aria-label="CPU 10%"]').exists()).toBe(true)
+    expect(wrapper.find('.usage-ring[aria-label="内存 20%"]').exists()).toBe(true)
+    expect(wrapper.find('.usage-ring[aria-label="磁盘 30%"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('节点A')
+  })
+
+  it('运行节点只保留新增服务器按钮，弹窗内提供 SSH 与 Agent 两个模式页', async () => {
+    createRegisterCode.mockResolvedValue('CODE123')
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.findAll('button').some((btn) => btn.text().includes('新增 Agent'))).toBe(false)
+    const addButton = wrapper.findAll('button').find((btn) => btn.text().includes('新增服务器'))
+    await addButton.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('SSH 模式')
+    expect(wrapper.text()).toContain('Agent 模式')
+    const tabs = wrapper.findAll('.mode-tabs .el-tabs__item')
+    await tabs[1].trigger('click')
+    await flushPromises()
+    expect(createRegisterCode).toHaveBeenCalled()
   })
 
   it('切换到制品库 Tab 后按 REPO 类型重新查询并按新列配置渲染', async () => {

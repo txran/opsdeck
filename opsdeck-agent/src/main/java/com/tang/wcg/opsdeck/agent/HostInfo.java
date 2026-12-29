@@ -32,6 +32,7 @@ public final class HostInfo {
         node.put("memTotalMb", memTotalMb());
         node.put("diskTotalMb", diskTotalMb());
         node.put("agentVersion", VERSION);
+        node.put("homeDir", homeDir());
         return node;
     }
 
@@ -101,6 +102,15 @@ public final class HostInfo {
     public static long diskTotalMb() {
         return java.io.File.listRoots().length == 0 ? 0
                 : java.io.File.listRoots()[0].getTotalSpace() / 1024 / 1024;
+    }
+
+    /** Agent 运行用户的主目录，平台默认把实例安装目录放在 {homeDir}/.opsdeck */
+    public static String homeDir() {
+        String home = System.getProperty("user.home");
+        if (home == null || home.isBlank()) {
+            home = System.getenv("HOME");
+        }
+        return home == null ? "" : home;
     }
 
     /** 便于测试时打印 */

@@ -26,6 +26,7 @@ public class AgentChannel implements RemoteChannel {
     private final AgentHttpClient client;
     private final OpsdeckProperties properties;
     private boolean connected;
+    private AgentHttpClient.Health health;
 
     public AgentChannel(Server server, AgentHttpClient client, OpsdeckProperties properties) {
         this.server = server;
@@ -35,7 +36,7 @@ public class AgentChannel implements RemoteChannel {
 
     @Override
     public void connect() {
-        AgentHttpClient.Health health = client.healthz(server);
+        health = client.healthz(server);
         if (!health.ok()) {
             throw new BizException(ServerErrorCode.CONNECT_FAILED,
                     "Agent 端口不可达：" + server.getHostIp() + ":" + server.getAccessPort());
@@ -62,6 +63,11 @@ public class AgentChannel implements RemoteChannel {
                     "指标走 RemoteChannel.metrics()，不走 /exec");
             case RemoteCommand.SystemInfo ignored -> throw new IllegalStateException(
                     "Agent 主机信息在注册时已上报，无需 /exec");
+            case RemoteCommand.HomeDir ignored -> agentHomeDir();
+            case RemoteCommand.DirList cmd -> run("DIR_LIST", Map.of("path", cmd.path()),
+                    properties.getAgent().getFileTransferTimeoutSec());
+            case RemoteCommand.DirCreate cmd -> run("DIR_CREATE", Map.of("path", cmd.path()),
+                    properties.getAgent().getFileTransferTimeoutSec());
             case RemoteCommand.WriteFile cmd -> run("FILE_WRITE",
                     Map.of("path", cmd.path(), "contentBase64", cmd.contentBase64(),
                             "executable", cmd.executable()),
@@ -92,6 +98,16 @@ public class AgentChannel implements RemoteChannel {
             case RemoteCommand.DeleteFile ignored -> throw new IllegalStateException(
                     "Agent 通道不支持删除文件；制品库必须是 SSH 服务器");
         };
+    }
+
+    private ExecResult agentHomeDir() {
+        if (health == null) {
+            health = client.healthz(server);
+        }
+        if (!health.ok() || health.homeDir() == null || health.homeDir().isBlank()) {
+            return new ExecResult(1, "", "无法获取 Agent 用户主目录", false);
+        }
+        return new ExecResult(0, health.homeDir(), "", false);
     }
 
     @Override
