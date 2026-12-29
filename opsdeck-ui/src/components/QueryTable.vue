@@ -23,7 +23,7 @@
         :search="search"
         :reset="reset"
         :reload="reload"
-        :selectedRows="selectedRows"
+        :selected-rows="selectedRows"
       />
     </div>
 
@@ -124,7 +124,7 @@ async function load() {
     if (seq !== requestSeq) return
     rows.value = res?.list || []
     total.value = Number(res?.total || 0)
-  } catch (e) {
+  } catch {
     if (seq !== requestSeq) return
     rows.value = []
     total.value = 0
@@ -143,7 +143,9 @@ function reload() {
 }
 
 function reset() {
+  // query 是父页面传入的响应式筛选对象，按约定由 QueryTable 在重置时恢复初值
   Object.keys(props.query).forEach((key) => {
+    // eslint-disable-next-line vue/no-mutating-props
     props.query[key] = initialQuery[key]
   })
   return search()

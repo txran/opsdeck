@@ -55,7 +55,7 @@ async function handleSubmit() {
     try {
       const valid = await props.formRef.validate()
       if (valid === false) return
-    } catch (e) {
+    } catch {
       return
     }
   }
@@ -64,7 +64,7 @@ async function handleSubmit() {
     await props.submit()
     visible.value = false
     emit('submitted')
-  } catch (e) {
+  } catch {
     // 提交失败保持弹窗打开；错误提示由请求拦截器/表单校验统一处理
   } finally {
     loading.value = false

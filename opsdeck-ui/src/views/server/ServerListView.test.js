@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { h } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
-import ElementPlus, { ElTabs } from 'element-plus'
+import ElementPlus from 'element-plus'
 import ServerListView from './ServerListView.vue'
 import { pageServers } from '../../api/server'
 
@@ -83,9 +83,8 @@ describe('ServerListView', () => {
   it('切换到制品库 Tab 后按 REPO 类型重新查询并按新列配置渲染', async () => {
     const wrapper = mountView()
     await flushPromises()
-    const tabs = wrapper.findComponent(ElTabs)
-    tabs.vm.$emit('update:modelValue', 'REPO')
-    tabs.vm.$emit('tab-change', 'REPO')
+    const tabs = wrapper.findAll('.el-tabs__item')
+    await tabs[1].trigger('click')
     await flushPromises()
     expect(pageServers).toHaveBeenCalledWith(expect.objectContaining({ serverType: 'REPO', pageNum: 1, pageSize: 20 }))
     expect(wrapper.text()).toContain('存放根目录')

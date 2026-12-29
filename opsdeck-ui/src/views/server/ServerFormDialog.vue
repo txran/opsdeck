@@ -233,7 +233,7 @@ async function test() {
     if (form.keyPassphrase) body.keyPassphrase = await encryptSecret(form.keyPassphrase)
     await testConnection(body)
     ElMessage.success('连接成功')
-  } catch (e) {
+  } catch {
     // 错误提示由请求拦截器统一弹出
   } finally {
     testing.value = false
