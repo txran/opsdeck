@@ -1,11 +1,5 @@
 <template>
-  <el-dialog
-    v-model="visible"
-    :title="dialogTitle"
-    width="640px"
-    :close-on-click-modal="false"
-    @closed="reset"
-  >
+  <FormDialog v-model="visible" :title="dialogTitle" width="lg" :submit="save" :form-ref="formRef">
     <el-alert
       v-if="isEdit"
       type="info"
@@ -84,18 +78,17 @@
       </el-form-item>
     </el-form>
 
-    <template #footer>
+    <template #footer-extra>
       <el-button v-if="!isAgentServer" :loading="testing" @click="test">测试连接</el-button>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="saving" @click="save">保存</el-button>
     </template>
-  </el-dialog>
+  </FormDialog>
 </template>
 
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { createServer, testConnection, updateServer } from '../../api/server'
+import FormDialog from '../../components/FormDialog.vue'
 import { encryptSecret } from '../../utils/sm2'
 
 const props = defineProps({
@@ -114,7 +107,6 @@ const isAgentServer = computed(() => props.server?.accessType === 'AGENT')
 const portLabel = computed(() => isAgentServer.value ? 'Agent 端口' : 'SSH 端口')
 
 const formRef = ref()
-const saving = ref(false)
 const testing = ref(false)
 
 function emptyForm() {
@@ -249,40 +241,27 @@ async function test() {
 }
 
 async function save() {
-  await formRef.value.validate()
-  saving.value = true
-  try {
-    const body = {
-      serverName: form.serverName,
-      hostIp: form.hostIp,
-      serverType: form.serverType,
-      accessType: form.accessType,
-      accessPort: form.accessPort,
-      sshUser: form.sshUser,
-      authSecret: form.authSecret ? await encryptSecret(form.authSecret) : undefined,
-      keyPassphrase: form.keyPassphrase ? await encryptSecret(form.keyPassphrase) : undefined,
-      installRoot: form.serverType === 'APP' ? form.installRoot : undefined,
-      servicePortStart: form.serverType === 'APP' ? form.servicePortStart : undefined,
-      servicePortEnd: form.serverType === 'APP' ? form.servicePortEnd : undefined,
-      repoRoot: form.serverType === 'REPO' ? form.repoRoot : undefined
-    }
-    if (isEdit.value) {
-      await updateServer(props.server.id, body)
-    } else {
-      await createServer(body)
-    }
-    ElMessage.success('已保存')
-    visible.value = false
-    emit('saved')
-  } catch (e) {
-    // 校验失败或接口报错都不关闭弹窗，便于修改后重试
-  } finally {
-    saving.value = false
+  const body = {
+    serverName: form.serverName,
+    hostIp: form.hostIp,
+    serverType: form.serverType,
+    accessType: form.accessType,
+    accessPort: form.accessPort,
+    sshUser: form.sshUser,
+    authSecret: form.authSecret ? await encryptSecret(form.authSecret) : undefined,
+    keyPassphrase: form.keyPassphrase ? await encryptSecret(form.keyPassphrase) : undefined,
+    installRoot: form.serverType === 'APP' ? form.installRoot : undefined,
+    servicePortStart: form.serverType === 'APP' ? form.servicePortStart : undefined,
+    servicePortEnd: form.serverType === 'APP' ? form.servicePortEnd : undefined,
+    repoRoot: form.serverType === 'REPO' ? form.repoRoot : undefined
   }
-}
-
-function reset() {
-  formRef.value?.clearValidate()
+  if (isEdit.value) {
+    await updateServer(props.server.id, body)
+  } else {
+    await createServer(body)
+  }
+  ElMessage.success('已保存')
+  emit('saved')
 }
 </script>
 
@@ -292,7 +271,7 @@ function reset() {
 }
 
 .help {
-  color: #909399;
+  color: var(--od-text-secondary);
   font-size: 12px;
   line-height: 18px;
 }
@@ -304,6 +283,6 @@ function reset() {
 }
 
 .range-sep {
-  color: #909399;
+  color: var(--od-text-secondary);
 }
 </style>
