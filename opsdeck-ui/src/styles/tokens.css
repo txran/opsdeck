@@ -24,11 +24,13 @@
   --od-text-primary: #1E293B;
   --od-text-secondary: #64748B;
   --od-text-muted: #94A3B8;
+  --od-text-inverse: #FFFFFF;
 
   /* 侧栏 */
   --od-sidebar-bg: #0F172A;
   --od-sidebar-text: #CBD5E1;
   --od-sidebar-active-bg: #2563EB;
+  --od-sidebar-hover-bg: rgba(255, 255, 255, 0.06);
 
   /* 圆角 */
   --od-radius-sm: 6px;

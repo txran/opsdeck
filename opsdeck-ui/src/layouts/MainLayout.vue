@@ -1,14 +1,11 @@
 <template>
   <el-container class="layout">
-    <el-aside width="220px" class="aside">
-      <div class="brand">OpsDeck 运维平台</div>
-      <el-menu
-        :default-active="activeMenu"
-        router
-        background-color="#1f2d3d"
-        text-color="#cfd8e3"
-        active-text-color="#ffffff"
-      >
+    <el-aside width="224px" class="aside">
+      <div class="brand">
+        <span class="brand-mark">OD</span>
+        <span class="brand-name">OpsDeck</span>
+      </div>
+      <el-menu :default-active="activeMenu" router class="side-menu">
         <template v-for="item in auth.menus" :key="item.code">
           <el-sub-menu v-if="item.children && item.children.length" :index="item.code">
             <template #title>
@@ -30,15 +27,9 @@
 
     <el-container>
       <el-header class="header">
-        <span class="title">{{ route.meta?.title }}</span>
+        <div class="header-left" />
         <div class="header-right">
-          <el-select
-            v-model="scopeValue"
-            size="small"
-            class="scope-select"
-            placeholder="部门 / 环境"
-            @change="handleScopeChange"
-          >
+          <el-select v-model="scopeValue" class="scope-select" placeholder="部门 / 环境" @change="handleScopeChange">
             <el-option
               v-for="scope in auth.scopes"
               :key="scopeKey(scope)"
@@ -126,34 +117,78 @@ function scopeKey(scope) {
 }
 
 .aside {
-  background: #1f2d3d;
+  display: flex;
+  flex-direction: column;
+  background: var(--od-sidebar-bg);
 }
 
 .brand {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
   height: 56px;
-  line-height: 56px;
-  padding: 0 20px;
-  color: #fff;
+  padding: 0 18px;
+  color: var(--od-text-inverse);
   font-size: 16px;
   font-weight: 600;
   letter-spacing: 0.5px;
 }
 
-.aside :deep(.el-menu) {
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--od-radius-md);
+  background: var(--od-sidebar-active-bg);
+  color: var(--od-text-inverse);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.side-menu {
+  flex: 1;
+  overflow-y: auto;
   border-right: none;
+  --el-menu-bg-color: transparent;
+  --el-menu-text-color: var(--od-sidebar-text);
+  --el-menu-active-color: var(--od-text-inverse);
+  --el-menu-hover-bg-color: var(--od-sidebar-hover-bg);
+  --el-menu-item-height: 40px;
+  --el-menu-sub-item-height: 38px;
+  --el-menu-base-level-padding: 16px;
+  --el-menu-border-color: transparent;
+}
+
+.side-menu :deep(.el-menu-item),
+.side-menu :deep(.el-sub-menu__title) {
+  height: 40px;
+  margin: 4px 10px;
+  border-radius: var(--od-radius-md);
+  line-height: 40px;
+}
+
+.side-menu :deep(.el-menu-item.is-active) {
+  background: var(--od-sidebar-active-bg);
+  color: var(--od-text-inverse);
+}
+
+.side-menu :deep(.el-sub-menu .el-menu-item) {
+  height: 38px;
+  line-height: 38px;
 }
 
 .header {
+  --el-header-height: 56px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #fff;
-  border-bottom: 1px solid #e4e7ed;
-}
-
-.title {
-  font-size: 16px;
-  font-weight: 600;
+  padding: 0 24px;
+  background: var(--od-bg-card);
+  border-bottom: 1px solid var(--od-border-color);
 }
 
 .header-right {
@@ -170,11 +205,12 @@ function scopeKey(scope) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  color: var(--od-text-primary);
   cursor: pointer;
-  color: #303133;
 }
 
 .main {
-  padding: 0;
+  padding: 24px;
+  background: var(--od-bg-page);
 }
 </style>
