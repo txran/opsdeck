@@ -1,5 +1,5 @@
 <template>
-  <el-tag :type="meta.tag" disable-transitions>{{ meta.label }}</el-tag>
+  <el-tag :type="meta.tag" effect="light" disable-transitions class="status-tag">{{ meta.label }}</el-tag>
 </template>
 
 <script setup>
@@ -17,3 +17,11 @@ const props = defineProps({
 
 const meta = computed(() => entry(props.map, props.value))
 </script>
+
+<style scoped>
+.status-tag {
+  border: none;
+  border-radius: var(--od-radius-sm);
+  font-weight: 500;
+}
+</style>
