@@ -29,8 +29,8 @@ defineProps({
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: var(--od-space-3);
+  margin-bottom: var(--od-space-4);
 }
 
 .card-title {
@@ -42,6 +42,6 @@ defineProps({
 .card-extra {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--od-space-2);
 }
 </style>

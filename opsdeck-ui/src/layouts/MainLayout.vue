@@ -126,9 +126,9 @@ function scopeKey(scope) {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 10px;
+  gap: var(--od-space-2);
   height: 56px;
-  padding: 0 18px;
+  padding: 0 var(--od-space-4);
   color: var(--od-text-inverse);
   font-size: 16px;
   font-weight: 600;
@@ -159,14 +159,14 @@ function scopeKey(scope) {
   --el-menu-hover-bg-color: var(--od-sidebar-hover-bg);
   --el-menu-item-height: 40px;
   --el-menu-sub-item-height: 38px;
-  --el-menu-base-level-padding: 16px;
+  --el-menu-base-level-padding: var(--od-space-4);
   --el-menu-border-color: transparent;
 }
 
 .side-menu :deep(.el-menu-item),
 .side-menu :deep(.el-sub-menu__title) {
   height: 40px;
-  margin: 4px 10px;
+  margin: var(--od-space-1) var(--od-space-3);
   border-radius: var(--od-radius-md);
   line-height: 40px;
 }
@@ -186,7 +186,7 @@ function scopeKey(scope) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 24px;
+  padding: 0 var(--od-space-6);
   background: var(--od-bg-card);
   border-bottom: 1px solid var(--od-border-color);
 }
@@ -194,7 +194,7 @@ function scopeKey(scope) {
 .header-right {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--od-space-4);
 }
 
 .scope-select {
@@ -204,13 +204,13 @@ function scopeKey(scope) {
 .user {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--od-space-1);
   color: var(--od-text-primary);
   cursor: pointer;
 }
 
 .main {
-  padding: 24px;
+  padding: var(--od-space-6);
   background: var(--od-bg-page);
 }
 </style>

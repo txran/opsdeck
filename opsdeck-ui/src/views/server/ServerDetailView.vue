@@ -429,9 +429,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.page {
-  padding: 16px;
-}
 
 .toolbar {
   display: flex;

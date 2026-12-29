@@ -174,7 +174,7 @@ defineExpose({ reload, search, reset })
 
 <style scoped>
 .qt-header {
-  margin-bottom: 12px;
+  margin-bottom: var(--od-space-3);
 }
 
 .qt-header :deep(.el-tabs__header) {
@@ -182,15 +182,15 @@ defineExpose({ reload, search, reset })
 }
 
 .qt-search {
-  padding-bottom: 16px;
-  margin-bottom: 16px;
+  padding-bottom: var(--od-space-4);
+  margin-bottom: var(--od-space-4);
   border-bottom: 1px solid var(--od-border-color);
 }
 
 .qt-search-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px 16px;
+  gap: var(--od-space-3) var(--od-space-4);
   align-items: center;
 }
 
@@ -219,15 +219,15 @@ defineExpose({ reload, search, reset })
   display: flex;
   grid-column: 1 / -1;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--od-space-2);
 }
 
 .qt-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: var(--od-space-2);
+  margin-bottom: var(--od-space-3);
 }
 
 .qt-table {
@@ -237,6 +237,6 @@ defineExpose({ reload, search, reset })
 .qt-pagination {
   display: flex;
   justify-content: flex-end;
-  margin-top: 16px;
+  margin-top: var(--od-space-4);
 }
 </style>

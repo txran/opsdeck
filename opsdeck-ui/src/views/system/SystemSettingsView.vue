@@ -152,9 +152,6 @@ onMounted(load)
 </script>
 
 <style scoped>
-.page {
-  padding: 16px;
-}
 
 .head {
   display: flex;

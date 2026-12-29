@@ -32,14 +32,14 @@ const displayTitle = computed(() => props.title || route.meta?.title || '')
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
+  gap: var(--od-space-4);
+  margin-bottom: var(--od-space-4);
 }
 
 .page-heading {
   display: flex;
   align-items: baseline;
-  gap: 12px;
+  gap: var(--od-space-3);
   min-width: 0;
 }
 
@@ -61,6 +61,6 @@ const displayTitle = computed(() => props.title || route.meta?.title || '')
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 8px;
+  gap: var(--od-space-2);
 }
 </style>

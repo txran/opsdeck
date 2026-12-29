@@ -35,7 +35,7 @@ defineProps({
 .stat-card {
   --stat-tone: var(--od-color-primary);
   --stat-soft: var(--od-color-primary-soft);
-  padding: 20px;
+  padding: var(--od-space-5);
   background: var(--od-bg-card);
   border: 1px solid var(--od-border-color);
   border-radius: var(--od-radius-lg);
@@ -66,7 +66,7 @@ defineProps({
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--od-space-3);
 }
 
 .stat-label {
@@ -75,7 +75,7 @@ defineProps({
 }
 
 .stat-value {
-  margin-top: 6px;
+  margin-top: var(--od-space-2);
   color: var(--od-text-primary);
   font-size: 24px;
   font-weight: 600;
@@ -83,7 +83,7 @@ defineProps({
 }
 
 .stat-unit {
-  margin-left: 4px;
+  margin-left: var(--od-space-1);
   color: var(--od-text-secondary);
   font-size: 13px;
   font-weight: 400;
@@ -102,7 +102,7 @@ defineProps({
 }
 
 .stat-desc {
-  margin-top: 10px;
+  margin-top: var(--od-space-2);
   color: var(--od-text-secondary);
   font-size: 12px;
 }

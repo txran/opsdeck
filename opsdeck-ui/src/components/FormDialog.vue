@@ -77,13 +77,13 @@ async function handleSubmit() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--od-space-2);
 }
 
 .form-dialog-extra,
 .form-dialog-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--od-space-2);
 }
 </style>

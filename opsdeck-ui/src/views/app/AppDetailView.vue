@@ -310,9 +310,6 @@ onMounted(load)
 </script>
 
 <style scoped>
-.page {
-  padding: 16px;
-}
 
 .head-card {
   margin-bottom: 12px;
