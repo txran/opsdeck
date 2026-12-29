@@ -109,6 +109,16 @@ describe('QueryTable', () => {
     expect(wrapper.text()).toContain('查询')
   })
 
+  it('列配置 mono 时单元格使用等宽字体 class', async () => {
+    const fetch = vi.fn().mockResolvedValue({ list: [{ id: 1, ip: '10.0.0.1' }], total: 1 })
+    const { wrapper } = mountTable({
+      fetch,
+      columns: [{ prop: 'ip', label: 'IP', mono: true }]
+    })
+    await flushPromises()
+    expect(wrapper.find('.el-table__body .od-mono-col').exists()).toBe(true)
+  })
+
   it('默认模式渲染 ContentCard 外层', async () => {
     const { wrapper } = mountTable()
     await flushPromises()

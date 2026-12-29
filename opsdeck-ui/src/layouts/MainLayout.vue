@@ -29,17 +29,21 @@
       <el-header class="header">
         <div class="header-left" />
         <div class="header-right">
-          <el-select v-model="scopeValue" class="scope-select" placeholder="部门 / 环境" @change="handleScopeChange">
-            <el-option
-              v-for="scope in auth.scopes"
-              :key="scopeKey(scope)"
-              :label="scopeLabel(scope)"
-              :value="scopeKey(scope)"
-            />
-          </el-select>
+          <div class="scope-pill">
+            <el-icon class="scope-pill-icon"><OfficeBuilding /></el-icon>
+            <el-select v-model="scopeValue" class="scope-select" placeholder="部门 / 环境" @change="handleScopeChange">
+              <el-option
+                v-for="scope in auth.scopes"
+                :key="scopeKey(scope)"
+                :label="scopeLabel(scope)"
+                :value="scopeKey(scope)"
+              />
+            </el-select>
+          </div>
           <el-dropdown @command="handleCommand">
             <span class="user">
-              {{ auth.user?.displayName || auth.user?.username }}
+              <span class="user-avatar">{{ userInitial }}</span>
+              <span class="user-name">{{ auth.user?.displayName || auth.user?.username }}</span>
               <el-icon><ArrowDown /></el-icon>
             </span>
             <template #dropdown>
@@ -61,7 +65,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowDown } from '@element-plus/icons-vue'
+import { ArrowDown, OfficeBuilding } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '../store/auth'
 import { scopeLabel } from '../utils/scope'
@@ -69,6 +73,11 @@ import { scopeLabel } from '../utils/scope'
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+
+const userInitial = computed(() => {
+  const name = auth.user?.displayName || auth.user?.username || '?'
+  return name.trim().charAt(0).toUpperCase()
+})
 
 const activeMenu = computed(() => {
   if (route.path.startsWith('/servers')) return '/servers'
@@ -197,16 +206,66 @@ function scopeKey(scope) {
   gap: var(--od-space-4);
 }
 
+.scope-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--od-space-2);
+  height: 36px;
+  padding: 0 var(--od-space-3);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--od-color-primary-soft);
+  color: var(--od-color-primary);
+}
+
+.scope-pill:hover {
+  border-color: var(--od-color-primary);
+}
+
+.scope-pill-icon {
+  flex-shrink: 0;
+  font-size: 15px;
+}
+
 .scope-select {
-  width: 220px;
+  width: 170px;
+}
+
+.scope-pill :deep(.el-select__wrapper) {
+  min-height: 30px;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.scope-pill :deep(.el-select__selected-item) {
+  color: var(--od-color-primary);
+  font-weight: 500;
+}
+
+.scope-pill :deep(.el-select__caret) {
+  color: var(--od-color-primary);
 }
 
 .user {
   display: inline-flex;
   align-items: center;
-  gap: var(--od-space-1);
+  gap: var(--od-space-2);
   color: var(--od-text-primary);
   cursor: pointer;
+}
+
+.user-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--od-color-primary-soft);
+  color: var(--od-color-primary);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .main {

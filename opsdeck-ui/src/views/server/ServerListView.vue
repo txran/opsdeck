@@ -123,9 +123,9 @@ const columns = computed(() => {
   const base = [
     { prop: 'serverName', label: '名称', minWidth: 150 },
     { prop: 'serverType', label: '类型', width: 100, showOverflowTooltip: false },
-    { prop: 'hostIp', label: 'IP', width: 130 },
+    { prop: 'hostIp', label: 'IP', width: 130, mono: true },
     { prop: 'accessType', label: '接入方式', width: 100, showOverflowTooltip: false },
-    { prop: 'accessPort', label: '接入端口', width: 80 },
+    { prop: 'accessPort', label: '接入端口', width: 80, mono: true },
     { prop: 'onlineStatus', label: '状态', width: 80, showOverflowTooltip: false },
     { prop: 'resource', label: '资源', minWidth: 240 }
   ]
@@ -133,17 +133,17 @@ const columns = computed(() => {
     base.push(
       { prop: 'defaultJdkMajor', label: '默认 JDK', width: 85 },
       { prop: 'instances', label: '实例', width: 80 },
-      { prop: 'installRoot', label: '实例安装目录', minWidth: 170 },
-      { prop: 'portPool', label: '服务端口池', width: 120 }
+      { prop: 'installRoot', label: '实例安装目录', minWidth: 170, mono: true },
+      { prop: 'portPool', label: '服务端口池', width: 120, mono: true }
     )
   } else {
     base.push(
-      { prop: 'repoRoot', label: '存放根目录', minWidth: 200 },
+      { prop: 'repoRoot', label: '存放根目录', minWidth: 200, mono: true },
       { prop: 'diskFree', label: '磁盘剩余', width: 110 }
     )
   }
   base.push(
-    { prop: 'createTime', label: '创建时间', width: 150 },
+    { prop: 'createTime', label: '创建时间', width: 150, mono: true },
     { prop: 'actions', label: '操作', width: 120, fixed: 'right' }
   )
   return base

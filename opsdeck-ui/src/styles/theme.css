@@ -51,6 +51,7 @@
   --el-border-radius-base: var(--od-radius-md);
   --el-border-radius-small: var(--od-radius-sm);
   --el-border-radius-round: 999px;
+  --el-font-family: var(--od-font-sans);
 }
 
 .el-card {
@@ -94,4 +95,9 @@
   --el-table-header-bg-color: var(--od-bg-subtle);
   --el-table-header-text-color: var(--od-text-secondary);
   --el-table-row-hover-bg-color: var(--od-bg-subtle);
+}
+
+.el-table .cell,
+.el-pagination {
+  font-variant-numeric: tabular-nums;
 }

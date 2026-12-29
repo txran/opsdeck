@@ -46,6 +46,7 @@
         :align="col.align"
         :fixed="col.fixed"
         :show-overflow-tooltip="col.showOverflowTooltip !== false"
+        :class-name="col.mono ? 'od-mono-col' : ''"
       >
         <template #default="{ row, $index }">
           <slot v-if="col.prop && $slots[col.prop]" :name="col.prop" :row="row" :index="$index" />
@@ -188,25 +189,15 @@ defineExpose({ reload, search, reset })
 }
 
 .qt-search-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--od-space-3) var(--od-space-4);
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-}
-
-@media (max-width: 1200px) {
-  .qt-search-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 768px) {
-  .qt-search-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  gap: var(--od-space-3) var(--od-space-4);
 }
 
 .qt-search-grid :deep(.el-form-item) {
+  flex: 1 1 240px;
+  min-width: 0;
   margin-bottom: 0;
 }
 
@@ -217,9 +208,10 @@ defineExpose({ reload, search, reset })
 
 .qt-search-actions {
   display: flex;
-  grid-column: 1 / -1;
+  flex-shrink: 0;
   justify-content: flex-end;
   gap: var(--od-space-2);
+  margin-left: auto;
 }
 
 .qt-toolbar {
@@ -237,6 +229,11 @@ defineExpose({ reload, search, reset })
 
 .qt-table :deep(.el-scrollbar__bar.is-horizontal) {
   opacity: 1;
+}
+
+.qt-table :deep(.od-mono-col .cell) {
+  font-family: var(--od-font-mono);
+  font-size: 12px;
 }
 
 .qt-pagination {

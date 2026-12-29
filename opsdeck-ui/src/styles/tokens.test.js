@@ -8,7 +8,9 @@ describe('设计 token 与全局主题', () => {
   it('tokens.css 定义核心视觉变量', () => {
     const tokens = read('tokens.css')
     expect(tokens).toContain('--od-color-primary: #2563EB;')
-    expect(tokens).toContain('--od-bg-page: #F5F7FB;')
+    expect(tokens).toContain('--od-bg-page: #F2F5FA;')
+    expect(tokens).toContain('--od-border-color: #DCE3EE;')
+    expect(tokens).toContain('--od-font-mono:')
     expect(tokens).toContain('--od-sidebar-bg: #0F172A;')
     expect(tokens).toContain('--od-radius-lg: 14px;')
   })

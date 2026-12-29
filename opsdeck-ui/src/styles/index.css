@@ -4,7 +4,7 @@ body,
   height: 100%;
   margin: 0;
   background: var(--od-bg-page);
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+  font-family: var(--od-font-sans);
   font-size: 14px;
   color: var(--od-text-primary);
 }
@@ -29,7 +29,7 @@ body,
 }
 
 .mono {
-  font-family: 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
+  font-family: var(--od-font-mono);
 }
 
 /* 时间类列不换行，避免日期和时间被拆成两行 */

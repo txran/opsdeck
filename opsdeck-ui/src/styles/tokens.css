@@ -15,10 +15,10 @@
   --od-color-info-soft: #F1F5F9;
 
   /* 背景与边框 */
-  --od-bg-page: #F5F7FB;
+  --od-bg-page: #F2F5FA;
   --od-bg-card: #FFFFFF;
   --od-bg-subtle: #F8FAFC;
-  --od-border-color: #E5E9F2;
+  --od-border-color: #DCE3EE;
 
   /* 文字 */
   --od-text-primary: #1E293B;
@@ -31,6 +31,10 @@
   --od-sidebar-text: #CBD5E1;
   --od-sidebar-active-bg: #2563EB;
   --od-sidebar-hover-bg: rgba(255, 255, 255, 0.06);
+
+  /* 字体：界面统一无衬线，IP/端口/路径/时间等技术数据用等宽 */
+  --od-font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+  --od-font-mono: 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 
   /* 圆角 */
   --od-radius-sm: 6px;
