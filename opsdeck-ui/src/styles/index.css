@@ -3,16 +3,13 @@ body,
 #app {
   height: 100%;
   margin: 0;
-  background: #f5f7fa;
+  background: var(--od-bg-page);
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
   font-size: 14px;
-  color: #303133;
+  color: var(--od-text-primary);
 }
 
-.page {
-  padding: 16px;
-}
-
+/* 过渡期保留：未迁移页面仍在使用，迁移完成后移除 */
 .toolbar {
   display: flex;
   flex-wrap: wrap;

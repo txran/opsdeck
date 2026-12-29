@@ -1,0 +1,51 @@
+/* OpsDeck 设计 token 单一源：页面和组件只引用这里的变量，不写死颜色、圆角、间距 */
+:root {
+  /* 语义色 */
+  --od-color-primary: #2563EB;
+  --od-color-primary-hover: #3B82F6;
+  --od-color-primary-active: #1D4ED8;
+  --od-color-primary-soft: #EFF6FF;
+  --od-color-success: #16A34A;
+  --od-color-success-soft: #F0FDF4;
+  --od-color-warning: #D97706;
+  --od-color-warning-soft: #FFFBEB;
+  --od-color-danger: #DC2626;
+  --od-color-danger-soft: #FEF2F2;
+  --od-color-info: #64748B;
+  --od-color-info-soft: #F1F5F9;
+
+  /* 背景与边框 */
+  --od-bg-page: #F5F7FB;
+  --od-bg-card: #FFFFFF;
+  --od-bg-subtle: #F8FAFC;
+  --od-border-color: #E5E9F2;
+
+  /* 文字 */
+  --od-text-primary: #1E293B;
+  --od-text-secondary: #64748B;
+  --od-text-muted: #94A3B8;
+
+  /* 侧栏 */
+  --od-sidebar-bg: #0F172A;
+  --od-sidebar-text: #CBD5E1;
+  --od-sidebar-active-bg: #2563EB;
+
+  /* 圆角 */
+  --od-radius-sm: 6px;
+  --od-radius-md: 8px;
+  --od-radius-lg: 14px;
+  --od-radius-xl: 16px;
+
+  /* 阴影 */
+  --od-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --od-shadow-overlay: 0 12px 32px rgba(15, 23, 42, 0.12);
+
+  /* 间距 */
+  --od-space-1: 4px;
+  --od-space-2: 8px;
+  --od-space-3: 12px;
+  --od-space-4: 16px;
+  --od-space-5: 20px;
+  --od-space-6: 24px;
+  --od-space-7: 32px;
+}

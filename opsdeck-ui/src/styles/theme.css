@@ -1,0 +1,92 @@
+/* Element Plus 变量覆盖与全局组件微调，全部基于 tokens.css */
+:root {
+  --el-color-primary: var(--od-color-primary);
+  --el-color-primary-light-3: #6692F1;
+  --el-color-primary-light-5: #92B1F5;
+  --el-color-primary-light-7: #BED0F9;
+  --el-color-primary-light-8: #D3E0FB;
+  --el-color-primary-light-9: #E9EFFD;
+  --el-color-primary-dark-2: #1E4FBC;
+
+  --el-color-success: var(--od-color-success);
+  --el-color-success-light-3: #5CBF80;
+  --el-color-success-light-5: #8AD1A4;
+  --el-color-success-light-7: #B9E3C9;
+  --el-color-success-light-8: #D0EDDB;
+  --el-color-success-light-9: #E8F6ED;
+  --el-color-success-dark-2: #12823B;
+
+  --el-color-warning: var(--od-color-warning);
+  --el-color-warning-light-3: #E4A051;
+  --el-color-warning-light-5: #ECBB82;
+  --el-color-warning-light-7: #F4D6B4;
+  --el-color-warning-light-8: #F7E4CD;
+  --el-color-warning-light-9: #FBF1E6;
+  --el-color-warning-dark-2: #AE5F05;
+
+  --el-color-danger: var(--od-color-danger);
+  --el-color-danger-light-3: #E66767;
+  --el-color-danger-light-5: #EE9292;
+  --el-color-danger-light-7: #F4BEBE;
+  --el-color-danger-light-8: #F8D4D4;
+  --el-color-danger-light-9: #FCE9E9;
+  --el-color-danger-dark-2: #B01E1E;
+
+  --el-color-info: var(--od-color-info);
+  --el-color-info-light-3: #929EAE;
+  --el-color-info-light-5: #B2BAC5;
+  --el-color-info-light-7: #D0D5DC;
+  --el-color-info-light-8: #E0E3E8;
+  --el-color-info-light-9: #F0F1F3;
+  --el-color-info-dark-2: #505D6F;
+
+  --el-text-color-primary: var(--od-text-primary);
+  --el-text-color-regular: var(--od-text-primary);
+  --el-text-color-secondary: var(--od-text-secondary);
+  --el-text-color-placeholder: var(--od-text-muted);
+  --el-border-color: var(--od-border-color);
+  --el-border-color-light: var(--od-border-color);
+  --el-border-color-lighter: var(--od-border-color);
+  --el-bg-color-page: var(--od-bg-page);
+  --el-border-radius-base: var(--od-radius-md);
+  --el-border-radius-small: var(--od-radius-sm);
+  --el-border-radius-round: 999px;
+}
+
+.el-card {
+  border: 1px solid var(--od-border-color);
+  border-radius: var(--od-radius-lg);
+  box-shadow: var(--od-shadow-card);
+}
+
+.el-dialog {
+  border-radius: var(--od-radius-xl);
+  box-shadow: var(--od-shadow-overlay);
+}
+
+.el-button {
+  border-radius: var(--od-radius-md);
+}
+
+.el-tag {
+  border: none;
+  border-radius: var(--od-radius-sm);
+}
+
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  border-radius: var(--od-radius-md);
+}
+
+.el-input__wrapper,
+.el-select__wrapper {
+  min-height: 32px;
+}
+
+.el-table {
+  --el-table-border-color: var(--od-border-color);
+  --el-table-header-bg-color: var(--od-bg-subtle);
+  --el-table-header-text-color: var(--od-text-secondary);
+  --el-table-row-hover-bg-color: var(--od-bg-subtle);
+}
