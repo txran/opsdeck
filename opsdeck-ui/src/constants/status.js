@@ -4,14 +4,14 @@
  */
 
 export const SERVER_TYPE = {
-  APP: { label: '运行节点', tag: 'primary' },
-  REPO: { label: '制品库', tag: 'warning' }
+  APP: { label: '运行节点', tag: 'info' },
+  REPO: { label: '制品库', tag: 'info' }
 }
 
 export const ACCESS_TYPE = {
-  SSH_PASSWORD: { label: 'SSH 密码', tag: 'primary' },
-  SSH_KEY: { label: 'SSH 密钥', tag: 'primary' },
-  AGENT: { label: 'Agent', tag: 'success' }
+  SSH_PASSWORD: { label: 'SSH 密码', tag: 'info' },
+  SSH_KEY: { label: 'SSH 密钥', tag: 'info' },
+  AGENT: { label: 'Agent', tag: 'info' }
 }
 
 export const ONLINE_STATUS = {

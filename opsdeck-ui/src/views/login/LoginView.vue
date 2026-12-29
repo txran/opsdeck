@@ -2,7 +2,7 @@
   <div class="login-page">
     <el-card class="login-card">
       <div class="brand">
-        <div class="logo">OPS</div>
+        <div class="logo">OD</div>
         <div>
           <div class="title">OpsDeck 微服务运维管理平台</div>
           <div class="muted">内网环境 · 请使用平台账号登录</div>
@@ -249,47 +249,56 @@ function finishLogin() {
 
 <style scoped>
 .login-page {
-  min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #1f2d3d 0%, #2f4b66 100%);
+  min-height: 100vh;
+  background: var(--od-sidebar-bg);
 }
 
 .login-card {
   width: 420px;
-  padding: 8px 12px 16px;
+  padding: var(--od-space-2) var(--od-space-3) var(--od-space-4);
+  border: none;
+  box-shadow: var(--od-shadow-overlay);
+}
+
+@media (max-width: 520px) {
+  .login-card {
+    width: calc(100vw - var(--od-space-7));
+  }
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-bottom: 24px;
+  gap: var(--od-space-3);
+  margin-bottom: var(--od-space-6);
 }
 
 .logo {
-  width: 52px;
-  height: 52px;
-  border-radius: 12px;
-  background: #1f2d3d;
-  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--od-radius-lg);
+  background: var(--od-color-primary);
+  color: var(--od-text-inverse);
   font-weight: 700;
-  letter-spacing: 1px;
+  letter-spacing: 0.5px;
 }
 
 .title {
+  color: var(--od-text-primary);
   font-size: 18px;
   font-weight: 600;
 }
 
 .muted {
-  color: #909399;
+  margin-top: var(--od-space-1);
+  color: var(--od-text-secondary);
   font-size: 12px;
-  margin-top: 4px;
 }
 
 .submit,
@@ -298,17 +307,17 @@ function finishLogin() {
 }
 
 .login-tip {
-  margin: -4px 0 16px;
-  color: #909399;
+  margin: calc(-1 * var(--od-space-1)) 0 var(--od-space-4);
+  color: var(--od-text-secondary);
   font-size: 12px;
   line-height: 1.6;
 }
 
 .login-tip.verified {
-  color: #67c23a;
+  color: var(--od-color-success);
 }
 
 .manage-row {
-  margin: -8px 0 12px;
+  margin: calc(-1 * var(--od-space-2)) 0 var(--od-space-3);
 }
 </style>

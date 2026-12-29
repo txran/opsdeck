@@ -64,6 +64,11 @@
   box-shadow: var(--od-shadow-overlay);
 }
 
+.el-dialog__body {
+  max-height: 65vh;
+  overflow-y: auto;
+}
+
 .el-button {
   border-radius: var(--od-radius-md);
 }

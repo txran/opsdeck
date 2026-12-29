@@ -232,6 +232,11 @@ defineExpose({ reload, search, reset })
 
 .qt-table {
   width: 100%;
+  --el-table-fixed-right-column: inset -12px 0 12px -10px rgba(15, 23, 42, 0.16);
+}
+
+.qt-table :deep(.el-scrollbar__bar.is-horizontal) {
+  opacity: 1;
 }
 
 .qt-pagination {

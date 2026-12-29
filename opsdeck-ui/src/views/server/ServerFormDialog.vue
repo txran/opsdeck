@@ -1,5 +1,5 @@
 <template>
-  <FormDialog v-model="visible" :title="dialogTitle" width="lg" :submit="save" :form-ref="formRef">
+  <FormDialog v-model="visible" :title="dialogTitle" :width="640" :submit="save" :form-ref="formRef">
     <el-alert
       v-if="isEdit"
       type="info"

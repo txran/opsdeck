@@ -50,9 +50,16 @@
       <template #onlineStatus="{ row }">
         <StatusTag :map="ONLINE_STATUS" :value="row.onlineStatus" />
       </template>
-      <template #cpuUsage="{ row }">{{ percent(row.cpuUsage) }}</template>
-      <template #memUsage="{ row }">{{ usage(row.memUsage, row.memUsedMb, row.memTotalMb) }}</template>
-      <template #diskUsage="{ row }">{{ usage(row.diskUsage, row.diskUsedMb, row.diskTotalMb) }}</template>
+      <template #resource="{ row }">
+        <div class="resource-cell">
+          <div class="resource-percent">
+            CPU {{ percent(row.cpuUsage) }} · 内存 {{ percent(row.memUsage) }} · 磁盘 {{ percent(row.diskUsage) }}
+          </div>
+          <div class="resource-detail">
+            内存 {{ compactUsage(row.memUsedMb, row.memTotalMb) }} · 磁盘 {{ compactUsage(row.diskUsedMb, row.diskTotalMb) }}
+          </div>
+        </div>
+      </template>
       <template #defaultJdkMajor="{ row }">
         {{ row.defaultJdkMajor ? `JDK ${row.defaultJdkMajor}` : '-' }}
       </template>
@@ -114,32 +121,30 @@ const dialog = reactive({ visible: false, server: null, serverType: 'APP' })
 
 const columns = computed(() => {
   const base = [
-    { prop: 'serverName', label: '名称', minWidth: 160 },
-    { prop: 'serverType', label: '类型', width: 100 },
-    { prop: 'hostIp', label: 'IP', minWidth: 130 },
-    { prop: 'accessType', label: '接入方式', width: 110 },
-    { prop: 'accessPort', label: '接入端口', width: 90 },
-    { prop: 'onlineStatus', label: '状态', width: 90 },
-    { prop: 'cpuUsage', label: 'CPU', width: 120 },
-    { prop: 'memUsage', label: '内存', minWidth: 150 },
-    { prop: 'diskUsage', label: '磁盘', minWidth: 150 }
+    { prop: 'serverName', label: '名称', minWidth: 150 },
+    { prop: 'serverType', label: '类型', width: 100, showOverflowTooltip: false },
+    { prop: 'hostIp', label: 'IP', width: 130 },
+    { prop: 'accessType', label: '接入方式', width: 100, showOverflowTooltip: false },
+    { prop: 'accessPort', label: '接入端口', width: 80 },
+    { prop: 'onlineStatus', label: '状态', width: 80, showOverflowTooltip: false },
+    { prop: 'resource', label: '资源', minWidth: 240 }
   ]
   if (activeType.value === 'APP') {
     base.push(
-      { prop: 'defaultJdkMajor', label: '默认 JDK', width: 100 },
-      { prop: 'instances', label: '实例', width: 100 },
-      { prop: 'installRoot', label: '实例安装目录', minWidth: 200 },
-      { prop: 'portPool', label: '服务端口池', width: 130 }
+      { prop: 'defaultJdkMajor', label: '默认 JDK', width: 85 },
+      { prop: 'instances', label: '实例', width: 80 },
+      { prop: 'installRoot', label: '实例安装目录', minWidth: 170 },
+      { prop: 'portPool', label: '服务端口池', width: 120 }
     )
   } else {
     base.push(
-      { prop: 'repoRoot', label: '存放根目录', minWidth: 220 },
-      { prop: 'diskFree', label: '磁盘剩余', width: 130 }
+      { prop: 'repoRoot', label: '存放根目录', minWidth: 200 },
+      { prop: 'diskFree', label: '磁盘剩余', width: 110 }
     )
   }
   base.push(
-    { prop: 'createTime', label: '创建时间', width: 170 },
-    { prop: 'actions', label: '操作', width: 150, fixed: 'right' }
+    { prop: 'createTime', label: '创建时间', width: 150 },
+    { prop: 'actions', label: '操作', width: 120, fixed: 'right' }
   )
   return base
 })
@@ -182,11 +187,10 @@ function percent(value) {
   return value == null ? '-' : `${value}%`
 }
 
-function usage(percentValue, usedMb, totalMb) {
-  if (percentValue == null && usedMb == null) return '-'
-  const ratio = percentValue == null ? '' : `${percentValue}%`
-  const absolute = usedMb == null || totalMb == null ? '' : `（${fmtMb(usedMb)} / ${fmtMb(totalMb)}）`
-  return ratio + absolute
+function compactUsage(usedMb, totalMb) {
+  if (usedMb == null || totalMb == null) return '-'
+  if (totalMb >= 1024) return `${(usedMb / 1024).toFixed(1)}/${(totalMb / 1024).toFixed(1)} GB`
+  return `${usedMb}/${totalMb} MB`
 }
 
 function freeText(row) {
@@ -219,3 +223,23 @@ onMounted(async () => {
   await loadRepoExists()
 })
 </script>
+
+<style scoped>
+.resource-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+
+.resource-percent {
+  color: var(--od-text-primary);
+  font-size: 13px;
+}
+
+.resource-detail {
+  color: var(--od-text-secondary);
+  font-size: 12px;
+}
+</style>
