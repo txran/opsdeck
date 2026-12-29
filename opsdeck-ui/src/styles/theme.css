@@ -91,6 +91,7 @@
 }
 
 .el-table {
+  --el-table-fixed-right-column: inset -12px 0 12px -10px rgba(15, 23, 42, 0.16);
   --el-table-border-color: var(--od-border-color);
   --el-table-header-bg-color: var(--od-bg-subtle);
   --el-table-header-text-color: var(--od-text-secondary);
@@ -100,4 +101,9 @@
 .el-table .cell,
 .el-pagination {
   font-variant-numeric: tabular-nums;
+}
+
+.el-table .od-mono-col .cell {
+  font-family: var(--od-font-mono);
+  font-size: 12px;
 }

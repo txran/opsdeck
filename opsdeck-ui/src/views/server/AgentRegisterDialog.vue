@@ -1,10 +1,11 @@
 <template>
-  <el-dialog
+  <FormDialog
     v-model="visible"
     title="新增 Agent 服务器"
-    width="680px"
-    :close-on-click-modal="false"
-    @closed="reset"
+    :width="680"
+    :submit="close"
+    confirm-text="关闭"
+    :show-cancel="false"
   >
     <el-alert
       type="warning"
@@ -19,7 +20,7 @@
         <span class="muted">安装后平台会回调 /healthz 验证端口可达</span>
       </el-form-item>
       <el-form-item label="注册码">
-        <div class="toolbar">
+        <div class="code-row">
           <el-button type="primary" :loading="loading" @click="generate">
             {{ code ? '重新生成' : '生成注册码' }}
           </el-button>
@@ -38,17 +39,14 @@
       到目标机执行上面的命令后，Agent 会自动注册；平台验证端口可达后，服务器列表出现该机器。
       注册生成的服务器默认是「运行节点」类型，还需要在服务器配置里补填实例安装目录才能部署。
     </div>
-
-    <template #footer>
-      <el-button @click="visible = false">关闭</el-button>
-    </template>
-  </el-dialog>
+  </FormDialog>
 </template>
 
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { CopyDocument } from '@element-plus/icons-vue'
+import FormDialog from '../../components/FormDialog.vue'
 import { createRegisterCode } from '../../api/server'
 
 const props = defineProps({ modelValue: { type: Boolean, required: true } })
@@ -71,7 +69,11 @@ const command = computed(() => {
 })
 
 watch(visible, (value) => {
-  if (value && !code.value) {
+  if (!value) {
+    code.value = ''
+    return
+  }
+  if (!code.value) {
     generate()
   }
 })
@@ -90,50 +92,50 @@ async function copy() {
   try {
     await navigator.clipboard.writeText(command.value)
     ElMessage.success('命令已复制')
-  } catch (e) {
+  } catch {
     ElMessage.warning('浏览器不允许自动复制，请手动选中命令复制')
   }
 }
 
-function reset() {
-  code.value = ''
-}
+async function close() {}
 </script>
 
 <style scoped>
 .tip {
-  margin-bottom: 16px;
+  margin-bottom: var(--od-space-4);
 }
 
-.toolbar {
+.code-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--od-space-3);
 }
 
 .code-text {
-  font-family: Menlo, Consolas, monospace;
+  color: var(--od-text-primary);
 }
 
 .code {
-  background: #1f2d3d;
-  color: #e6e6e6;
-  padding: 12px 14px;
-  border-radius: 4px;
-  font-family: Menlo, Consolas, monospace;
+  width: 100%;
+  margin: 0 0 var(--od-space-2);
+  padding: var(--od-space-3);
+  border-radius: var(--od-radius-md);
+  background: var(--od-bg-code);
+  color: var(--od-text-code);
+  font-family: var(--od-font-mono);
   font-size: 12px;
   white-space: pre-wrap;
   word-break: break-all;
-  width: 100%;
 }
 
 .muted-code {
-  background: #f5f7fa;
-  color: #909399;
+  background: var(--od-bg-subtle);
+  color: var(--od-text-secondary);
+  font-family: var(--od-font-mono);
 }
 
 .muted {
-  color: #909399;
+  color: var(--od-text-secondary);
   font-size: 12px;
 }
 </style>

@@ -143,7 +143,7 @@ const columns = computed(() => {
     )
   }
   base.push(
-    { prop: 'createTime', label: '创建时间', width: 150, mono: true },
+    { prop: 'createTime', label: '创建时间', width: 175, mono: true },
     { prop: 'actions', label: '操作', width: 120, fixed: 'right' }
   )
   return base

@@ -1,20 +1,23 @@
 <template>
-  <div class="page">
-    <el-card>
-      <div class="head">
-        <div class="title">新建部署</div>
-        <el-button :icon="Back" @click="$router.back()">返回</el-button>
-      </div>
-      <div class="muted">选择版本与服务器，预检通过后提交；部署进度在任务详情页查看。</div>
-    </el-card>
+  <PageContainer title="新建部署" description="选择版本与服务器，预检通过后提交；部署进度在任务详情页查看">
+    <template #extra>
+      <el-button :icon="Back" @click="$router.back()">返回</el-button>
+    </template>
+
+    <ContentCard>
+      <div class="hint">请在弹出的部署窗口中选择服务、版本与部署目标；关闭窗口可点击右上角「返回」。</div>
+    </ContentCard>
+
     <DeployCreateDialog ref="dialog" :apps="services" @created="onCreated" />
-  </div>
+  </PageContainer>
 </template>
 
 <script setup>
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Back } from '@element-plus/icons-vue'
+import PageContainer from '../../components/PageContainer.vue'
+import ContentCard from '../../components/ContentCard.vue'
 import DeployCreateDialog from './DeployCreateDialog.vue'
 import { listServices } from '../../api/service'
 
@@ -34,21 +37,8 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-
-.head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.title {
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.muted {
-  color: #909399;
-  font-size: 12px;
-  margin-top: 6px;
+.hint {
+  color: var(--od-text-secondary);
+  font-size: 13px;
 }
 </style>

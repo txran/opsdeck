@@ -102,6 +102,9 @@ defineProps({
 }
 
 .stat-desc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--od-space-3);
   margin-top: var(--od-space-2);
   color: var(--od-text-secondary);
   font-size: 12px;

@@ -22,7 +22,7 @@ export function usePolling(fn, intervalMs, immediate = true) {
         stop()
         return
       }
-    } catch (e) {
+    } catch {
       // 单次失败不中断轮询，错误提示由请求拦截器统一处理
     } finally {
       running = false

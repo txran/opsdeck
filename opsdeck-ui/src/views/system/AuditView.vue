@@ -1,74 +1,41 @@
 <template>
-  <div class="page" v-loading="loading">
-    <el-card>
-      <template #header>
-        <div class="toolbar">
-          <span class="grow">操作台账</span>
-          <el-switch v-model="query.all" active-text="全部部门/环境" @change="load" />
-        </div>
-      </template>
-
-      <el-form :inline="true" class="filters">
+  <PageContainer description="记录平台操作与接口调用，点击行查看台账详情">
+    <QueryTable ref="tableRef" :columns="columns" :fetch="fetchAudit" :query="query" row-key="id" @row-click="openDetail">
+      <template #search="{ query: searchQuery }">
         <el-form-item label="用户">
-          <el-input v-model="query.username" clearable style="width: 160px" @keyup.enter="search" />
+          <el-input v-model="searchQuery.username" clearable />
         </el-form-item>
         <el-form-item label="接口">
-          <el-input v-model="query.requestUri" clearable style="width: 220px" @keyup.enter="search" />
+          <el-input v-model="searchQuery.requestUri" clearable />
         </el-form-item>
         <el-form-item label="结果">
-          <el-select v-model="query.success" clearable style="width: 120px">
+          <el-select v-model="searchQuery.success" clearable>
             <el-option label="成功" :value="true" />
             <el-option label="失败" :value="false" />
           </el-select>
         </el-form-item>
         <el-form-item label="时间">
           <el-date-picker
-            v-model="query.range"
+            v-model="searchQuery.range"
             type="datetimerange"
             value-format="YYYY-MM-DD HH:mm:ss"
             start-placeholder="开始"
             end-placeholder="结束"
-            style="width: 360px"
+            style="width: 100%"
           />
         </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="search">查询</el-button>
-          <el-button @click="reset">重置</el-button>
+        <el-form-item label="范围">
+          <el-switch v-model="searchQuery.all" active-text="全部部门/环境" />
         </el-form-item>
-      </el-form>
+      </template>
 
-      <el-table :data="rows" border size="small" @row-click="openDetail">
-        <el-table-column prop="requestTime" label="时间" width="170" />
-        <el-table-column prop="username" label="用户" width="120" />
-        <el-table-column label="部门/环境" min-width="160">
-          <template #default="{ row }">
-            {{ row.departmentName || '-' }} / {{ row.environmentName || '-' }}
-          </template>
-        </el-table-column>
-        <el-table-column prop="requestMethod" label="方法" width="80" />
-        <el-table-column prop="requestUri" label="接口" min-width="220" />
-        <el-table-column prop="httpStatus" label="HTTP" width="80" />
-        <el-table-column prop="businessCode" label="业务码" width="90" />
-        <el-table-column prop="durationMs" label="耗时(ms)" width="100" />
-        <el-table-column label="结果" width="90">
-          <template #default="{ row }">
-            <el-tag :type="row.success ? 'success' : 'danger'" size="small">
-              {{ row.success ? '成功' : '失败' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-      </el-table>
-
-      <el-pagination
-        class="pager"
-        background
-        layout="total, prev, pager, next"
-        :total="total"
-        :page-size="query.pageSize"
-        :current-page="query.pageNum"
-        @current-change="changePage"
-      />
-    </el-card>
+      <template #departmentName="{ row }">
+        {{ row.departmentName || '-' }} / {{ row.environmentName || '-' }}
+      </template>
+      <template #success="{ row }">
+        <StatusTag :map="AUDIT_RESULT" :value="String(row.success)" />
+      </template>
+    </QueryTable>
 
     <el-drawer v-model="detailVisible" title="台账详情" size="560px">
       <el-descriptions :column="1" border size="small">
@@ -89,16 +56,18 @@
       <div class="section-title">请求体</div>
       <pre class="body mono">{{ detail.requestBody || '无' }}</pre>
     </el-drawer>
-  </div>
+  </PageContainer>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { reactive, ref } from 'vue'
 import { auditDetail, auditPage } from '../../api/system'
+import { AUDIT_RESULT } from '../../constants/status'
+import PageContainer from '../../components/PageContainer.vue'
+import QueryTable from '../../components/QueryTable.vue'
+import StatusTag from '../../components/StatusTag.vue'
 
-const loading = ref(false)
-const rows = ref([])
-const total = ref(0)
+const tableRef = ref()
 const detailVisible = ref(false)
 const detail = ref({})
 
@@ -107,95 +76,53 @@ const query = reactive({
   requestUri: '',
   success: '',
   range: [],
-  all: false,
-  pageNum: 1,
-  pageSize: 20
+  all: false
 })
 
-async function load() {
-  loading.value = true
-  try {
-    const params = {
-      username: query.username || undefined,
-      requestUri: query.requestUri || undefined,
-      success: query.success === '' ? undefined : query.success,
-      startTime: query.range?.[0],
-      endTime: query.range?.[1],
-      all: query.all,
-      pageNum: query.pageNum,
-      pageSize: query.pageSize
-    }
-    const page = await auditPage(params)
-    rows.value = page.list
-    total.value = page.total
-  } finally {
-    loading.value = false
-  }
-}
+const columns = [
+  { prop: 'requestTime', label: '时间', width: 180, mono: true },
+  { prop: 'username', label: '用户', width: 120 },
+  { prop: 'departmentName', label: '部门/环境', minWidth: 160 },
+  { prop: 'requestMethod', label: '方法', width: 80, mono: true },
+  { prop: 'requestUri', label: '接口', minWidth: 220, mono: true },
+  { prop: 'httpStatus', label: 'HTTP', width: 80, mono: true },
+  { prop: 'businessCode', label: '业务码', width: 90, mono: true },
+  { prop: 'durationMs', label: '耗时(ms)', width: 100, mono: true },
+  { prop: 'success', label: '结果', width: 90, showOverflowTooltip: false }
+]
 
-function search() {
-  query.pageNum = 1
-  load()
-}
-
-function reset() {
-  Object.assign(query, {
-    username: '', requestUri: '', success: '', range: [], all: false, pageNum: 1
+async function fetchAudit({ pageNum, pageSize, range, ...filters }) {
+  return auditPage({
+    ...filters,
+    startTime: range?.[0],
+    endTime: range?.[1],
+    pageNum,
+    pageSize
   })
-  load()
-}
-
-function changePage(page) {
-  query.pageNum = page
-  load()
 }
 
 async function openDetail(row) {
   detail.value = await auditDetail(row.id)
   detailVisible.value = true
 }
-
-onMounted(load)
 </script>
 
 <style scoped>
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.grow {
-  flex: 1;
-  font-weight: 600;
-}
-
-.filters {
-  margin-bottom: 4px;
-}
-
-.pager {
-  margin-top: 12px;
-  justify-content: flex-end;
-}
-
 .section-title {
-  margin: 16px 0 8px;
+  margin: var(--od-space-4) 0 var(--od-space-2);
+  color: var(--od-text-primary);
   font-weight: 600;
 }
 
 .body {
-  background: #1e1e1e;
-  color: #d4d4d4;
-  padding: 12px;
-  border-radius: 4px;
   max-height: 320px;
+  padding: var(--od-space-3);
   overflow: auto;
+  border-radius: var(--od-radius-md);
+  background: var(--od-bg-code);
+  color: var(--od-text-code);
   font-size: 12px;
   white-space: pre-wrap;
-}
-
-.mono {
-  font-family: Menlo, Consolas, monospace;
+  word-break: break-all;
 }
 </style>

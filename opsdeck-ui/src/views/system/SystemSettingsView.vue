@@ -1,19 +1,11 @@
 <template>
-  <div class="page" v-loading="loading">
-    <el-card>
-      <template #header>
-        <div class="head">
-          <div>
-            <div class="title">系统设置</div>
-            <div class="muted">采集开关、间隔与保留天数改完即时生效，不需要重启平台。</div>
-          </div>
-          <div class="actions">
-            <el-button @click="restoreDefaults">恢复默认</el-button>
-            <el-button type="primary" :loading="saving" @click="save">保存</el-button>
-          </div>
-        </div>
-      </template>
+  <PageContainer description="采集开关、间隔与保留天数改完即时生效，不需要重启平台">
+    <template #extra>
+      <el-button @click="restoreDefaults">恢复默认</el-button>
+      <el-button type="primary" :loading="saving" @click="save">保存</el-button>
+    </template>
 
+    <ContentCard v-loading="loading">
       <el-form label-width="180px" class="form">
         <el-form-item v-for="item in configs" :key="item.configKey" :label="labelOf(item.configKey)">
           <div class="row">
@@ -29,27 +21,29 @@
               :max="rangeOf(item.configKey).max"
               :disabled="!item.editable"
               controls-position="right"
-              style="width: 180px"
+              class="num-input"
             />
             <el-input
               v-else
               v-model="values[item.configKey]"
               :disabled="!item.editable"
-              style="width: 320px"
+              class="text-input"
             />
-            <span class="muted desc">{{ item.description }}</span>
+            <span class="desc">{{ item.description }}</span>
           </div>
           <div class="help">{{ rangeText(item.configKey) }}</div>
         </el-form-item>
       </el-form>
-    </el-card>
-  </div>
+    </ContentCard>
+  </PageContainer>
 </template>
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getConfig, updateConfig } from '../../api/system'
+import PageContainer from '../../components/PageContainer.vue'
+import ContentCard from '../../components/ContentCard.vue'
 
 const loading = ref(false)
 const saving = ref(false)
@@ -152,44 +146,33 @@ onMounted(load)
 </script>
 
 <style scoped>
-
-.head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-
-.title {
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.muted {
-  color: #909399;
-  font-size: 12px;
-}
-
-.desc {
-  margin-left: 12px;
-}
-
-.help {
-  color: #c0c4cc;
-  font-size: 12px;
-  line-height: 18px;
+.form {
+  max-width: 760px;
 }
 
 .row {
   display: flex;
   align-items: center;
+  gap: var(--od-space-3);
 }
 
-.actions {
-  display: flex;
-  gap: 8px;
+.desc {
+  color: var(--od-text-secondary);
+  font-size: 12px;
 }
 
-.form {
-  max-width: 760px;
+.help {
+  margin-top: var(--od-space-1);
+  color: var(--od-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.num-input {
+  width: 180px;
+}
+
+.text-input {
+  width: 320px;
 }
 </style>

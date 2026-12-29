@@ -1,61 +1,45 @@
 <template>
-  <div class="page" v-loading="loading">
-    <el-card>
-      <template #header>
-        <div class="toolbar">
-          <span class="grow">用户管理</span>
-          <el-input v-model="keyword" placeholder="用户名 / 姓名" clearable style="width: 220px" @keyup.enter="load" />
-          <el-button @click="load">查询</el-button>
-          <el-button type="primary" @click="openCreate">新建用户</el-button>
-        </div>
+  <PageContainer description="维护平台账号、角色与部门/环境授权范围">
+    <QueryTable ref="tableRef" :columns="columns" :fetch="fetchUsers" :query="query" row-key="id">
+      <template #search="{ query: searchQuery }">
+        <el-form-item label="关键词">
+          <el-input v-model="searchQuery.keyword" placeholder="用户名 / 姓名" clearable />
+        </el-form-item>
       </template>
 
-      <el-table :data="rows" border size="small">
-        <el-table-column prop="username" label="用户名" width="150" />
-        <el-table-column prop="displayName" label="姓名" min-width="140" />
-        <el-table-column label="状态" width="100">
-          <template #default="{ row }">
-            <el-tag :type="row.status === 'ENABLED' ? 'success' : 'info'" size="small">
-              {{ row.status === 'ENABLED' ? '启用' : '禁用' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="待改密" width="100">
-          <template #default="{ row }">{{ row.mustChangePassword ? '是' : '否' }}</template>
-        </el-table-column>
-        <el-table-column prop="lastLoginTime" label="最后登录" width="170" />
-        <el-table-column label="操作" width="300">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="warning" @click="openReset(row)">重置密码</el-button>
-            <el-button link :type="row.status === 'ENABLED' ? 'warning' : 'success'" @click="toggle(row)">
-              {{ row.status === 'ENABLED' ? '禁用' : '启用' }}
-            </el-button>
-            <el-button link type="danger" @click="remove(row)">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+      <template #toolbar>
+        <el-button type="primary" @click="openCreate">新建用户</el-button>
+      </template>
 
-      <el-pagination
-        class="pager"
-        background
-        layout="total, prev, pager, next"
-        :total="total"
-        :page-size="pageSize"
-        :current-page="pageNum"
-        @current-change="changePage"
-      />
-    </el-card>
+      <template #status="{ row }">
+        <StatusTag :map="ENABLE_STATUS" :value="row.status" />
+      </template>
+      <template #mustChangePassword="{ row }">{{ row.mustChangePassword ? '是' : '否' }}</template>
+      <template #actions="{ row }">
+        <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+        <el-button link type="warning" @click="openReset(row)">重置密码</el-button>
+        <el-button link :type="row.status === 'ENABLED' ? 'warning' : 'success'" @click="toggle(row)">
+          {{ row.status === 'ENABLED' ? '禁用' : '启用' }}
+        </el-button>
+        <el-button link type="danger" @click="remove(row)">删除</el-button>
+      </template>
+    </QueryTable>
 
-    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑用户' : '新建用户'" width="680px">
-      <el-form label-width="100px">
-        <el-form-item label="用户名">
+    <FormDialog
+      v-model="dialogVisible"
+      :title="form.id ? '编辑用户' : '新建用户'"
+      :width="680"
+      :submit="save"
+      :form-ref="formRef"
+    >
+      <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
+        <el-form-item label="用户名" prop="username">
           <el-input v-model="form.username" :disabled="!!form.id" />
         </el-form-item>
-        <el-form-item label="姓名">
+        <el-form-item label="姓名" prop="displayName">
           <el-input v-model="form.displayName" />
         </el-form-item>
-        <el-form-item label="初始密码" v-if="!form.id">
+        <el-form-item v-if="!form.id" label="初始密码" prop="password">
           <el-input v-model="form.password" type="password" show-password />
         </el-form-item>
         <el-form-item label="角色">
@@ -74,25 +58,23 @@
           </el-select>
         </el-form-item>
       </el-form>
-      <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="save">保存</el-button>
-      </template>
-    </el-dialog>
+    </FormDialog>
 
-    <el-dialog v-model="resetVisible" title="重置密码" width="460px">
-      <el-form label-width="100px">
-        <el-form-item label="新密码">
-          <el-input v-model="resetPassword" type="password" show-password />
+    <FormDialog
+      v-model="resetVisible"
+      title="重置密码"
+      width="sm"
+      :submit="submitReset"
+      :form-ref="resetFormRef"
+    >
+      <el-form ref="resetFormRef" :model="resetForm" :rules="resetRules" label-width="100px">
+        <el-form-item label="新密码" prop="password">
+          <el-input v-model="resetForm.password" type="password" show-password />
         </el-form-item>
       </el-form>
-      <div class="muted">重置后用户下次登录必须修改密码。</div>
-      <template #footer>
-        <el-button @click="resetVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="submitReset">确定</el-button>
-      </template>
-    </el-dialog>
-  </div>
+      <div class="form-help">重置后用户下次登录必须修改密码。</div>
+    </FormDialog>
+  </PageContainer>
 </template>
 
 <script setup>
@@ -103,6 +85,24 @@ import {
   setUserStatus, updateUser, userDetail, userPage
 } from '../../api/system'
 import { encryptPassword } from '../../utils/crypto'
+import { ENABLE_STATUS } from '../../constants/status'
+import PageContainer from '../../components/PageContainer.vue'
+import QueryTable from '../../components/QueryTable.vue'
+import FormDialog from '../../components/FormDialog.vue'
+import StatusTag from '../../components/StatusTag.vue'
+
+const tableRef = ref()
+const formRef = ref()
+const resetFormRef = ref()
+const dialogVisible = ref(false)
+const resetVisible = ref(false)
+const resetUser = ref(null)
+const roles = ref([])
+const scopeOptions = ref([])
+
+const query = reactive({ keyword: '' })
+const form = reactive({ id: null, username: '', displayName: '', password: '', roleIds: [], scopes: [] })
+const resetForm = reactive({ password: '' })
 
 function passwordProblem(password) {
   if (!password || password.length < 10) {
@@ -119,31 +119,32 @@ function passwordProblem(password) {
   return ''
 }
 
-const loading = ref(false)
-const saving = ref(false)
-const keyword = ref('')
-const rows = ref([])
-const total = ref(0)
-const pageNum = ref(1)
-const pageSize = 20
-const roles = ref([])
-const scopeOptions = ref([])
+function passwordValidator(rule, value, callback) {
+  const problem = passwordProblem(value)
+  problem ? callback(new Error(problem)) : callback()
+}
 
-const dialogVisible = ref(false)
-const resetVisible = ref(false)
-const resetPassword = ref('')
-const resetUser = ref(null)
-const form = reactive({ id: null, username: '', displayName: '', password: '', roleIds: [], scopes: [] })
+const rules = {
+  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
+  displayName: [{ required: true, message: '请输入姓名', trigger: 'blur' }],
+  password: [{ validator: passwordValidator, trigger: 'blur' }]
+}
 
-async function load() {
-  loading.value = true
-  try {
-    const page = await userPage({ keyword: keyword.value || undefined, pageNum: pageNum.value, pageSize })
-    rows.value = page.list
-    total.value = page.total
-  } finally {
-    loading.value = false
-  }
+const resetRules = {
+  password: [{ validator: passwordValidator, trigger: 'blur' }]
+}
+
+const columns = [
+  { prop: 'username', label: '用户名', width: 150 },
+  { prop: 'displayName', label: '姓名', minWidth: 140 },
+  { prop: 'status', label: '状态', width: 100, showOverflowTooltip: false },
+  { prop: 'mustChangePassword', label: '待改密', width: 100 },
+  { prop: 'lastLoginTime', label: '最后登录', width: 170, mono: true },
+  { prop: 'actions', label: '操作', width: 300, fixed: 'right', showOverflowTooltip: false }
+]
+
+async function fetchUsers({ pageNum, pageSize, ...filters }) {
+  return userPage({ ...filters, pageNum, pageSize })
 }
 
 async function loadOptions() {
@@ -173,7 +174,7 @@ async function loadOptions() {
   scopeOptions.value = options
 }
 
-async function openCreate() {
+function openCreate() {
   Object.assign(form, { id: null, username: '', displayName: '', password: '', roleIds: [], scopes: [] })
   dialogVisible.value = true
 }
@@ -192,118 +193,58 @@ async function openEdit(row) {
 }
 
 async function save() {
-  if (!form.displayName || (!form.id && (!form.username || !form.password))) {
-    ElMessage.warning('请填写用户名、姓名和初始密码')
-    return
-  }
-  if (!form.id) {
-    const problem = passwordProblem(form.password)
-    if (problem) {
-      ElMessage.warning(problem)
-      return
-    }
-  }
-  saving.value = true
-  try {
-    const scopes = form.scopes.map((value) => {
-      const [departmentId, environmentId] = value.split(':')
-      return { departmentId, environmentId }
+  const scopes = form.scopes.map((value) => {
+    const [departmentId, environmentId] = value.split(':')
+    return { departmentId, environmentId }
+  })
+  if (form.id) {
+    await updateUser({ id: form.id, displayName: form.displayName, roleIds: form.roleIds, scopes })
+  } else {
+    await createUser({
+      username: form.username,
+      displayName: form.displayName,
+      passwordCipher: await encryptPassword(form.password),
+      roleIds: form.roleIds,
+      scopes
     })
-    if (form.id) {
-      await updateUser({
-        id: form.id,
-        displayName: form.displayName,
-        roleIds: form.roleIds,
-        scopes
-      })
-    } else {
-      await createUser({
-        username: form.username,
-        displayName: form.displayName,
-        passwordCipher: await encryptPassword(form.password),
-        roleIds: form.roleIds,
-        scopes
-      })
-    }
-    ElMessage.success('已保存')
-    dialogVisible.value = false
-    await load()
-  } finally {
-    saving.value = false
   }
+  ElMessage.success('已保存')
+  tableRef.value?.reload()
 }
 
 async function toggle(row) {
   await setUserStatus(row.id, row.status !== 'ENABLED')
-  await load()
+  tableRef.value?.reload()
 }
 
 async function remove(row) {
   await ElMessageBox.confirm(`确认删除用户「${row.username}」？`, '提示', { type: 'warning' })
   await deleteUser(row.id)
   ElMessage.success('已删除')
-  await load()
+  tableRef.value?.reload()
 }
 
 function openReset(row) {
   resetUser.value = row
-  resetPassword.value = ''
+  resetForm.password = ''
   resetVisible.value = true
 }
 
 async function submitReset() {
-  if (!resetPassword.value) {
-    ElMessage.warning('请输入新密码')
-    return
-  }
-  const problem = passwordProblem(resetPassword.value)
-  if (problem) {
-    ElMessage.warning(problem)
-    return
-  }
-  saving.value = true
-  try {
-    await resetUserPassword({
-      id: resetUser.value.id,
-      passwordCipher: await encryptPassword(resetPassword.value)
-    })
-    ElMessage.success('已重置，用户下次登录需改密')
-    resetVisible.value = false
-  } finally {
-    saving.value = false
-  }
+  await resetUserPassword({
+    id: resetUser.value.id,
+    passwordCipher: await encryptPassword(resetForm.password)
+  })
+  ElMessage.success('已重置，用户下次登录需改密')
 }
 
-function changePage(page) {
-  pageNum.value = page
-  load()
-}
-
-onMounted(async () => {
-  await loadOptions()
-  await load()
-})
+onMounted(loadOptions)
 </script>
 
 <style scoped>
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.grow {
-  flex: 1;
-  font-weight: 600;
-}
-
-.pager {
-  margin-top: 12px;
-  justify-content: flex-end;
-}
-
-.muted {
-  color: #909399;
+.form-help {
+  margin-top: var(--od-space-2);
+  color: var(--od-text-secondary);
   font-size: 12px;
 }
 </style>

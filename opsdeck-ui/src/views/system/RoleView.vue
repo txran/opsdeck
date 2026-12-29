@@ -1,67 +1,48 @@
 <template>
-  <div class="page" v-loading="loading">
-    <el-card>
-      <template #header>
-        <div class="toolbar">
-          <span class="grow">角色管理</span>
-          <el-input v-model="keyword" placeholder="角色编码 / 名称" clearable style="width: 220px" @keyup.enter="load" />
-          <el-button @click="load">查询</el-button>
-          <el-button type="primary" @click="openCreate">新建角色</el-button>
-        </div>
+  <PageContainer description="维护角色及其权限分配">
+    <QueryTable ref="tableRef" :columns="columns" :fetch="fetchRoles" :query="query" row-key="id">
+      <template #search="{ query: searchQuery }">
+        <el-form-item label="关键词">
+          <el-input v-model="searchQuery.keyword" placeholder="角色编码 / 名称" clearable />
+        </el-form-item>
       </template>
 
-      <el-table :data="rows" border size="small">
-        <el-table-column prop="roleCode" label="角色编码" width="180" />
-        <el-table-column prop="roleName" label="角色名称" min-width="160" />
-        <el-table-column prop="roleDesc" label="说明" min-width="200" />
-        <el-table-column label="类型" width="100">
-          <template #default="{ row }">
-            <el-tag :type="row.builtIn ? 'warning' : 'info'" size="small">
-              {{ row.builtIn ? '内置' : '自定义' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="状态" width="100">
-          <template #default="{ row }">
-            <el-tag :type="row.status === 'ENABLED' ? 'success' : 'info'" size="small">
-              {{ row.status === 'ENABLED' ? '启用' : '禁用' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="320">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="primary" @click="openPermissions(row)">分配权限</el-button>
-            <el-button
-              link
-              :type="row.status === 'ENABLED' ? 'warning' : 'success'"
-              :disabled="row.builtIn"
-              @click="toggle(row)"
-            >
-              {{ row.status === 'ENABLED' ? '禁用' : '启用' }}
-            </el-button>
-            <el-button link type="danger" :disabled="row.builtIn" @click="remove(row)">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+      <template #toolbar>
+        <el-button type="primary" @click="openCreate">新建角色</el-button>
+      </template>
 
-      <el-pagination
-        class="pager"
-        background
-        layout="total, prev, pager, next"
-        :total="total"
-        :page-size="pageSize"
-        :current-page="pageNum"
-        @current-change="changePage"
-      />
-    </el-card>
+      <template #builtIn="{ row }">
+        <StatusTag :map="ROLE_TYPE" :value="row.builtIn ? 'BUILT_IN' : 'CUSTOM'" />
+      </template>
+      <template #status="{ row }">
+        <StatusTag :map="ENABLE_STATUS" :value="row.status" />
+      </template>
+      <template #actions="{ row }">
+        <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+        <el-button link type="primary" @click="openPermissions(row)">分配权限</el-button>
+        <el-button
+          link
+          :type="row.status === 'ENABLED' ? 'warning' : 'success'"
+          :disabled="row.builtIn"
+          @click="toggle(row)"
+        >
+          {{ row.status === 'ENABLED' ? '禁用' : '启用' }}
+        </el-button>
+        <el-button link type="danger" :disabled="row.builtIn" @click="remove(row)">删除</el-button>
+      </template>
+    </QueryTable>
 
-    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑角色' : '新建角色'" width="560px">
-      <el-form label-width="100px">
-        <el-form-item label="角色编码">
+    <FormDialog
+      v-model="dialogVisible"
+      :title="form.id ? '编辑角色' : '新建角色'"
+      :submit="save"
+      :form-ref="formRef"
+    >
+      <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
+        <el-form-item label="角色编码" prop="roleCode">
           <el-input v-model="form.roleCode" :disabled="!!form.id" placeholder="如 OPS，创建后不可修改" />
         </el-form-item>
-        <el-form-item label="角色名称">
+        <el-form-item label="角色名称" prop="roleName">
           <el-input v-model="form.roleName" />
         </el-form-item>
         <el-form-item label="说明">
@@ -71,13 +52,9 @@
           <el-input-number v-model="form.sort" :min="0" />
         </el-form-item>
       </el-form>
-      <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="save">保存</el-button>
-      </template>
-    </el-dialog>
+    </FormDialog>
 
-    <el-dialog v-model="permissionVisible" title="分配权限" width="560px">
+    <FormDialog v-model="permissionVisible" title="分配权限" :width="560" :submit="savePermissions">
       <el-tree
         ref="permissionTreeRef"
         :data="permissions"
@@ -87,45 +64,49 @@
         :props="{ label: 'permName', children: 'children' }"
         default-expand-all
       />
-      <template #footer>
-        <el-button @click="permissionVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="savePermissions">保存</el-button>
-      </template>
-    </el-dialog>
-  </div>
+    </FormDialog>
+  </PageContainer>
 </template>
 
 <script setup>
-import { nextTick, onMounted, reactive, ref } from 'vue'
+import { nextTick, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   createRole, deleteRole, permissionTree, roleDetail, rolePage,
   setRoleStatus, updateRole, updateRolePermissions
 } from '../../api/system'
+import { ENABLE_STATUS, ROLE_TYPE } from '../../constants/status'
+import PageContainer from '../../components/PageContainer.vue'
+import QueryTable from '../../components/QueryTable.vue'
+import FormDialog from '../../components/FormDialog.vue'
+import StatusTag from '../../components/StatusTag.vue'
 
-const loading = ref(false)
-const saving = ref(false)
-const keyword = ref('')
-const rows = ref([])
-const total = ref(0)
-const pageNum = ref(1)
-const pageSize = 20
+const tableRef = ref()
+const formRef = ref()
+const permissionTreeRef = ref()
 const dialogVisible = ref(false)
 const permissionVisible = ref(false)
-const permissionTreeRef = ref(null)
 const permissions = ref([])
 const editingRoleId = ref(null)
+const query = reactive({ keyword: '' })
 const form = reactive({ id: null, roleCode: '', roleName: '', roleDesc: '', sort: 0 })
 
-async function load() {
-  loading.value = true
-  try {
-    const page = await rolePage({ keyword: keyword.value || undefined, pageNum: pageNum.value, pageSize })
-    rows.value = page.list
-    total.value = page.total
-  } finally {
-    loading.value = false
-  }
+const rules = {
+  roleCode: [{ required: true, message: '请输入角色编码', trigger: 'blur' }],
+  roleName: [{ required: true, message: '请输入角色名称', trigger: 'blur' }]
+}
+
+const columns = [
+  { prop: 'roleCode', label: '角色编码', width: 180, mono: true },
+  { prop: 'roleName', label: '角色名称', minWidth: 160 },
+  { prop: 'roleDesc', label: '说明', minWidth: 200 },
+  { prop: 'builtIn', label: '类型', width: 100, showOverflowTooltip: false },
+  { prop: 'status', label: '状态', width: 100, showOverflowTooltip: false },
+  { prop: 'actions', label: '操作', width: 320, fixed: 'right', showOverflowTooltip: false }
+]
+
+async function fetchRoles({ pageNum, pageSize, ...filters }) {
+  return rolePage({ ...filters, pageNum, pageSize })
 }
 
 function openCreate() {
@@ -145,45 +126,30 @@ function openEdit(row) {
 }
 
 async function save() {
-  if (!form.roleName || (!form.id && !form.roleCode)) {
-    ElMessage.warning('请填写角色编码和名称')
-    return
+  if (form.id) {
+    await updateRole({ id: form.id, roleName: form.roleName, roleDesc: form.roleDesc, sort: form.sort })
+  } else {
+    await createRole({
+      roleCode: form.roleCode,
+      roleName: form.roleName,
+      roleDesc: form.roleDesc,
+      sort: form.sort
+    })
   }
-  saving.value = true
-  try {
-    if (form.id) {
-      await updateRole({
-        id: form.id,
-        roleName: form.roleName,
-        roleDesc: form.roleDesc,
-        sort: form.sort
-      })
-    } else {
-      await createRole({
-        roleCode: form.roleCode,
-        roleName: form.roleName,
-        roleDesc: form.roleDesc,
-        sort: form.sort
-      })
-    }
-    ElMessage.success('已保存')
-    dialogVisible.value = false
-    await load()
-  } finally {
-    saving.value = false
-  }
+  ElMessage.success('已保存')
+  tableRef.value?.reload()
 }
 
 async function toggle(row) {
   await setRoleStatus(row.id, row.status !== 'ENABLED')
-  await load()
+  tableRef.value?.reload()
 }
 
 async function remove(row) {
   await ElMessageBox.confirm(`确认删除角色「${row.roleName}」？`, '提示', { type: 'warning' })
   await deleteRole(row.id)
   ElMessage.success('已删除')
-  await load()
+  tableRef.value?.reload()
 }
 
 async function openPermissions(row) {
@@ -198,41 +164,11 @@ async function openPermissions(row) {
 }
 
 async function savePermissions() {
-  saving.value = true
-  try {
-    await updateRolePermissions({
-      roleId: editingRoleId.value,
-      permissionIds: permissionTreeRef.value?.getCheckedKeys() || []
-    })
-    ElMessage.success('权限已保存')
-    permissionVisible.value = false
-  } finally {
-    saving.value = false
-  }
+  await updateRolePermissions({
+    roleId: editingRoleId.value,
+    permissionIds: permissionTreeRef.value?.getCheckedKeys() || []
+  })
+  ElMessage.success('权限已保存')
 }
 
-function changePage(page) {
-  pageNum.value = page
-  load()
-}
-
-onMounted(load)
 </script>
-
-<style scoped>
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.grow {
-  flex: 1;
-  font-weight: 600;
-}
-
-.pager {
-  margin-top: 12px;
-  justify-content: flex-end;
-}
-</style>

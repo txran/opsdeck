@@ -84,12 +84,16 @@
       </el-form>
     </el-card>
 
-    <el-dialog v-model="orgVisible" title="部门与环境管理" width="960px" top="6vh" destroy-on-close>
+    <FormDialog
+      v-model="orgVisible"
+      title="部门与环境管理"
+      :width="960"
+      :submit="closeOrgManage"
+      confirm-text="完成"
+      :show-cancel="false"
+    >
       <OrgManagePanel @changed="reloadScopes" />
-      <template #footer>
-        <el-button type="primary" @click="orgVisible = false">完成</el-button>
-      </template>
-    </el-dialog>
+    </FormDialog>
   </div>
 </template>
 
@@ -101,6 +105,7 @@ import { useAuthStore } from '../../store/auth'
 import { encryptPassword, newNonce } from '../../utils/crypto'
 import { environmentLabel } from '../../utils/scope'
 import OrgManagePanel from '../../components/OrgManagePanel.vue'
+import FormDialog from '../../components/FormDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -220,6 +225,8 @@ async function submitScope() {
 function openOrgManage() {
   orgVisible.value = true
 }
+
+async function closeOrgManage() {}
 
 async function reloadScopes() {
   await auth.fetchScopes()

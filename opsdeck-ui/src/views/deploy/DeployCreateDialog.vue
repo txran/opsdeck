@@ -1,11 +1,5 @@
 <template>
-  <el-dialog
-    v-model="visible"
-    title="新建部署"
-    width="900px"
-    :close-on-click-modal="false"
-    @closed="reset"
-  >
+  <FormDialog v-model="visible" title="新建部署" :width="900" :submit="submit" confirm-text="提交部署">
     <el-form label-width="96px">
       <el-form-item label="服务" required>
         <el-select v-model="form.serviceId" filterable placeholder="选择服务" style="width: 320px" @change="onServiceChange">
@@ -40,8 +34,6 @@
     <el-table
       v-if="mode === 'instance'"
       :data="instances"
-      border
-      size="small"
       max-height="280"
       @selection-change="(val) => (selectedInstances = val)"
     >
@@ -69,8 +61,6 @@
     <el-table
       v-else
       :data="servers"
-      border
-      size="small"
       max-height="280"
       @selection-change="(val) => (selectedServers = val)"
     >
@@ -135,7 +125,7 @@
         show-icon
         :title="precheckResult.passed ? '预检通过，可以提交部署' : '预检未通过，请先处理下面的问题'"
       />
-      <el-table :data="precheckResult.items" border size="small" class="precheck-table">
+      <el-table :data="precheckResult.items" class="precheck-table">
         <el-table-column prop="serverName" label="服务器" min-width="140" />
         <el-table-column prop="port" label="端口" width="80" />
         <el-table-column label="结果" width="90">
@@ -153,17 +143,16 @@
       </el-table>
     </div>
 
-    <template #footer>
-      <el-button @click="visible = false">取消</el-button>
+    <template #footer-extra>
       <el-button :loading="checking" @click="doPrecheck">预检</el-button>
-      <el-button type="primary" :loading="submitting" @click="submit">提交部署</el-button>
     </template>
-  </el-dialog>
+  </FormDialog>
 </template>
 
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import FormDialog from '../../components/FormDialog.vue'
 import StatusTag from '../../components/StatusTag.vue'
 import { ACCESS_TYPE, INSTANCE_STATUS, ONLINE_STATUS } from '../../constants/status'
 import { listVersions } from '../../api/version'
@@ -171,7 +160,7 @@ import { pageInstances } from '../../api/instance'
 import { pageServers } from '../../api/server'
 import { allocateDeployPorts, createDeploy, precheckDeploy } from '../../api/deploy'
 
-const props = defineProps({
+defineProps({
   apps: { type: Array, default: () => [] }
 })
 const emit = defineEmits(['created'])
@@ -185,7 +174,6 @@ const portAllocations = ref({})
 const selectedInstances = ref([])
 const selectedServers = ref([])
 const checking = ref(false)
-const submitting = ref(false)
 const precheckResult = ref(null)
 
 const form = reactive({ serviceId: null, versionId: null })
@@ -314,24 +302,20 @@ async function doPrecheck() {
 }
 
 async function submit() {
-  if (!validate()) return
+  if (!validate()) {
+    throw new Error('部署参数不完整')
+  }
   if (precheckResult.value && !precheckResult.value.passed) {
     ElMessage.warning('预检未通过，请先处理问题或调整目标')
-    return
+    throw new Error('预检未通过')
   }
-  submitting.value = true
-  try {
-    const taskId = await createDeploy({
-      serviceId: form.serviceId,
-      versionId: form.versionId,
-      items: buildItems()
-    })
-    ElMessage.success('部署任务已创建')
-    visible.value = false
-    emit('created', taskId)
-  } finally {
-    submitting.value = false
-  }
+  const taskId = await createDeploy({
+    serviceId: form.serviceId,
+    versionId: form.versionId,
+    items: buildItems()
+  })
+  ElMessage.success('部署任务已创建')
+  emit('created', taskId)
 }
 
 defineExpose({ open })
@@ -339,49 +323,50 @@ defineExpose({ open })
 
 <style scoped>
 .sub {
-  color: #909399;
+  color: var(--od-text-secondary);
   font-size: 12px;
 }
 
 .port-error {
-  color: #f56c6c;
+  color: var(--od-color-danger);
   font-size: 12px;
 }
 
 .help {
-  color: #909399;
+  margin-top: var(--od-space-1);
+  color: var(--od-text-secondary);
   font-size: 12px;
-  margin-top: 4px;
 }
 
-.mono :deep(input) {
-  font-family: Menlo, Consolas, monospace;
+.mono :deep(input),
+.mono :deep(textarea) {
+  font-family: var(--od-font-mono);
   font-size: 12px;
 }
 
 .override {
-  margin-top: 12px;
+  margin-top: var(--od-space-3);
 }
 
 .precheck {
-  margin-top: 12px;
+  margin-top: var(--od-space-3);
 }
 
 .precheck-table {
-  margin-top: 8px;
+  margin-top: var(--od-space-2);
 }
 
 .error-line {
-  color: #f56c6c;
+  color: var(--od-color-danger);
   font-size: 12px;
 }
 
 .warn-line {
-  color: #e6a23c;
+  color: var(--od-color-warning);
   font-size: 12px;
 }
 
 .muted {
-  color: #c0c4cc;
+  color: var(--od-text-muted);
 }
 </style>

@@ -1,93 +1,62 @@
 <template>
-  <div class="page">
-    <el-card>
-      <div class="toolbar">
-        <el-input
-          v-model="query.keyword"
-          placeholder="按名称或编码搜索"
-          clearable
-          style="width: 220px"
-          @keyup.enter="search"
-          @clear="search"
-        />
-        <el-button type="primary" @click="search">查询</el-button>
-        <div class="grow" />
-        <el-button type="primary" :icon="Plus" @click="formDialog.open()">新建服务</el-button>
-      </div>
+  <QueryTable ref="tableRef" :columns="columns" :fetch="fetchApps" :query="query" embedded :page-sizes="[10, 20, 50]">
+    <template #search="{ query: searchQuery }">
+      <el-form-item label="关键词">
+        <el-input v-model="searchQuery.keyword" placeholder="按名称或编码搜索" clearable />
+      </el-form-item>
+    </template>
 
-      <el-table :data="rows" v-loading="loading" border stripe>
-        <el-table-column label="服务" min-width="200">
-          <template #default="{ row }">
-            <router-link :to="`/apps/${row.id}`">{{ row.serviceName }}</router-link>
-            <div class="sub mono">{{ row.serviceCode }}</div>
-          </template>
-        </el-table-column>
-        <el-table-column label="实例（运行/总）" width="130">
-          <template #default="{ row }">
-            <!-- 点数字直接进该服务的实例列表，不用先进详情再找 tab -->
-            <router-link :to="{ path: `/apps/${row.id}`, query: { tab: 'instances' } }">
-              <span :class="row.runningCount > 0 ? 'ok' : 'muted'">{{ row.runningCount ?? 0 }}</span>
-              <span class="muted"> / {{ row.instanceCount ?? 0 }}</span>
-            </router-link>
-          </template>
-        </el-table-column>
-        <el-table-column label="版本数" width="80">
-          <template #default="{ row }">{{ row.versionCount ?? 0 }}</template>
-        </el-table-column>
-        <el-table-column prop="createTime" label="创建时间" width="160" class-name="nowrap-col" />
-        <el-table-column label="操作" width="200" fixed="right">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="$router.push(`/apps/${row.id}`)">详情</el-button>
-            <el-button link type="primary" @click="$router.push({ path: `/apps/${row.id}/deploy` })">部署</el-button>
-            <el-button link type="primary" @click="formDialog.open(row)">编辑</el-button>
-            <el-button link type="danger" @click="remove(row)">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+    <template #toolbar>
+      <el-button type="primary" :icon="Plus" @click="formDialog.open()">新建服务</el-button>
+    </template>
 
-      <el-pagination
-        class="pagination"
-        layout="total, sizes, prev, pager, next"
-        :total="total"
-        :current-page="query.pageNum"
-        :page-size="query.pageSize"
-        :page-sizes="[10, 20, 50]"
-        @current-change="(p) => { query.pageNum = p; load() }"
-        @size-change="(s) => { query.pageSize = s; query.pageNum = 1; load() }"
-      />
-    </el-card>
+    <template #serviceName="{ row }">
+      <router-link :to="`/apps/${row.id}`">{{ row.serviceName }}</router-link>
+      <div class="sub mono">{{ row.serviceCode }}</div>
+    </template>
+    <template #instances="{ row }">
+      <router-link :to="{ path: `/apps/${row.id}`, query: { tab: 'instances' } }">
+        <span :class="row.runningCount > 0 ? 'ok' : 'muted'">{{ row.runningCount ?? 0 }}</span>
+        <span class="muted"> / {{ row.instanceCount ?? 0 }}</span>
+      </router-link>
+    </template>
+    <template #actions="{ row }">
+      <el-button link type="primary" @click="$router.push(`/apps/${row.id}`)">详情</el-button>
+      <el-button link type="primary" @click="$router.push({ path: `/apps/${row.id}/deploy` })">部署</el-button>
+      <el-button link type="primary" @click="formDialog.open(row)">编辑</el-button>
+      <el-button link type="danger" @click="remove(row)">删除</el-button>
+    </template>
+  </QueryTable>
 
-    <AppFormDialog ref="formDialog" @saved="load" />
-  </div>
+  <AppFormDialog ref="formDialog" @saved="reload" />
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import AppFormDialog from './AppFormDialog.vue'
+import QueryTable from '../../components/QueryTable.vue'
 import { pageServices, removeService } from '../../api/service'
 
-const query = reactive({ pageNum: 1, pageSize: 20, keyword: '' })
-const rows = ref([])
-const total = ref(0)
-const loading = ref(false)
+const tableRef = ref()
 const formDialog = ref()
+const query = reactive({ keyword: '' })
 
-async function load() {
-  loading.value = true
-  try {
-    const data = await pageServices(query)
-    rows.value = data.list || []
-    total.value = data.total || 0
-  } finally {
-    loading.value = false
-  }
+const columns = [
+  { prop: 'serviceName', label: '服务', minWidth: 200 },
+  { prop: 'instances', label: '实例（运行/总）', width: 130 },
+  { prop: 'versionCount', label: '版本数', width: 80 },
+  { prop: 'createTime', label: '创建时间', width: 175, mono: true },
+  { prop: 'actions', label: '操作', width: 200, fixed: 'right', showOverflowTooltip: false }
+]
+
+async function fetchApps({ pageNum, pageSize, ...filters }) {
+  return pageServices({ ...filters, pageNum, pageSize })
 }
 
-function search() {
-  query.pageNum = 1
-  load()
+function reload() {
+  tableRef.value?.reload()
 }
 
 async function remove(row) {
@@ -99,28 +68,22 @@ async function remove(row) {
   if (!ok) return
   await removeService(row.id)
   ElMessage.success('已删除')
-  load()
+  reload()
 }
-
-onMounted(load)
 </script>
 
 <style scoped>
 .sub {
-  color: #909399;
+  color: var(--od-text-secondary);
   font-size: 12px;
 }
 
 .muted {
-  color: #c0c4cc;
+  color: var(--od-text-muted);
 }
 
 .ok {
-  color: #67c23a;
+  color: var(--od-color-success);
   font-weight: 600;
-}
-
-.mono {
-  font-family: Menlo, Consolas, monospace;
 }
 </style>

@@ -39,11 +39,56 @@ export const DEPLOY_TASK_STATUS = {
   INTERRUPTED: { label: '中断', tag: 'info' }
 }
 
+export const DEPLOY_TASK_TYPE = {
+  DEPLOY: { label: '部署', tag: 'primary' },
+  ROLLBACK: { label: '回滚', tag: 'warning' }
+}
+
 export const DEPLOY_ITEM_STATUS = {
   PENDING: { label: '等待', tag: 'info' },
   RUNNING: { label: '执行中', tag: 'warning' },
   SUCCESS: { label: '成功', tag: 'success' },
   FAIL: { label: '失败', tag: 'danger' }
+}
+
+export const ENABLE_STATUS = {
+  ENABLED: { label: '启用', tag: 'success' },
+  DISABLED: { label: '禁用', tag: 'info' }
+}
+
+export const ROLE_TYPE = {
+  BUILT_IN: { label: '内置', tag: 'warning' },
+  CUSTOM: { label: '自定义', tag: 'info' }
+}
+
+export const PERM_TYPE = {
+  DIR: { label: '目录', tag: 'info' },
+  MENU: { label: '菜单', tag: 'success' },
+  BUTTON: { label: '按钮', tag: 'warning' }
+}
+
+export const JDK_CONFIG_STATUS = {
+  CONFIGURED: { label: '已配置', tag: 'success' },
+  UNCONFIGURED: { label: '未配置', tag: 'info' }
+}
+
+export const RELEASE_RESULT = {
+  SUCCESS: { label: '成功', tag: 'success' },
+  FAIL: { label: '失败', tag: 'danger' }
+}
+
+export const RELEASE_ACTION = {
+  DEPLOY: { label: '部署', tag: 'primary' },
+  ROLLBACK: { label: '回滚', tag: 'warning' },
+  START: { label: '启动', tag: 'success' },
+  STOP: { label: '停止', tag: 'info' },
+  ADOPT: { label: '纳管', tag: 'info' },
+  RESTART: { label: '重启', tag: 'warning' }
+}
+
+export const AUDIT_RESULT = {
+  true: { label: '成功', tag: 'success' },
+  false: { label: '失败', tag: 'danger' }
 }
 
 /** 取某个状态映射；未知值原样展示 */

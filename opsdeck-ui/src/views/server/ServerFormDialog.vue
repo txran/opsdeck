@@ -267,7 +267,7 @@ async function save() {
 
 <style scoped>
 .tip {
-  margin-bottom: 16px;
+  margin-bottom: var(--od-space-4);
 }
 
 .help {
@@ -279,7 +279,7 @@ async function save() {
 .port-pool {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--od-space-2);
 }
 
 .range-sep {

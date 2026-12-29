@@ -1,37 +1,30 @@
 <template>
-  <div class="page" v-loading="loading">
-    <el-card class="head-card">
-      <div class="head">
-        <div>
-          <div class="title">
-            部署任务 <span class="mono">{{ task.taskNo }}</span>
-            <StatusTag :map="DEPLOY_TASK_STATUS" :value="task.taskStatus" />
-          </div>
-          <div class="meta">
-            <span>{{ task.serviceName }}（{{ task.serviceCode }}）</span>
-            <span>版本 <b class="mono">{{ task.versionNo }}</b></span>
-            <span>{{ task.taskType === 'ROLLBACK' ? '回滚' : '部署' }}</span>
-            <span>成功 {{ task.successCount || 0 }} / 共 {{ task.totalCount || 0 }}</span>
-          </div>
-          <div class="meta">
-            <span>开始：{{ task.startTime || '-' }}</span>
-            <span>结束：{{ task.endTime || '-' }}</span>
-          </div>
-        </div>
-        <div class="actions">
-          <el-button :icon="Back" @click="backToService">返回服务</el-button>
-          <el-button
-            v-if="task.taskStatus === 'FAIL' || task.taskStatus === 'PARTIAL_FAIL'"
-            type="warning"
-            :loading="retrying"
-            @click="retry"
-          >重试</el-button>
-          <el-button :icon="Refresh" @click="load">刷新</el-button>
-        </div>
-      </div>
-    </el-card>
+  <PageContainer :title="`部署任务 ${task.taskNo || ''}`" :description="`${task.serviceName || ''}${task.serviceCode ? `（${task.serviceCode}）` : ''}`" v-loading="loading">
+    <template #extra>
+      <el-button :icon="Back" @click="backToService">返回服务</el-button>
+      <el-button
+        v-if="task.taskStatus === 'FAIL' || task.taskStatus === 'PARTIAL_FAIL'"
+        type="warning"
+        :loading="retrying"
+        @click="retry"
+      >重试</el-button>
+      <el-button :icon="Refresh" @click="load">刷新</el-button>
+    </template>
 
-    <el-card v-for="item in task.items || []" :key="item.id" class="item-card">
+    <ContentCard class="summary">
+      <div class="meta">
+        <StatusTag :map="DEPLOY_TASK_STATUS" :value="task.taskStatus" />
+        <span>版本 <b class="mono">{{ task.versionNo }}</b></span>
+        <span>{{ task.taskType === 'ROLLBACK' ? '回滚' : '部署' }}</span>
+        <span>成功 {{ task.successCount || 0 }} / 共 {{ task.totalCount || 0 }}</span>
+      </div>
+      <div class="meta">
+        <span>开始：<span class="mono">{{ task.startTime || '-' }}</span></span>
+        <span>结束：<span class="mono">{{ task.endTime || '-' }}</span></span>
+      </div>
+    </ContentCard>
+
+    <ContentCard v-for="item in task.items || []" :key="item.id" class="item-card">
       <div class="item-head">
         <div class="item-title">
           {{ item.serverName }}
@@ -49,11 +42,11 @@
       <pre class="log mono">{{ item.stepLog || '等待执行…' }}</pre>
 
       <div class="item-foot">
-        <span>{{ item.startTime || '-' }} → {{ item.endTime || '-' }}</span>
+        <span class="mono">{{ item.startTime || '-' }} → {{ item.endTime || '-' }}</span>
         <el-button link type="primary" @click="$router.push(`/apps/${task.serviceId}?tab=deployTasks`)">查看服务</el-button>
       </div>
-    </el-card>
-  </div>
+    </ContentCard>
+  </PageContainer>
 </template>
 
 <script setup>
@@ -61,6 +54,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Back, Refresh } from '@element-plus/icons-vue'
+import PageContainer from '../../components/PageContainer.vue'
+import ContentCard from '../../components/ContentCard.vue'
 import StatusTag from '../../components/StatusTag.vue'
 import { DEPLOY_ITEM_STATUS, DEPLOY_TASK_STATUS } from '../../constants/status'
 import { getDeploy, retryDeploy } from '../../api/deploy'
@@ -131,87 +126,76 @@ usePolling(async () => {
 </script>
 
 <style scoped>
-.head-card {
-  margin-bottom: 12px;
-}
-
-.head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-
-.title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 18px;
-  font-weight: 600;
+.summary {
+  margin-bottom: var(--od-space-4);
 }
 
 .meta {
   display: flex;
-  gap: 20px;
-  margin-top: 6px;
-  color: #606266;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--od-space-5);
+  color: var(--od-text-secondary);
   font-size: 13px;
 }
 
+.meta + .meta {
+  margin-top: var(--od-space-2);
+}
+
 .item-card {
-  margin-bottom: 12px;
+  margin-bottom: var(--od-space-3);
 }
 
 .item-head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
+  justify-content: space-between;
+  margin-bottom: var(--od-space-2);
 }
 
 .item-title {
+  color: var(--od-text-primary);
   font-size: 15px;
   font-weight: 600;
 }
 
 .item-status {
   display: flex;
-  gap: 8px;
   align-items: center;
+  gap: var(--od-space-2);
 }
 
 .error {
-  margin-bottom: 8px;
+  margin-bottom: var(--od-space-2);
 }
 
 .log {
-  background: #1e1e1e;
-  color: #d4d4d4;
-  padding: 12px;
-  border-radius: 4px;
   max-height: 320px;
+  margin: 0;
+  padding: var(--od-space-3);
   overflow: auto;
+  border-radius: var(--od-radius-md);
+  background: var(--od-bg-code);
+  color: var(--od-text-code);
   font-size: 12px;
   line-height: 1.7;
   white-space: pre-wrap;
-  margin: 0;
+  word-break: break-all;
 }
 
 .item-foot {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-top: 8px;
-  color: #909399;
+  justify-content: space-between;
+  margin-top: var(--od-space-2);
+  color: var(--od-text-secondary);
   font-size: 12px;
 }
 
 .muted {
-  color: #909399;
+  color: var(--od-text-secondary);
   font-weight: 400;
   font-size: 13px;
-}
-
-.mono {
-  font-family: Menlo, Consolas, monospace;
 }
 </style>

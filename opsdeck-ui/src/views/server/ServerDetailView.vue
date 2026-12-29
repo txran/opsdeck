@@ -1,29 +1,25 @@
 <template>
-  <div class="page">
-    <div class="toolbar">
+  <PageContainer :title="detail?.serverName || '服务器详情'" :description="detail?.hostIp || ''">
+    <template #extra>
       <el-button :icon="Back" @click="router.push('/servers')">返回列表</el-button>
-    </div>
+      <el-button v-if="detail" :icon="Edit" @click="openEdit">编辑</el-button>
+    </template>
 
-    <el-card v-loading="loading">
-      <template #header>
-        <div class="toolbar">
-          <span class="name">{{ detail?.serverName }}</span>
-          <StatusTag v-if="detail" :map="SERVER_TYPE" :value="detail.serverType" />
-          <StatusTag v-if="detail" :map="ACCESS_TYPE" :value="detail.accessType" />
-          <StatusTag v-if="detail" :map="ONLINE_STATUS" :value="detail.onlineStatus" />
-          <el-tag v-if="isApp && detail && !detail.installRootConfigured" type="warning" disable-transitions>
-            待配置实例安装目录
-          </el-tag>
-          <div class="grow" />
-          <el-button v-if="detail" :icon="Edit" @click="openEdit">编辑</el-button>
-        </div>
+    <ContentCard title="基本信息" class="section" v-loading="loading">
+      <template #extra>
+        <StatusTag v-if="detail" :map="SERVER_TYPE" :value="detail.serverType" />
+        <StatusTag v-if="detail" :map="ACCESS_TYPE" :value="detail.accessType" />
+        <StatusTag v-if="detail" :map="ONLINE_STATUS" :value="detail.onlineStatus" />
+        <el-tag v-if="isApp && detail && !detail.installRootConfigured" type="warning" disable-transitions>
+          待配置实例安装目录
+        </el-tag>
       </template>
 
       <el-descriptions :column="2" border size="small">
         <el-descriptions-item label="类型">{{ SERVER_TYPE[detail?.serverType]?.label || detail?.serverType }}</el-descriptions-item>
-        <el-descriptions-item label="IP">{{ detail?.hostIp }}</el-descriptions-item>
+        <el-descriptions-item label="IP"><span class="mono">{{ detail?.hostIp }}</span></el-descriptions-item>
         <el-descriptions-item label="接入方式">{{ ACCESS_TYPE[detail?.accessType]?.label || detail?.accessType }}</el-descriptions-item>
-        <el-descriptions-item label="接入端口">{{ detail?.accessPort }}</el-descriptions-item>
+        <el-descriptions-item label="接入端口"><span class="mono">{{ detail?.accessPort }}</span></el-descriptions-item>
         <el-descriptions-item label="SSH 用户名">{{ detail?.sshUser || '-' }}</el-descriptions-item>
         <el-descriptions-item label="凭证">
           <el-tag v-if="detail?.hasAuthSecret" type="success" disable-transitions>已设置</el-tag>
@@ -47,43 +43,35 @@
         <el-descriptions-item label="操作系统">{{ detail?.osName || '-' }}</el-descriptions-item>
         <el-descriptions-item label="CPU 架构">{{ detail?.cpuArch || '-' }}</el-descriptions-item>
         <el-descriptions-item label="CPU 核数">{{ detail?.cpuCores || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="最后探测">{{ detail?.lastHeartbeatTime || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="创建时间">{{ detail?.createTime || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="最后探测"><span class="mono">{{ detail?.lastHeartbeatTime || '-' }}</span></el-descriptions-item>
+        <el-descriptions-item label="创建时间"><span class="mono">{{ detail?.createTime || '-' }}</span></el-descriptions-item>
       </el-descriptions>
+    </ContentCard>
 
-      <el-tabs v-model="tab" class="tabs">
+    <ContentCard class="section">
+      <el-tabs v-model="tab">
         <el-tab-pane v-if="isApp" name="instances">
           <template #label>实例（{{ instances.length }}）</template>
-          <div class="toolbar">
+          <div class="tab-note">
             <span class="muted">这台服务器上部署的全部实例，可以跨服务查看和操作。</span>
           </div>
           <InstanceTable :rows="instances" show-service @changed="loadInstances" />
         </el-tab-pane>
 
         <el-tab-pane label="指标" name="metrics" lazy>
-          <div class="toolbar">
+          <div class="tab-note">
             <el-radio-group v-model="metricRange" size="small" @change="loadMetrics">
               <el-radio-button value="1h">1 小时</el-radio-button>
               <el-radio-button value="24h">24 小时</el-radio-button>
               <el-radio-button value="7d">7 天</el-radio-button>
             </el-radio-group>
-            <div class="grow" />
             <span class="muted">平台按系统设置里的采集间隔主动拉取，1h 为原始值，24h/7d 为小时聚合。</span>
           </div>
 
           <div class="kpis">
-            <div class="kpi">
-              <div class="kpi-label">CPU</div>
-              <div class="kpi-value mono">{{ latest.cpu != null ? latest.cpu + '%' : '-' }}</div>
-            </div>
-            <div class="kpi">
-              <div class="kpi-label">内存</div>
-              <div class="kpi-value mono">{{ usageText(latest.mem, latest.memUsedMb, latest.memTotalMb) }}</div>
-            </div>
-            <div class="kpi">
-              <div class="kpi-label">磁盘（最满挂载点）</div>
-              <div class="kpi-value mono">{{ usageText(latest.disk, latest.diskUsedMb, latest.diskTotalMb) }}</div>
-            </div>
+            <StatCard label="CPU" :value="latest.cpu != null ? `${latest.cpu}%` : '-'" tone="primary" />
+            <StatCard label="内存" :value="usageText(latest.mem, latest.memUsedMb, latest.memTotalMb)" tone="warning" />
+            <StatCard label="磁盘（最满挂载点）" :value="usageText(latest.disk, latest.diskUsedMb, latest.diskTotalMb)" tone="success" />
           </div>
 
           <div v-show="points.length" ref="chartEl" class="chart" />
@@ -92,7 +80,7 @@
 
         <el-tab-pane v-if="isApp" name="jdk" lazy>
           <template #label>JDK（{{ configuredCount }}）</template>
-          <div class="toolbar">
+          <div class="tab-note">
             <el-button type="primary" :loading="scanning" @click="doScan">
               {{ scanning ? '扫描中…' : '全盘扫描' }}
             </el-button>
@@ -106,7 +94,7 @@
             class="scan-alert"
             :title="scanText"
           />
-          <el-table :data="jdks" border stripe size="small">
+          <el-table :data="jdks">
             <el-table-column label="主版本" width="100">
               <template #default="{ row }"><span class="mono">JDK {{ row.major }}</span></template>
             </el-table-column>
@@ -115,9 +103,7 @@
             </el-table-column>
             <el-table-column label="状态" width="100">
               <template #default="{ row }">
-                <el-tag :type="row.configured ? 'success' : 'info'" disable-transitions>
-                  {{ row.configured ? '已配置' : '未配置' }}
-                </el-tag>
+                <StatusTag :map="JDK_CONFIG_STATUS" :value="row.configured ? 'CONFIGURED' : 'UNCONFIGURED'" />
               </template>
             </el-table-column>
             <el-table-column label="默认" width="90">
@@ -136,7 +122,7 @@
               <span class="mono">{{ detail?.agentId || '-' }}</span>
             </el-descriptions-item>
             <el-descriptions-item label="Agent 版本">{{ detail?.agentVersion || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="最后探测">{{ detail?.lastHeartbeatTime || '-' }}</el-descriptions-item>
+            <el-descriptions-item label="最后探测"><span class="mono">{{ detail?.lastHeartbeatTime || '-' }}</span></el-descriptions-item>
             <el-descriptions-item label="已注册">{{ detail?.agentId ? '是' : '否' }}</el-descriptions-item>
           </el-descriptions>
 
@@ -146,12 +132,12 @@
               先生成一次性注册码（24 小时内有效），再把命令贴到目标机器上执行。
               Agent 自带裁剪运行时，目标机器不需要装 JDK。
             </div>
-            <div class="toolbar">
+            <div class="tab-note">
               <el-button type="primary" :loading="codeLoading" @click="genCode">生成注册码</el-button>
               <el-button v-if="registerCode" :icon="CopyDocument" @click="copyCmd">复制命令</el-button>
               <el-button v-if="detail?.agentId" type="danger" plain @click="resetToken">重置令牌</el-button>
             </div>
-            <pre v-if="registerCode" class="code">{{ installCmd }}</pre>
+            <pre v-if="registerCode" class="code mono">{{ installCmd }}</pre>
             <pre v-else class="code muted-code">生成注册码后这里会出现安装命令</pre>
             <el-alert
               type="warning"
@@ -163,10 +149,10 @@
           </div>
         </el-tab-pane>
       </el-tabs>
-    </el-card>
+    </ContentCard>
 
     <ServerFormDialog v-if="dialog.server" v-model="dialog.visible" :server="dialog.server" @saved="load" />
-  </div>
+  </PageContainer>
 </template>
 
 <script setup>
@@ -180,10 +166,14 @@ import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/compon
 import { CanvasRenderer } from 'echarts/renderers'
 
 echarts.use([LineChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer])
+import PageContainer from '../../components/PageContainer.vue'
+import ContentCard from '../../components/ContentCard.vue'
+import StatCard from '../../components/StatCard.vue'
 import InstanceTable from '../instance/InstanceTable.vue'
 import StatusTag from '../../components/StatusTag.vue'
 import ServerFormDialog from './ServerFormDialog.vue'
-import { ACCESS_TYPE, ONLINE_STATUS, SERVER_TYPE } from '../../constants/status'
+import { ACCESS_TYPE, JDK_CONFIG_STATUS, ONLINE_STATUS, SERVER_TYPE } from '../../constants/status'
+import { readToken } from '../../utils/theme'
 import {
   createRegisterCode,
   getServer,
@@ -249,16 +239,33 @@ function renderChart() {
   if (!chartEl.value) return
   if (!chart) chart = echarts.init(chartEl.value)
   const labels = points.value.map((p) => (p.time || '').slice(5, 16))
+  const cpuColor = readToken('--od-color-primary', '#2563EB')
+  const memColor = readToken('--od-color-warning', '#D97706')
+  const diskColor = readToken('--od-color-success', '#16A34A')
+  const textColor = readToken('--od-text-secondary', '#64748B')
+  const borderColor = readToken('--od-border-color', '#DCE3EE')
   chart.setOption({
     grid: { left: 48, right: 24, top: 32, bottom: 32 },
     tooltip: { trigger: 'axis' },
-    legend: { data: ['CPU', '内存', '磁盘'], right: 0, top: 0 },
-    xAxis: { type: 'category', data: labels, boundaryGap: false },
-    yAxis: { type: 'value', min: 0, max: 100, axisLabel: { formatter: '{value}%' } },
+    legend: { data: ['CPU', '内存', '磁盘'], right: 0, top: 0, textStyle: { color: textColor } },
+    xAxis: {
+      type: 'category',
+      data: labels,
+      boundaryGap: false,
+      axisLabel: { color: textColor },
+      axisLine: { lineStyle: { color: borderColor } }
+    },
+    yAxis: {
+      type: 'value',
+      min: 0,
+      max: 100,
+      axisLabel: { formatter: '{value}%', color: textColor },
+      splitLine: { lineStyle: { color: borderColor } }
+    },
     series: [
-      { name: 'CPU', type: 'line', smooth: true, showSymbol: false, data: points.value.map((p) => p.cpu), lineStyle: { color: '#409eff' }, itemStyle: { color: '#409eff' } },
-      { name: '内存', type: 'line', smooth: true, showSymbol: false, data: points.value.map((p) => p.mem), lineStyle: { color: '#e6a23c' }, itemStyle: { color: '#e6a23c' } },
-      { name: '磁盘', type: 'line', smooth: true, showSymbol: false, data: points.value.map((p) => p.disk), lineStyle: { color: '#67c23a' }, itemStyle: { color: '#67c23a' } }
+      { name: 'CPU', type: 'line', smooth: true, showSymbol: false, data: points.value.map((p) => p.cpu), lineStyle: { color: cpuColor }, itemStyle: { color: cpuColor } },
+      { name: '内存', type: 'line', smooth: true, showSymbol: false, data: points.value.map((p) => p.mem), lineStyle: { color: memColor }, itemStyle: { color: memColor } },
+      { name: '磁盘', type: 'line', smooth: true, showSymbol: false, data: points.value.map((p) => p.disk), lineStyle: { color: diskColor }, itemStyle: { color: diskColor } }
     ]
   }, true)
   chart.resize()
@@ -326,7 +333,7 @@ async function doScan() {
     await scanJdks(serverId)
     ElMessage.info('已开始扫描，请稍候')
     await loadScanState()
-  } catch (e) {
+  } catch {
     scanning.value = false
   }
 }
@@ -361,7 +368,7 @@ async function copyCmd() {
   try {
     await navigator.clipboard.writeText(installCmd.value)
     ElMessage.success('命令已复制')
-  } catch (e) {
+  } catch {
     ElMessage.warning('浏览器不允许自动复制，请手动选中命令复制')
   }
 }
@@ -429,91 +436,61 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.section {
+  margin-bottom: var(--od-space-4);
+}
 
-.toolbar {
+.tab-note {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-}
-
-.grow {
-  flex: 1;
-}
-
-.name {
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.tabs {
-  margin-top: 16px;
+  gap: var(--od-space-2);
+  margin-bottom: var(--od-space-3);
 }
 
 .muted {
-  color: #909399;
+  color: var(--od-text-secondary);
   font-size: 13px;
 }
 
-.mono {
-  font-family: Menlo, Consolas, monospace;
-}
-
 .kpis {
-  display: flex;
-  gap: 16px;
-  margin-bottom: 12px;
-}
-
-.kpi {
-  flex: 0 0 210px;
-  border: 1px solid #ebeef5;
-  border-radius: 4px;
-  padding: 10px 14px;
-}
-
-.kpi-label {
-  color: #909399;
-  font-size: 12px;
-}
-
-.kpi-value {
-  font-size: 20px;
-  font-weight: 600;
-  margin-top: 4px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--od-space-4);
+  margin-bottom: var(--od-space-3);
 }
 
 .chart {
-  height: 280px;
   width: 100%;
+  height: 280px;
 }
 
 .scan-alert {
-  margin-top: 8px;
+  margin: var(--od-space-2) 0;
 }
 
 .agent-block {
-  margin-top: 20px;
+  margin-top: var(--od-space-5);
 }
 
 .block-title {
+  margin-bottom: var(--od-space-1);
   font-weight: 600;
-  margin-bottom: 6px;
 }
 
 .code {
-  background: #1f2d3d;
-  color: #e6e6e6;
-  padding: 12px 14px;
-  border-radius: 4px;
-  font-family: Menlo, Consolas, monospace;
+  margin-top: var(--od-space-3);
+  padding: var(--od-space-3);
+  border-radius: var(--od-radius-md);
+  background: var(--od-bg-code);
+  color: var(--od-text-code);
   font-size: 12px;
   white-space: pre-wrap;
   word-break: break-all;
-  margin-top: 10px;
 }
 
 .muted-code {
-  background: #f5f7fa;
-  color: #909399;
+  background: var(--od-bg-subtle);
+  color: var(--od-text-secondary);
 }
 </style>

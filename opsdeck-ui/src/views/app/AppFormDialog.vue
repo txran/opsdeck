@@ -1,10 +1,10 @@
 <template>
-  <el-dialog
+  <FormDialog
     v-model="visible"
     :title="isEdit ? '编辑服务' : '新建服务'"
-    width="720px"
-    :close-on-click-modal="false"
-    @closed="reset"
+    :width="720"
+    :submit="submit"
+    :form-ref="formRef"
   >
     <el-alert
       type="info"
@@ -36,29 +36,25 @@
         <el-input v-model="form.defaultProgArgs" type="textarea" :rows="2" class="mono" placeholder="--spring.profiles.active=prod" />
       </el-form-item>
       <el-form-item label="环境变量">
-        <el-input v-model="form.envJson" type="textarea" :rows="3" class="mono" placeholder='{"SPRING_PROFILES_ACTIVE":"prod"}' />
+        <el-input v-model="form.envJson" type="textarea" :rows="3" class="mono" :placeholder="envPlaceholder" />
         <div class="help">JSON 对象，会写入实例的 .work/env.sh，启动前加载。</div>
       </el-form-item>
     </el-form>
-
-    <template #footer>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="saving" @click="submit">保存</el-button>
-    </template>
-  </el-dialog>
+  </FormDialog>
 </template>
 
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { createService, updateService } from '../../api/service'
+import FormDialog from '../../components/FormDialog.vue'
 
 const emit = defineEmits(['saved'])
 
 const defaultCmd = '{jdk}/bin/java {jvm} -jar {jar} --server.port={port} {args}'
+const envPlaceholder = '{"SPRING_PROFILES_ACTIVE":"prod"}'
 
 const visible = ref(false)
-const saving = ref(false)
 const formRef = ref()
 const currentId = ref(null)
 
@@ -110,23 +106,20 @@ function reset() {
 }
 
 async function submit() {
-  const ok = await formRef.value.validate().catch(() => false)
-  if (!ok) return
-  saving.value = true
-  try {
-    if (isEdit.value) {
-      const { serviceCode, ...body } = form
-      await updateService(currentId.value, body)
-      ElMessage.success('已保存')
-    } else {
-      await createService({ ...form })
-      ElMessage.success('已创建')
-    }
-    visible.value = false
-    emit('saved')
-  } finally {
-    saving.value = false
+  if (isEdit.value) {
+    await updateService(currentId.value, {
+      serviceName: form.serviceName,
+      startCmdTemplate: form.startCmdTemplate,
+      defaultJvmArgs: form.defaultJvmArgs,
+      defaultProgArgs: form.defaultProgArgs,
+      envJson: form.envJson
+    })
+    ElMessage.success('已保存')
+  } else {
+    await createService({ ...form })
+    ElMessage.success('已创建')
   }
+  emit('saved')
 }
 
 defineExpose({ open })
@@ -134,29 +127,25 @@ defineExpose({ open })
 
 <style scoped>
 .tip {
-  margin-bottom: 16px;
+  margin-bottom: var(--od-space-4);
 }
 
 .help {
-  color: #909399;
+  color: var(--od-text-secondary);
   font-size: 12px;
   line-height: 1.6;
 }
 
-.inline-help {
-  margin: 0 8px 0 24px;
-  color: #606266;
-}
-
 .mono :deep(textarea),
 .mono :deep(input) {
-  font-family: Menlo, Consolas, monospace;
+  font-family: var(--od-font-mono);
   font-size: 12px;
 }
 
 code {
-  background: #f5f7fa;
   padding: 1px 4px;
   border-radius: 3px;
+  background: var(--od-bg-subtle);
+  font-family: var(--od-font-mono);
 }
 </style>

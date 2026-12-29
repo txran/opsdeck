@@ -1,13 +1,10 @@
 <template>
-  <div v-loading="loading">
-    <el-row :gutter="12">
-      <el-col :span="7">
-        <el-card class="tree-card">
-          <template #header>
-            <div class="toolbar">
-              <span class="grow">部门</span>
-              <el-button type="primary" size="small" @click="openDeptCreate">新建部门</el-button>
-            </div>
+  <div v-loading="loading" class="org-manage">
+    <el-row :gutter="16">
+      <el-col :xs="24" :md="8">
+        <ContentCard title="部门">
+          <template #extra>
+            <el-button type="primary" size="small" @click="openDeptCreate">新建部门</el-button>
           </template>
           <el-tree
             :data="departments"
@@ -21,32 +18,42 @@
           <div v-if="current" class="dept-actions">
             <span class="dept-name">{{ current.deptName }}</span>
             <el-button link type="primary" size="small" @click="openDeptEdit(current)">编辑</el-button>
-            <el-button link :type="current.status === 'ENABLED' ? 'warning' : 'success'" size="small" @click="toggleDept(current)">
+            <el-button
+              link
+              :type="current.status === 'ENABLED' ? 'warning' : 'success'"
+              size="small"
+              @click="toggleDept(current)"
+            >
               {{ current.status === 'ENABLED' ? '禁用' : '启用' }}
             </el-button>
-            <el-button link type="danger" size="small" :disabled="!current.parentId" @click="removeDept(current)">删除</el-button>
+            <el-button
+              link
+              type="danger"
+              size="small"
+              :disabled="!current.parentId"
+              @click="removeDept(current)"
+            >
+              删除
+            </el-button>
           </div>
-          <div class="muted hint">新建部门会自动生成 dev 环境；顶级部门不能删除或禁用。</div>
-        </el-card>
+          <div class="hint">新建部门会自动生成 dev 环境；顶级部门不能删除或禁用。</div>
+        </ContentCard>
       </el-col>
-      <el-col :span="17">
-        <el-card>
-          <template #header>
-            <div class="toolbar">
-              <span class="grow">{{ current?.deptName || '请选择部门' }} / 环境</span>
-              <el-button type="primary" :disabled="!current" @click="openEnvCreate">新建环境</el-button>
-              <el-button :icon="Refresh" @click="load">刷新</el-button>
-            </div>
+      <el-col :xs="24" :md="16">
+        <ContentCard :title="`${current?.deptName || '请选择部门'} / 环境`">
+          <template #extra>
+            <el-button type="primary" :disabled="!current" @click="openEnvCreate">新建环境</el-button>
+            <el-button :icon="Refresh" @click="load">刷新</el-button>
           </template>
-          <el-table :data="envs" border size="small">
-            <el-table-column prop="envCode" label="编码" width="140" />
+          <el-table :data="envs">
+            <el-table-column prop="envCode" label="编码" width="140">
+              <template #default="{ row }"><span class="mono">{{ row.envCode }}</span></template>
+            </el-table-column>
             <el-table-column prop="envName" label="名称" min-width="160" />
             <el-table-column prop="sort" label="排序" width="80" />
             <el-table-column label="状态" width="100">
               <template #default="{ row }">
-                <el-tag :type="row.status === 'ENABLED' ? 'success' : 'info'" size="small">
-                  {{ row.status === 'ENABLED' ? '启用' : '禁用' }}
-                </el-tag>
+                <StatusTag :map="ENABLE_STATUS" :value="row.status" />
               </template>
             </el-table-column>
             <el-table-column label="操作" width="220">
@@ -59,19 +66,26 @@
               </template>
             </el-table-column>
           </el-table>
-        </el-card>
+        </ContentCard>
       </el-col>
     </el-row>
 
-    <el-dialog v-model="deptDialogVisible" :title="deptForm.id ? '编辑部门' : '新建部门'" width="520px" append-to-body>
-      <el-form label-width="100px">
-        <el-form-item label="部门名称">
+    <FormDialog
+      v-model="deptDialogVisible"
+      :title="deptForm.id ? '编辑部门' : '新建部门'"
+      :width="520"
+      :submit="saveDept"
+      :form-ref="deptFormRef"
+      append-to-body
+    >
+      <el-form ref="deptFormRef" :model="deptForm" :rules="deptRules" label-width="100px">
+        <el-form-item label="部门名称" prop="deptName">
           <el-input v-model="deptForm.deptName" />
         </el-form-item>
-        <el-form-item label="部门编码" v-if="!deptForm.id">
+        <el-form-item v-if="!deptForm.id" label="部门编码" prop="deptCode">
           <el-input v-model="deptForm.deptCode" placeholder="如 RND，创建后不可修改" />
         </el-form-item>
-        <el-form-item label="上级部门" v-if="!deptForm.id">
+        <el-form-item v-if="!deptForm.id" label="上级部门">
           <el-select v-model="deptForm.parentId" clearable placeholder="不选表示顶级部门" style="width: 100%">
             <el-option v-for="d in flatDepartments" :key="d.id" :label="d.deptName" :value="d.id" />
           </el-select>
@@ -80,29 +94,28 @@
           <el-input-number v-model="deptForm.sort" :min="0" />
         </el-form-item>
       </el-form>
-      <template #footer>
-        <el-button @click="deptDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="saveDept">保存</el-button>
-      </template>
-    </el-dialog>
+    </FormDialog>
 
-    <el-dialog v-model="envDialogVisible" :title="envForm.id ? '编辑环境' : '新建环境'" width="500px" append-to-body>
-      <el-form label-width="90px">
-        <el-form-item label="环境编码" v-if="!envForm.id">
+    <FormDialog
+      v-model="envDialogVisible"
+      :title="envForm.id ? '编辑环境' : '新建环境'"
+      :width="500"
+      :submit="saveEnv"
+      :form-ref="envFormRef"
+      append-to-body
+    >
+      <el-form ref="envFormRef" :model="envForm" :rules="envRules" label-width="90px">
+        <el-form-item v-if="!envForm.id" label="环境编码" prop="envCode">
           <el-input v-model="envForm.envCode" placeholder="如 uat，部门内唯一" />
         </el-form-item>
-        <el-form-item label="环境名称">
+        <el-form-item label="环境名称" prop="envName">
           <el-input v-model="envForm.envName" />
         </el-form-item>
         <el-form-item label="排序">
           <el-input-number v-model="envForm.sort" :min="0" />
         </el-form-item>
       </el-form>
-      <template #footer>
-        <el-button @click="envDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="saveEnv">保存</el-button>
-      </template>
-    </el-dialog>
+    </FormDialog>
   </div>
 </template>
 
@@ -114,19 +127,34 @@ import {
   createDept, createEnv, deleteDept, deleteEnv, deptTree, envList,
   setDeptStatus, setEnvStatus, updateDept, updateEnv
 } from '../api/system'
+import { ENABLE_STATUS } from '../constants/status'
+import ContentCard from './ContentCard.vue'
+import FormDialog from './FormDialog.vue'
+import StatusTag from './StatusTag.vue'
 
 const emit = defineEmits(['changed'])
 
 const loading = ref(false)
-const saving = ref(false)
 const departments = ref([])
 const current = ref(null)
 const envs = ref([])
 
 const deptDialogVisible = ref(false)
+const deptFormRef = ref()
 const deptForm = reactive({ id: null, deptName: '', deptCode: '', parentId: null, sort: 0 })
 const envDialogVisible = ref(false)
+const envFormRef = ref()
 const envForm = reactive({ id: null, envCode: '', envName: '', sort: 0 })
+
+const deptRules = {
+  deptName: [{ required: true, message: '请输入部门名称', trigger: 'blur' }],
+  deptCode: [{ required: true, message: '请输入部门编码', trigger: 'blur' }]
+}
+
+const envRules = {
+  envCode: [{ required: true, message: '请输入环境编码', trigger: 'blur' }],
+  envName: [{ required: true, message: '请输入环境名称', trigger: 'blur' }]
+}
 
 const flatDepartments = computed(() => {
   const result = []
@@ -194,29 +222,19 @@ function openDeptEdit(row) {
 }
 
 async function saveDept() {
-  if (!deptForm.deptName || (!deptForm.id && !deptForm.deptCode)) {
-    ElMessage.warning('请填写部门名称和编码')
-    return
+  if (deptForm.id) {
+    await updateDept({ id: deptForm.id, deptName: deptForm.deptName, sort: deptForm.sort })
+  } else {
+    await createDept({
+      deptName: deptForm.deptName,
+      deptCode: deptForm.deptCode,
+      parentId: deptForm.parentId || null,
+      sort: deptForm.sort
+    })
   }
-  saving.value = true
-  try {
-    if (deptForm.id) {
-      await updateDept({ id: deptForm.id, deptName: deptForm.deptName, sort: deptForm.sort })
-    } else {
-      await createDept({
-        deptName: deptForm.deptName,
-        deptCode: deptForm.deptCode,
-        parentId: deptForm.parentId || null,
-        sort: deptForm.sort
-      })
-    }
-    ElMessage.success('已保存')
-    deptDialogVisible.value = false
-    await load()
-    emit('changed')
-  } finally {
-    saving.value = false
-  }
+  ElMessage.success('已保存')
+  await load()
+  emit('changed')
 }
 
 async function toggleDept(row) {
@@ -247,29 +265,19 @@ function openEnvEdit(row) {
 }
 
 async function saveEnv() {
-  if (!envForm.envName || (!envForm.id && !envForm.envCode)) {
-    ElMessage.warning('请填写环境编码和名称')
-    return
+  if (envForm.id) {
+    await updateEnv({ id: envForm.id, envName: envForm.envName, sort: envForm.sort })
+  } else {
+    await createEnv({
+      departmentId: current.value.id,
+      envCode: envForm.envCode,
+      envName: envForm.envName,
+      sort: envForm.sort
+    })
   }
-  saving.value = true
-  try {
-    if (envForm.id) {
-      await updateEnv({ id: envForm.id, envName: envForm.envName, sort: envForm.sort })
-    } else {
-      await createEnv({
-        departmentId: current.value.id,
-        envCode: envForm.envCode,
-        envName: envForm.envName,
-        sort: envForm.sort
-      })
-    }
-    ElMessage.success('已保存')
-    envDialogVisible.value = false
-    await loadEnvs()
-    emit('changed')
-  } finally {
-    saving.value = false
-  }
+  ElMessage.success('已保存')
+  await loadEnvs()
+  emit('changed')
 }
 
 async function toggleEnv(row) {
@@ -290,42 +298,25 @@ onMounted(load)
 </script>
 
 <style scoped>
-.tree-card {
-  min-height: 420px;
-}
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.grow {
-  flex: 1;
-  font-weight: 600;
-}
-
 .dept-actions {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid #ebeef5;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--od-space-1);
+  margin-top: var(--od-space-3);
+  padding-top: var(--od-space-3);
+  border-top: 1px solid var(--od-border-color);
 }
 
 .dept-name {
   flex: 1;
-  font-weight: 600;
+  color: var(--od-text-primary);
   font-size: 13px;
-}
-
-.muted {
-  color: #909399;
-  font-size: 12px;
+  font-weight: 600;
 }
 
 .hint {
-  margin-top: 8px;
+  margin-top: var(--od-space-2);
+  color: var(--od-text-secondary);
+  font-size: 12px;
 }
 </style>

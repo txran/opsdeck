@@ -1,55 +1,34 @@
 <template>
-  <div class="page">
-    <el-row :gutter="12" class="kpi-row">
-      <el-col :span="6">
-        <el-card class="kpi">
-          <div class="kpi-label">服务器</div>
-          <div class="kpi-value">{{ data.serverTotal || 0 }}</div>
-          <div class="kpi-sub">
-            <span class="ok">在线 {{ data.serverOnline || 0 }}</span>
-            <span class="warn">失联 {{ data.serverLost || 0 }}</span>
-            <span class="muted">离线 {{ data.serverOffline || 0 }}</span>
-          </div>
-        </el-card>
-      </el-col>
-      <el-col :span="6">
-        <el-card class="kpi">
-          <div class="kpi-label">服务</div>
-          <div class="kpi-value">{{ data.serviceTotal || 0 }}</div>
-          <div class="kpi-sub">
-            <span class="muted">版本在服务详情页维护</span>
-          </div>
-        </el-card>
-      </el-col>
-      <el-col :span="6">
-        <el-card class="kpi">
-          <div class="kpi-label">实例</div>
-          <div class="kpi-value">{{ data.instanceTotal || 0 }}</div>
-          <div class="kpi-sub">
-            <span class="ok">运行 {{ data.instanceRunning || 0 }}</span>
-            <span class="muted">停止 {{ data.instanceStopped || 0 }}</span>
-            <span class="danger">异常 {{ data.instanceAbnormal || 0 }}</span>
-          </div>
-        </el-card>
-      </el-col>
-      <el-col :span="6">
-        <el-card class="kpi">
-          <div class="kpi-label">部署中任务</div>
-          <div class="kpi-value">{{ data.deployRunning || 0 }}</div>
-          <div class="kpi-sub">
-            <span class="muted">部署中的实例 {{ data.instanceDeploying || 0 }}</span>
-          </div>
-        </el-card>
-      </el-col>
-    </el-row>
+  <PageContainer description="服务器、服务实例与部署任务运行概览">
+    <template #extra>
+      <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
+    </template>
 
-    <el-card v-if="(data.abnormalInstances || []).length" class="section">
-      <template #header>
-        <div class="toolbar">
-          <span class="grow danger">异常退出实例（{{ data.abnormalInstances.length }}）</span>
-        </div>
-      </template>
-      <el-table :data="data.abnormalInstances" border size="small">
+    <div class="stat-grid">
+      <StatCard label="服务器" :value="data.serverTotal || 0" tone="primary">
+        <template #icon><el-icon><Monitor /></el-icon></template>
+        <span class="ok">在线 {{ data.serverOnline || 0 }}</span>
+        <span class="warn">失联 {{ data.serverLost || 0 }}</span>
+        <span class="muted">离线 {{ data.serverOffline || 0 }}</span>
+      </StatCard>
+      <StatCard label="服务" :value="data.serviceTotal || 0" tone="primary">
+        <template #icon><el-icon><Grid /></el-icon></template>
+        <span class="muted">版本在服务详情页维护</span>
+      </StatCard>
+      <StatCard label="实例" :value="data.instanceTotal || 0" tone="success">
+        <template #icon><el-icon><Cpu /></el-icon></template>
+        <span class="ok">运行 {{ data.instanceRunning || 0 }}</span>
+        <span class="muted">停止 {{ data.instanceStopped || 0 }}</span>
+        <span class="danger">异常 {{ data.instanceAbnormal || 0 }}</span>
+      </StatCard>
+      <StatCard label="部署中任务" :value="data.deployRunning || 0" tone="warning">
+        <template #icon><el-icon><Upload /></el-icon></template>
+        <span class="muted">部署中的实例 {{ data.instanceDeploying || 0 }}</span>
+      </StatCard>
+    </div>
+
+    <ContentCard v-if="(data.abnormalInstances || []).length" :title="`异常退出实例（${data.abnormalInstances.length}）`" class="section">
+      <el-table :data="data.abnormalInstances">
         <el-table-column label="服务" min-width="160">
           <template #default="{ row }">
             <router-link :to="`/apps/${row.serviceId}`">{{ row.serviceName }}</router-link>
@@ -58,25 +37,19 @@
         <el-table-column label="服务器" min-width="140">
           <template #default="{ row }">{{ row.serverName }}</template>
         </el-table-column>
-        <el-table-column prop="port" label="端口" width="90" />
+        <el-table-column prop="port" label="端口" width="90" class-name="od-mono-col" />
         <el-table-column label="状态" width="120">
           <template #default="{ row }">
             <StatusTag :map="INSTANCE_STATUS" :value="row.instStatus" />
           </template>
         </el-table-column>
-        <el-table-column prop="updateTime" label="最后变更" width="170" />
+        <el-table-column prop="updateTime" label="最后变更" width="170" class-name="od-mono-col" />
       </el-table>
-    </el-card>
+    </ContentCard>
 
-    <el-card class="section">
-      <template #header>
-        <div class="toolbar">
-          <span class="grow">最近部署任务</span>
-          <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
-        </div>
-      </template>
-      <el-table :data="data.recentDeploys || []" border size="small">
-        <el-table-column label="任务号" width="190">
+    <ContentCard title="最近部署任务" class="section">
+      <el-table :data="data.recentDeploys || []">
+        <el-table-column label="任务号" width="220">
           <template #default="{ row }">
             <router-link :to="`/deploy-tasks/${row.id}`" class="mono">{{ row.taskNo }}</router-link>
           </template>
@@ -97,31 +70,31 @@
             <span class="mono">{{ row.successCount }}/{{ row.totalCount }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="startTime" label="开始时间" width="170" />
-        <el-table-column prop="endTime" label="结束时间" width="170">
+        <el-table-column prop="startTime" label="开始时间" width="170" class-name="od-mono-col" />
+        <el-table-column prop="endTime" label="结束时间" width="170" class-name="od-mono-col">
           <template #default="{ row }">{{ row.endTime || '-' }}</template>
         </el-table-column>
       </el-table>
-    </el-card>
+    </ContentCard>
 
-    <el-card class="section">
-      <template #header>
-        <div class="toolbar">
-          <span class="grow">系统自检</span>
-          <span class="mono muted">DB {{ info?.db }} · Redis {{ info?.redis }}</span>
-        </div>
+    <ContentCard title="系统自检">
+      <template #extra>
+        <span class="mono muted">DB {{ info?.db }} · Redis {{ info?.redis }}</span>
       </template>
       <div class="muted small">
         平台版本 {{ info?.app }} {{ info?.version }} · 服务器时间 {{ info?.serverTime }} · 工作目录
         <span class="mono">{{ info?.workDir }}</span>
       </div>
-    </el-card>
-  </div>
+    </ContentCard>
+  </PageContainer>
 </template>
 
 <script setup>
 import { onMounted, ref } from 'vue'
-import { Refresh } from '@element-plus/icons-vue'
+import { Cpu, Grid, Monitor, Refresh, Upload } from '@element-plus/icons-vue'
+import PageContainer from '../../components/PageContainer.vue'
+import ContentCard from '../../components/ContentCard.vue'
+import StatCard from '../../components/StatCard.vue'
 import StatusTag from '../../components/StatusTag.vue'
 import { DEPLOY_TASK_STATUS, INSTANCE_STATUS } from '../../constants/status'
 import { getDashboardSummary } from '../../api/dashboard'
@@ -149,56 +122,46 @@ usePolling(() => load(), 15000, false)
 </script>
 
 <style scoped>
-.kpi-row {
-  margin-bottom: 12px;
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--od-space-4);
+  margin-bottom: var(--od-space-4);
 }
 
-.kpi {
-  height: 100%;
+@media (max-width: 1100px) {
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
-.kpi-label {
-  color: #909399;
-  font-size: 13px;
-}
-
-.kpi-value {
-  font-size: 28px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.kpi-sub {
-  display: flex;
-  gap: 12px;
-  font-size: 12px;
-}
-
-.ok {
-  color: #67c23a;
-}
-
-.warn {
-  color: #e6a23c;
-}
-
-.danger {
-  color: #f56c6c;
-}
-
-.muted {
-  color: #909399;
+@media (max-width: 640px) {
+  .stat-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .section {
-  margin-bottom: 12px;
+  margin-bottom: var(--od-space-4);
+}
+
+.ok {
+  color: var(--od-color-success);
+}
+
+.warn {
+  color: var(--od-color-warning);
+}
+
+.danger {
+  color: var(--od-color-danger);
+}
+
+.muted {
+  color: var(--od-text-secondary);
 }
 
 .small {
   font-size: 12px;
-}
-
-.mono {
-  font-family: Menlo, Consolas, monospace;
 }
 </style>

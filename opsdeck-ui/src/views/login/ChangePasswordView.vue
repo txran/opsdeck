@@ -1,19 +1,13 @@
 <template>
-  <div class="page password-page">
-    <el-card>
-      <template #header>
-        <div>
-          <div class="title">修改密码</div>
-          <div class="muted">首次登录或管理员重置后必须修改密码。</div>
-        </div>
-      </template>
+  <PageContainer description="首次登录或管理员重置后必须修改密码">
+    <ContentCard class="password-card">
       <el-form label-width="120px" class="form">
         <el-form-item label="旧密码">
           <el-input v-model="form.oldPassword" type="password" show-password />
         </el-form-item>
         <el-form-item label="新密码">
           <el-input v-model="form.newPassword" type="password" show-password />
-          <div class="muted small">至少 10 位，包含大小写字母、数字、特殊字符中的至少 3 类。</div>
+          <div class="help">至少 10 位，包含大小写字母、数字、特殊字符中的至少 3 类。</div>
         </el-form-item>
         <el-form-item label="确认新密码">
           <el-input v-model="form.confirm" type="password" show-password />
@@ -23,8 +17,8 @@
           <el-button @click="$router.push('/dashboard')">返回看板</el-button>
         </el-form-item>
       </el-form>
-    </el-card>
-  </div>
+    </ContentCard>
+  </PageContainer>
 </template>
 
 <script setup>
@@ -34,6 +28,8 @@ import { ElMessage } from 'element-plus'
 import { changePassword } from '../../api/auth'
 import { useAuthStore } from '../../store/auth'
 import { encryptPassword } from '../../utils/crypto'
+import PageContainer from '../../components/PageContainer.vue'
+import ContentCard from '../../components/ContentCard.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -66,22 +62,13 @@ async function submit() {
 </script>
 
 <style scoped>
-.password-page {
+.password-card {
   max-width: 720px;
 }
 
-.title {
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.muted {
-  color: #909399;
-  font-size: 12px;
-  margin-top: 4px;
-}
-
-.small {
+.help {
+  margin-top: var(--od-space-1);
+  color: var(--od-text-secondary);
   font-size: 12px;
 }
 </style>

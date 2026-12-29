@@ -4,17 +4,9 @@
       <slot name="header" />
     </div>
 
-    <div v-if="$slots.search" class="qt-search">
-      <el-form :model="query" label-width="84px" @submit.prevent="search">
-        <div class="qt-search-grid">
-          <slot name="search" :query="query" :search="search" :reset="reset" />
-          <div class="qt-search-actions">
-            <el-button @click="reset">重置</el-button>
-            <el-button type="primary" native-type="submit" :loading="loading">查询</el-button>
-          </div>
-        </div>
-      </el-form>
-    </div>
+    <FilterBar v-if="$slots.search" :model="query" :loading="loading" @search="search" @reset="reset">
+      <slot name="search" :query="query" :search="search" :reset="reset" />
+    </FilterBar>
 
     <div v-if="$slots.toolbar" class="qt-toolbar">
       <slot
@@ -77,6 +69,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import ContentCard from './ContentCard.vue'
+import FilterBar from './FilterBar.vue'
 
 const props = defineProps({
   columns: { type: Array, default: () => [] },
@@ -180,38 +173,6 @@ defineExpose({ reload, search, reset })
 
 .qt-header :deep(.el-tabs__header) {
   margin-bottom: 0;
-}
-
-.qt-search {
-  padding-bottom: var(--od-space-4);
-  margin-bottom: var(--od-space-4);
-  border-bottom: 1px solid var(--od-border-color);
-}
-
-.qt-search-grid {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--od-space-3) var(--od-space-4);
-}
-
-.qt-search-grid :deep(.el-form-item) {
-  flex: 1 1 240px;
-  min-width: 0;
-  margin-bottom: 0;
-}
-
-.qt-search-grid :deep(.el-input),
-.qt-search-grid :deep(.el-select) {
-  width: 100%;
-}
-
-.qt-search-actions {
-  display: flex;
-  flex-shrink: 0;
-  justify-content: flex-end;
-  gap: var(--od-space-2);
-  margin-left: auto;
 }
 
 .qt-toolbar {

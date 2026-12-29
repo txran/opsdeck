@@ -3,9 +3,6 @@
     <el-table
       :data="rows"
       row-key="id"
-      border
-      stripe
-      size="small"
       v-loading="loading"
       @selection-change="(val) => emit('selection-change', val)"
     >
@@ -90,7 +87,7 @@
     </el-drawer>
 
     <!-- 启动配置 -->
-    <el-dialog v-model="configVisible" title="实例启动配置" width="680px" :close-on-click-modal="false">
+    <FormDialog v-model="configVisible" title="实例启动配置" :width="680" :submit="saveConfig">
       <el-form label-width="110px">
         <el-form-item label="JDK">
           <el-select v-model="configForm.jdkPath" filterable clearable placeholder="沿用服务器默认 JDK" style="width: 100%">
@@ -108,17 +105,21 @@
           <el-input v-model="configForm.progArgs" type="textarea" :rows="2" class="mono" />
         </el-form-item>
         <el-form-item label="环境变量">
-          <el-input v-model="configForm.envJson" type="textarea" :rows="3" class="mono" placeholder='{"SPRING_PROFILES_ACTIVE":"prod"}' />
+          <el-input v-model="configForm.envJson" type="textarea" :rows="3" class="mono" :placeholder="envPlaceholder" />
         </el-form-item>
       </el-form>
-      <template #footer>
-        <el-button @click="configVisible = false">取消</el-button>
-        <el-button type="primary" :loading="savingConfig" @click="saveConfig">保存</el-button>
-      </template>
-    </el-dialog>
+    </FormDialog>
 
     <!-- 回滚 -->
-    <el-dialog v-model="rollbackVisible" title="回滚到历史版本" width="520px">
+    <FormDialog
+      v-model="rollbackVisible"
+      title="回滚到历史版本"
+      :width="520"
+      :submit="doRollback"
+      confirm-text="执行回滚"
+      confirm-button-type="warning"
+      :confirm-disabled="!rollbackVersionId"
+    >
       <el-alert
         type="warning"
         :closable="false"
@@ -130,11 +131,7 @@
         <el-option v-for="v in rollbackTargets" :key="v.id" :label="`${v.displayVersion || v.versionNo}（上传于 ${v.uploadTime}）`" :value="v.id" />
       </el-select>
       <div v-if="!rollbackTargets.length" class="help">没有可回滚的历史版本。</div>
-      <template #footer>
-        <el-button @click="rollbackVisible = false">取消</el-button>
-        <el-button type="warning" :disabled="!rollbackVersionId" :loading="rollingBack" @click="doRollback">执行回滚</el-button>
-      </template>
-    </el-dialog>
+    </FormDialog>
   </div>
 </template>
 
@@ -143,6 +140,7 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
+import FormDialog from '../../components/FormDialog.vue'
 import StatusTag from '../../components/StatusTag.vue'
 import { INSTANCE_STATUS } from '../../constants/status'
 import {
@@ -157,7 +155,7 @@ import {
 } from '../../api/instance'
 import { listJdks } from '../../api/server'
 
-const props = defineProps({
+defineProps({
   rows: { type: Array, default: () => [] },
   showService: { type: Boolean, default: false },
   selectable: { type: Boolean, default: false },
@@ -166,6 +164,7 @@ const props = defineProps({
 const emit = defineEmits(['changed', 'selection-change'])
 
 const router = useRouter()
+const envPlaceholder = '{"SPRING_PROFILES_ACTIVE":"prod"}'
 const busyId = ref(null)
 
 const logVisible = ref(false)
@@ -180,20 +179,19 @@ const configTarget = ref(null)
 const configForm = ref({})
 const jdks = ref([])
 const configuredJdks = ref([])
-const savingConfig = ref(false)
 
 const rollbackVisible = ref(false)
 const rollbackTargets = ref([])
 const rollbackVersionId = ref(null)
 const rollbackTarget = ref(null)
-const rollingBack = ref(false)
 
 /** 列表列宽有限，时间只显示 月-日 时:分，完整值放 tooltip */
 function shortTime(text) {
   return text ? text.slice(5, 16) : '-'
 }
 
-async function act(action, row) {  const verb = { start: '启动', stop: '停止', restart: '重启' }[action]
+async function act(action, row) {
+  const verb = { start: '启动', stop: '停止', restart: '重启' }[action]
   if (action !== 'start') {
     const ok = await ElMessageBox.confirm(`确定${verb}端口 ${row.port} 的实例？`, `${verb}确认`, { type: 'warning' }).catch(
       () => false
@@ -259,22 +257,16 @@ async function openConfig(row) {
   try {
     jdks.value = (await listJdks(row.serverId)) || []
     configuredJdks.value = jdks.value.filter((j) => j.configured)
-  } catch (e) {
+  } catch {
     jdks.value = []
     configuredJdks.value = []
   }
 }
 
 async function saveConfig() {
-  savingConfig.value = true
-  try {
-    await updateInstanceConfig(configTarget.value.id, configForm.value)
-    ElMessage.success('已保存，重启后生效')
-    configVisible.value = false
-    emit('changed')
-  } finally {
-    savingConfig.value = false
-  }
+  await updateInstanceConfig(configTarget.value.id, configForm.value)
+  ElMessage.success('已保存，重启后生效')
+  emit('changed')
 }
 
 async function openRollback(row) {
@@ -285,16 +277,10 @@ async function openRollback(row) {
 }
 
 async function doRollback() {
-  rollingBack.value = true
-  try {
-    const taskId = await rollbackInstance(rollbackTarget.value.id, rollbackVersionId.value)
-    ElMessage.success('回滚任务已创建')
-    rollbackVisible.value = false
-    emit('changed')
-    router.push(`/deploy-tasks/${taskId}`)
-  } finally {
-    rollingBack.value = false
-  }
+  const taskId = await rollbackInstance(rollbackTarget.value.id, rollbackVersionId.value)
+  ElMessage.success('回滚任务已创建')
+  emit('changed')
+  router.push(`/deploy-tasks/${taskId}`)
 }
 
 watch(logVisible, (visible) => {
@@ -306,7 +292,7 @@ onBeforeUnmount(stopLogTimer)
 
 <style scoped>
 .sub {
-  color: #909399;
+  color: var(--od-text-secondary);
   font-size: 12px;
 }
 
@@ -317,24 +303,24 @@ onBeforeUnmount(stopLogTimer)
 }
 
 .log {
-  background: #1e1e1e;
-  color: #d4d4d4;
-  padding: 12px;
+  padding: var(--od-space-3);
   height: calc(100% - 60px);
   overflow: auto;
+  border-radius: var(--od-radius-md);
+  background: var(--od-bg-code);
+  color: var(--od-text-code);
+  font-size: 12px;
   white-space: pre-wrap;
   word-break: break-all;
-  font-size: 12px;
-  border-radius: 4px;
 }
 
 .help {
-  color: #909399;
+  margin-top: var(--od-space-2);
+  color: var(--od-text-secondary);
   font-size: 12px;
-  margin-top: 8px;
 }
 
 .tip {
-  margin-bottom: 12px;
+  margin-bottom: var(--od-space-3);
 }
 </style>

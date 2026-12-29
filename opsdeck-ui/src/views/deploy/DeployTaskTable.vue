@@ -1,75 +1,58 @@
 <template>
-  <div class="deploy-task-table">
-    <div class="toolbar">
-      <el-select v-model="query.status" placeholder="任务状态" clearable style="width: 140px" @change="search">
-        <el-option v-for="(meta, key) in DEPLOY_TASK_STATUS" :key="key" :label="meta.label" :value="key" />
-      </el-select>
-      <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
-      <div class="grow" />
+  <QueryTable
+    ref="tableRef"
+    :columns="columns"
+    :fetch="fetchDeploys"
+    :query="query"
+    embedded
+    :page-sizes="[10, 20, 50]"
+  >
+    <template #search="{ query: searchQuery }">
+      <el-form-item label="任务状态">
+        <el-select v-model="searchQuery.status" placeholder="全部状态" clearable>
+          <el-option v-for="(meta, key) in DEPLOY_TASK_STATUS" :key="key" :label="meta.label" :value="key" />
+        </el-select>
+      </el-form-item>
+    </template>
+
+    <template #toolbar="{ reload }">
+      <el-button :icon="Refresh" @click="reload">刷新</el-button>
+      <div class="toolbar-spacer" />
       <el-button type="primary" :icon="Upload" @click="goCreate">新建部署</el-button>
-    </div>
+    </template>
 
-    <el-table :data="rows" border stripe size="small">
-      <el-table-column label="任务号" width="190">
-        <template #default="{ row }">
-          <router-link :to="`/deploy-tasks/${row.id}`" class="mono">{{ row.taskNo }}</router-link>
-        </template>
-      </el-table-column>
-      <el-table-column label="版本" width="100">
-        <template #default="{ row }"><span class="mono">{{ row.versionNo }}</span></template>
-      </el-table-column>
-      <el-table-column label="类型" width="90">
-        <template #default="{ row }">
-          <el-tag :type="row.taskType === 'ROLLBACK' ? 'warning' : 'primary'" disable-transitions>
-            {{ row.taskType === 'ROLLBACK' ? '回滚' : '部署' }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="状态" width="110">
-        <template #default="{ row }">
-          <StatusTag :map="DEPLOY_TASK_STATUS" :value="row.taskStatus" />
-        </template>
-      </el-table-column>
-      <el-table-column label="进度" width="130">
-        <template #default="{ row }">
-          <span class="mono">{{ row.successCount }}/{{ row.totalCount }}</span>
-          <span v-if="row.failCount" class="fail">（失败 {{ row.failCount }}）</span>
-        </template>
-      </el-table-column>
-      <el-table-column prop="startTime" label="开始时间" width="170" />
-      <el-table-column prop="endTime" label="结束时间" width="170">
-        <template #default="{ row }">{{ row.endTime || '-' }}</template>
-      </el-table-column>
-      <el-table-column label="操作" width="140" fixed="right">
-        <template #default="{ row }">
-          <el-button link type="primary" @click="$router.push(`/deploy-tasks/${row.id}`)">详情</el-button>
-          <el-button v-if="row.taskStatus === 'FAIL' || row.taskStatus === 'PARTIAL_FAIL'" link type="warning" @click="retry(row)">
-            重试
-          </el-button>
-        </template>
-      </el-table-column>
-    </el-table>
-
-    <el-pagination
-      class="pagination"
-      layout="total, sizes, prev, pager, next"
-      :total="total"
-      :current-page="query.pageNum"
-      :page-size="query.pageSize"
-      :page-sizes="[10, 20, 50]"
-      @current-change="(p) => { query.pageNum = p; load() }"
-      @size-change="(s) => { query.pageSize = s; query.pageNum = 1; load() }"
-    />
-  </div>
+    <template #taskNo="{ row }">
+      <router-link :to="`/deploy-tasks/${row.id}`" class="mono">{{ row.taskNo }}</router-link>
+    </template>
+    <template #versionNo="{ row }"><span class="mono">{{ row.versionNo }}</span></template>
+    <template #taskType="{ row }">
+      <StatusTag :map="DEPLOY_TASK_TYPE" :value="row.taskType" />
+    </template>
+    <template #taskStatus="{ row }">
+      <StatusTag :map="DEPLOY_TASK_STATUS" :value="row.taskStatus" />
+    </template>
+    <template #progress="{ row }">
+      <span class="mono">{{ row.successCount }}/{{ row.totalCount }}</span>
+      <span v-if="row.failCount" class="fail">（失败 {{ row.failCount }}）</span>
+    </template>
+    <template #endTime="{ row }">{{ row.endTime || '-' }}</template>
+    <template #actions="{ row }">
+      <el-button link type="primary" @click="$router.push(`/deploy-tasks/${row.id}`)">详情</el-button>
+      <el-button v-if="row.taskStatus === 'FAIL' || row.taskStatus === 'PARTIAL_FAIL'" link type="warning" @click="retry(row)">
+        重试
+      </el-button>
+    </template>
+  </QueryTable>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref, watch } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh, Upload } from '@element-plus/icons-vue'
+import QueryTable from '../../components/QueryTable.vue'
 import StatusTag from '../../components/StatusTag.vue'
-import { DEPLOY_TASK_STATUS } from '../../constants/status'
+import { DEPLOY_TASK_STATUS, DEPLOY_TASK_TYPE } from '../../constants/status'
 import { pageDeploys, retryDeploy } from '../../api/deploy'
 import { usePolling } from '../../composables/usePolling'
 
@@ -78,34 +61,35 @@ const props = defineProps({
 })
 
 const router = useRouter()
-const query = reactive({ pageNum: 1, pageSize: 20, status: '' })
-const rows = ref([])
-const total = ref(0)
-const loading = ref(false)
+const tableRef = ref()
+const query = reactive({ status: '' })
+const hasRunning = ref(false)
 
-const polling = usePolling(load, 5000, false)
+const columns = [
+  { prop: 'taskNo', label: '任务号', width: 220, mono: true },
+  { prop: 'versionNo', label: '版本', width: 100 },
+  { prop: 'taskType', label: '类型', width: 90, showOverflowTooltip: false },
+  { prop: 'taskStatus', label: '状态', width: 110, showOverflowTooltip: false },
+  { prop: 'progress', label: '进度', width: 130 },
+  { prop: 'startTime', label: '开始时间', width: 170, mono: true },
+  { prop: 'endTime', label: '结束时间', width: 170, mono: true },
+  { prop: 'actions', label: '操作', width: 140, fixed: 'right', showOverflowTooltip: false }
+]
 
-async function load() {
-  loading.value = true
-  try {
-    const data = await pageDeploys({ ...query, serviceId: props.serviceId })
-    rows.value = data.list || []
-    total.value = data.total || 0
-    return rows.value.some((row) => row.taskStatus === 'RUNNING')
-  } finally {
-    loading.value = false
-  }
+async function fetchDeploys({ pageNum, pageSize, ...filters }) {
+  const data = await pageDeploys({ ...filters, serviceId: props.serviceId, pageNum, pageSize })
+  hasRunning.value = (data.list || []).some((row) => row.taskStatus === 'RUNNING')
+  return data
 }
 
-async function refresh() {
-  const running = await load()
+const polling = usePolling(async () => {
+  await tableRef.value?.reload()
+  return hasRunning.value
+}, 5000, false)
+
+watch(hasRunning, (running) => {
   if (running) polling.start()
-}
-
-function search() {
-  query.pageNum = 1
-  refresh()
-}
+})
 
 function goCreate() {
   router.push(`/apps/${props.serviceId}/deploy`)
@@ -122,31 +106,17 @@ async function retry(row) {
 }
 
 watch(() => props.serviceId, () => {
-  query.pageNum = 1
-  refresh()
+  tableRef.value?.search()
 })
-
-onMounted(refresh)
 </script>
 
 <style scoped>
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.grow {
+.toolbar-spacer {
   flex: 1;
 }
 
 .fail {
-  color: #f56c6c;
+  color: var(--od-color-danger);
   font-size: 12px;
-}
-
-.mono {
-  font-family: Menlo, Consolas, monospace;
 }
 </style>

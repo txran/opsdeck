@@ -4,6 +4,7 @@
     :title="title"
     :width="dialogWidth"
     :close-on-click-modal="false"
+    :append-to-body="appendToBody"
     destroy-on-close
     class="form-dialog"
   >
@@ -14,8 +15,15 @@
           <slot name="footer-extra" />
         </div>
         <div class="form-dialog-actions">
-          <el-button @click="visible = false">取消</el-button>
-          <el-button type="primary" :loading="loading" @click="handleSubmit">确定</el-button>
+          <el-button v-if="showCancel" @click="visible = false">取消</el-button>
+          <el-button
+            :type="confirmButtonType"
+            :disabled="confirmDisabled"
+            :loading="loading"
+            @click="handleSubmit"
+          >
+            {{ confirmText }}
+          </el-button>
         </div>
       </div>
     </template>
@@ -32,7 +40,12 @@ const props = defineProps({
   title: { type: String, default: '' },
   width: { type: [String, Number], default: 'md' },
   submit: { type: Function, required: true },
-  formRef: { type: Object, default: null }
+  formRef: { type: Object, default: null },
+  appendToBody: { type: Boolean, default: false },
+  confirmText: { type: String, default: '确定' },
+  confirmButtonType: { type: String, default: 'primary' },
+  confirmDisabled: { type: Boolean, default: false },
+  showCancel: { type: Boolean, default: true }
 })
 
 const emit = defineEmits(['update:modelValue', 'submitted'])
