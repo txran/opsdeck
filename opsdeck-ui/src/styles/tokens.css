@@ -48,6 +48,15 @@
   --od-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
   --od-shadow-overlay: 0 12px 32px rgba(15, 23, 42, 0.12);
 
+  /* 登录页品牌面板 */
+  --od-login-panel-bg: #0B1220;
+  --od-login-panel-grid: rgba(148, 163, 184, 0.12);
+  --od-login-panel-line: rgba(148, 163, 184, 0.28);
+  --od-login-panel-glow: rgba(37, 99, 235, 0.28);
+  --od-login-panel-text: #E2E8F0;
+  --od-login-panel-muted: #94A3B8;
+  --od-login-panel-accent: #60A5FA;
+
   /* 间距 */
   --od-space-1: 4px;
   --od-space-2: 8px;
