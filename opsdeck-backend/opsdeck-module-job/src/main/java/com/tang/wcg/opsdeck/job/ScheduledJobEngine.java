@@ -36,7 +36,8 @@ public class ScheduledJobEngine {
     private final JobRunner jobRunner;
     private final TaskScheduler scheduler;
 
-    private final Map<String, ScheduledJob> cache = new ConcurrentHashMap<>();
+    /** 整体替换而不是 clear+putAll：轮询刷新窗口内读取方不会看到残缺列表 */
+    private volatile Map<String, ScheduledJob> cache = Map.of();
     private final Map<String, ScheduledFuture<?>> futures = new ConcurrentHashMap<>();
     private final Map<String, LocalDateTime> nextFireTimes = new ConcurrentHashMap<>();
     private ScheduledFuture<?> pollFuture;
@@ -97,13 +98,13 @@ public class ScheduledJobEngine {
                 scheduleJob(snapshot, effective);
             }
         }
-        cache.clear();
-        cache.putAll(nextCache);
+        cache = Map.copyOf(nextCache);
     }
 
     public List<ScheduledJob> jobs() {
+        Map<String, ScheduledJob> snapshot = cache;
         return JobCatalog.all().stream()
-                .map(def -> snapshot(cache.get(def.key())))
+                .map(def -> snapshot(snapshot.get(def.key())))
                 .filter(Objects::nonNull)
                 .toList();
     }
