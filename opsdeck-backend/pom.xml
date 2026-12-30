@@ -23,7 +23,7 @@
           opsdeck-web      总项目：只做模块集成 + 提供 Controller，不含业务逻辑
           opsdeck-module-* 功能模块：Service / Mapper / Entity / VO，只到 Service 层，不暴露 HTTP
           opsdeck-common   公共：返回结构、异常、加解密、MyBatis 基类、线程池
-        依赖方向：opsdeck-web → opsdeck-module-app → opsdeck-module-server → opsdeck-module-system → opsdeck-common
+        依赖方向：opsdeck-web → opsdeck-module-job → opsdeck-module-app → opsdeck-module-server → opsdeck-module-system → opsdeck-common
         业务模块之间、以及业务模块对 web 模块，都不得反向引用。
         Agent（opsdeck-agent）是独立工程，不在本反应堆内。
     -->
@@ -32,6 +32,7 @@
         <module>opsdeck-module-system</module>
         <module>opsdeck-module-server</module>
         <module>opsdeck-module-app</module>
+        <module>opsdeck-module-job</module>
         <module>opsdeck-web</module>
     </modules>
 
@@ -76,6 +77,11 @@
             <dependency>
                 <groupId>com.tang.wcg</groupId>
                 <artifactId>opsdeck-module-app</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.tang.wcg</groupId>
+                <artifactId>opsdeck-module-job</artifactId>
                 <version>${project.version}</version>
             </dependency>
 

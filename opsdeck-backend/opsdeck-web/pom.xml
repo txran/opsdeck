@@ -22,6 +22,10 @@
         </dependency>
         <dependency>
             <groupId>com.tang.wcg</groupId>
+            <artifactId>opsdeck-module-job</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.tang.wcg</groupId>
             <artifactId>opsdeck-module-server</artifactId>
         </dependency>
         <dependency>
