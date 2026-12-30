@@ -35,6 +35,7 @@ FROM (
     UNION ALL SELECT 'opsdeck_deploy_item',           14
     UNION ALL SELECT 'opsdeck_release_record',        13
     UNION ALL SELECT 'opsdeck_sys_config',            10
+    UNION ALL SELECT 'opsdeck_job',                   11
 ) e
 LEFT JOIN (
     SELECT table_name, COUNT(*) AS column_count
