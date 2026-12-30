@@ -19,6 +19,21 @@ opsdeck-backend/
 
 依赖方向严格单向：`opsdeck-web → opsdeck-module-job → opsdeck-module-app → opsdeck-module-server → opsdeck-module-system → opsdeck-common`。反向依赖会在编译期失败，这是模块划分的主要作用——防止「部署逻辑」直接调用「SSH 细节」这类越界。
 
+### 模块职责边界（功能归属速查）
+
+| 模块 | 负责 | 不负责 |
+|---|---|---|
+| `opsdeck-common` | 统一返回/异常、`BaseEntity`、MyBatis 配置、线程池、Redis/国密/路径/命令工具、`RoundGate`/`ScheduledTaskLock`、工作目录 | 任何业务实体、Service、Controller、专有 Mapper |
+| `opsdeck-module-system` | 登录/令牌/改密/切换范围、用户、角色、权限目录（`PermissionCatalog`）、部门与环境、授权范围、`DataScopeService`、操作台账（写入队列/查询/清理执行体） | 服务器/服务/部署等业务数据；系统管理 Controller |
+| `opsdeck-module-server` | 服务器与端口池、SSH/Agent 通道、Agent 注册/安装/资产、JDK、探活与主机同步执行体、指标读写/聚合/清理、`opsdeck_sys_config` 标量参数（`...system.config`） | 服务/版本/实例/部署编排；定时调度 |
+| `opsdeck-module-app` | 服务定义、版本库、实例、启停、部署任务与步骤、发布记录、看板 | SSH/Agent 细节（复用 server）；权限模型（复用 system） |
+| `opsdeck-module-job` | 定时任务目录与规则、`opsdeck_job` 模型、调度引擎、执行锁、配置服务、`JobHandler` 编排 | 业务执行逻辑（留在各域 Service）、Controller、新建/删除任务 |
+| `opsdeck-web` | 全部 Controller、启动类、安全配置与过滤器、`application.yml`、打包 | 业务规则、Mapper 查询、实体定义 |
+
+完整依赖矩阵、新增功能归属决策顺序、前端目录职责与 Agent 类职责见 [`docs/02-设计/模块职责与功能归属.md`](../docs/02-设计/模块职责与功能归属.md)。新增功能先对号入座，跨模块反向依赖先确认再调整。
+
+> 项目尚未上线：修改已有功能不考虑兼容性与数据迁移，直接按最终正确设计改，不保留旧字段/旧配置/旧接口的过渡兼容逻辑。
+
 两条分层硬约束：
 
 1. **业务模块里没有 `@RestController`**，也不依赖 Servlet API（`MultipartFile` 是唯一例外，上传接口的入参类型）。

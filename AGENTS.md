@@ -19,7 +19,23 @@ OpsDeck 是内网 Java 微服务运维平台：管理「服务器 → 服务 →
 - 设计：`docs/02-设计/微服务运维管理平台-技术设计文档.md`（ADR、工程结构、关键流程、第十六章权限管理）
 - 数据库：`docs/03-数据库/数据库表设计.md`（20 张表的唯一权威描述）
 - 前端：`docs/02-设计/前端开发规范.md`
+- 模块职责（功能归属速查）：`docs/02-设计/模块职责与功能归属.md`
 - 已接受决策：`docs/adr/0001-department-owned-environment-and-single-scope.md`
+
+### 功能归属速查
+
+新增或修改功能先按 `docs/02-设计/模块职责与功能归属.md` 对号入座：
+
+| 模块 | 负责 |
+|---|---|
+| `opsdeck-common` | 统一返回/异常、MyBatis 基类、工具、线程池与公共并发组件；不放业务 |
+| `opsdeck-module-system` | 登录与令牌、用户、角色、权限目录、部门与环境、授权范围/数据范围、操作台账 |
+| `opsdeck-module-server` | 服务器、SSH/Agent 通道与注册、JDK、探活与主机同步执行体、指标采集/聚合/清理、平台标量配置 `opsdeck_sys_config` |
+| `opsdeck-module-app` | 服务、版本库、实例、启停、部署任务、发布记录、看板 |
+| `opsdeck-module-job` | 定时任务目录/规则/引擎/执行锁/Handler；启停与频率统一在系统管理「定时任务」页 |
+| `opsdeck-web` | 全部 Controller、启动类、安全与过滤配置、`application.yml`、打包；不写业务 |
+| `opsdeck-ui` | 按 `api/` 域与 `views/` 页面域拆分；通用组件放 `components/`，状态映射放 `constants/status.js` |
+| `opsdeck-agent` | 本机常驻 HTTP 服务与 `/exec` 白名单操作；不连库、不做业务编排 |
 
 ## 常用命令
 
@@ -74,6 +90,11 @@ npm run build
 - 接口按域放 `src/api/*.js`，统一走 `api/request.js`，组件内不直接调 axios；ID 一律当字符串处理。
 - 状态枚举集中放 `src/constants/status.js`；按钮权限用 `v-perm` 指令。
 - 新增页面完成前对照规范第六章检查清单并跑通 lint/test/build。
+
+## 项目阶段与兼容性约定
+
+- **项目尚未上线**：修改已有功能时不需要考虑兼容性与数据迁移，直接按最终正确设计修改，不写兼容分支、不保留旧字段/旧配置键/旧接口的过渡逻辑。
+- 仍须遵守文档先行：需求、设计、表结构、模块归属的权威文档同步更新；改表按既有 SQL 流程产出脚本并同步校验脚本。
 
 ## 文档与提交约定
 
