@@ -12,12 +12,12 @@ OpsDeck 是内网 Java 微服务运维平台：管理「服务器 → 服务 →
 | `opsdeck-agent` | Java 21 单 jar + jlink，无 Spring，手写 `HttpServer` | `opsdeck-agent/README.md` |
 | `opsdeck-ui` | Vue 3（JS，非 TS）+ Element Plus + ECharts + Vite | `opsdeck-ui/README.md` |
 
-术语以 `CONTEXT.md` 为准（部门、环境、授权范围、当前上下文、数据权限、服务、版本、实例、服务器、纳管等）。
+术语以 `CONTEXT.md` 为准（部门、环境、授权范围、当前上下文、数据权限、服务、版本、实例、服务器、纳管、定时任务等）。
 需求、设计、表结构的权威文档：
 
 - 需求：`docs/01-需求/微服务运维管理平台一期PRD.md`、`docs/01-需求/微服务运维管理平台二期PRD-权限管理.md`
 - 设计：`docs/02-设计/微服务运维管理平台-技术设计文档.md`（ADR、工程结构、关键流程、第十六章权限管理）
-- 数据库：`docs/03-数据库/数据库表设计.md`（19 张表的唯一权威描述）
+- 数据库：`docs/03-数据库/数据库表设计.md`（20 张表的唯一权威描述）
 - 前端：`docs/02-设计/前端开发规范.md`
 - 已接受决策：`docs/adr/0001-department-owned-environment-and-single-scope.md`
 
@@ -46,7 +46,7 @@ npm run build
 
 ## 后端硬约束
 
-- 模块依赖单向：`opsdeck-web → opsdeck-module-app → opsdeck-module-server → opsdeck-common`；`opsdeck-module-system` 是权限模块。不可反向依赖。
+- 模块依赖单向：`opsdeck-web → opsdeck-module-job → opsdeck-module-app → opsdeck-module-server → opsdeck-module-system → opsdeck-common`；`opsdeck-module-job` 是定时任务模块，业务模块不写 `@Scheduled`。不可反向依赖。
 - 业务模块只到 Service 层，不含 `@RestController`、不依赖 Servlet API（`MultipartFile` 除外）；Controller 不直接调 Mapper，取数一律经 Service。
 - 新功能若要跨模块，先确认依赖方向，越界逻辑放 `opsdeck-web` 或调整模块划分前先与用户确认。
 - 接口规则：`/api/{模块}/{动作}`，路径不含 `{id}`，参数走 query 或 body；读用 `GET`，写一律 `POST`；返回统一 `Result`/`PageResult`，业务错误走 `BizException`。

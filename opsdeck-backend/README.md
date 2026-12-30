@@ -13,10 +13,11 @@ opsdeck-backend/
 ├── opsdeck-module-system/  权限管理模块：用户、角色、权限、部门、环境、操作台账
 ├── opsdeck-module-server/  服务器功能模块：接入通道（SSH/Agent）、JDK、指标、Agent 探活
 ├── opsdeck-module-app/     服务管理功能模块：服务、版本、实例、部署、发布记录、看板
+├── opsdeck-module-job/     定时任务模块：任务定义、调度引擎、配置管理与执行锁
 └── opsdeck-web/            总项目模块：Controller、启动类、application.yml、打包
 ```
 
-依赖方向严格单向：`opsdeck-web → opsdeck-module-app → opsdeck-module-server → opsdeck-common`。反向依赖会在编译期失败，这是模块划分的主要作用——防止「部署逻辑」直接调用「SSH 细节」这类越界。
+依赖方向严格单向：`opsdeck-web → opsdeck-module-job → opsdeck-module-app → opsdeck-module-server → opsdeck-module-system → opsdeck-common`。反向依赖会在编译期失败，这是模块划分的主要作用——防止「部署逻辑」直接调用「SSH 细节」这类越界。
 
 两条分层硬约束：
 
@@ -34,20 +35,21 @@ opsdeck-backend/
 | `opsdeck-module-server` | `...server.manage` | `ServerService`、`Server`、`ServerMapper` |
 | | `...server.channel` | `RemoteChannel` 及 `SshChannel` / `AgentHttpChannel`、`CommandTemplates` |
 | | `...server.jdk` | `JdkScanService`、`ServerJdk` |
-| | `...server.metric` | `MetricService`、`ServerCollectScheduler`、`ServerMetric` |
-| | `...server.agent` | `AgentService`、`AgentHealthProbe`、`AgentAssetService` |
+| | `...server.metric` | `MetricService`、`ServerCollectService`、`ServerMetric` |
+| | `...server.agent` | `AgentService`、`AgentHealthProbe`、`HostMetaSyncService`、`AgentAssetService` |
 | `opsdeck-module-app` | `...application.app` | `AppService`、`App`、`AppVO` |
 | | `...application.version` | `AppVersionService`、`AppVersion` |
 | | `...application.instance` | `InstanceService`、`InstanceOperator`、`AppInstance` |
 | | `...application.deploy` | `DeployService`、`DeployWorker`、`step/*Step` |
 | | `...application.release` | `ReleaseRecordService`、`ReleaseRecord` |
 | | `...application.dashboard` | `DashboardService` |
+| `opsdeck-module-job` | `...job` | `ScheduledJob`、`JobCatalog`、`JobScheduleRules`、`ScheduledJobEngine`、`JobRunner`、`handler/*Job` |
 | `opsdeck-web` | `...web.server` | `ServerController`（`/api/server`） |
 | | `...web.agent` | `AgentController`（`/api/agent/v1`）、`AgentAssetController` |
 | | `...web.service` | `ServiceController`（`/api/service`）、`VersionController`（`/api/service/version`）、`ReleaseController`（`/api/service/release`） |
 | | `...web.instance` | `InstanceController`（`/api/instance`）、`ServerInstanceController`（`/api/server/instanceList`） |
 | | `...web.deploy` / `...web.dashboard` | `DeployController`（`/api/deploy`）、`DashboardController`（`/api/dashboard`） |
-| | `...web.system` | `SystemController`（`/api/system`，含自检、SM2 公钥、系统设置） |
+| | `...web.system` | `SystemController`（`/api/system`，含自检、SM2 公钥、系统设置）、`ScheduledJobController`（`/api/system/job`） |
 
 `ServerInstanceController` 的 URL 是 `/api/server/instanceList`，但包在 `web.instance`：接口层按数据归属分包，避免服务器模块为迎合路径前缀而反向依赖服务管理模块。
 
