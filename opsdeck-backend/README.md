@@ -57,6 +57,16 @@ opsdeck-backend/
 
 **接口路径规则**（设计文档 8.1）：`/api/{模块}/{动作}`，路径里不含 `{id}`，参数走 query 或 body，读用 `GET`、写一律 `POST`。这样每个接口在访问日志里是一串固定字符，排障时一个 `grep` 就能定位，不需要按 ID 去模糊匹配。
 
+### 定时任务开发规则
+
+后续所有定时任务统一由 `opsdeck-module-job` 管理，启停与频率在系统管理「定时任务」页面控制，遵循模块化约定：
+
+1. 在 `JobKeys` 增加任务键，在 `JobCatalog` 注册任务定义（名称、分组、默认表达式、INTERVAL 范围或 CRON 锁窗口、说明）。
+2. 在 `opsdeck-module-job` 的 `handler` 包新增 `JobHandler` 实现，调用业务模块的 Service 方法；业务模块只提供执行方法，**不写 `@Scheduled`、不自行加锁、不新增开关/间隔配置项**。
+3. 在 `opsdeck_schema.sql`、`opsdeck_schema_verify.sql`（如需）与 `upgrade/` 增量脚本补齐 `opsdeck_job` 预置行，同步更新数据库表设计文档。
+4. 调度、15 秒配置轮询、多实例 Redis 互斥锁由 `ScheduledJobEngine` / `JobRunner` 自动接管，任务处理器不重复实现；页面自动展示新任务，无需另做管理页面或配置页。
+5. 新增任务按需补单元测试（校验规则、处理器调用目标、引擎排程行为）。
+
 ## 构建与运行
 
 ```bash

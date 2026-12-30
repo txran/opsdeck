@@ -47,6 +47,7 @@ npm run build
 ## 后端硬约束
 
 - 模块依赖单向：`opsdeck-web → opsdeck-module-job → opsdeck-module-app → opsdeck-module-server → opsdeck-module-system → opsdeck-common`；`opsdeck-module-job` 是定时任务模块，业务模块不写 `@Scheduled`。不可反向依赖。
+- 定时任务统一放 `opsdeck-module-job`，由系统管理「定时任务」页面统一启停与配置频率：新增任务在 `JobCatalog` / `JobKeys` 注册，编写对应 `JobHandler` 调用业务 Service，并在 `opsdeck_job` 主脚本与增量脚本补预置行；业务模块只暴露执行方法，不写 `@Scheduled`、不加独立开关/间隔配置、不另做管理页面。
 - 业务模块只到 Service 层，不含 `@RestController`、不依赖 Servlet API（`MultipartFile` 除外）；Controller 不直接调 Mapper，取数一律经 Service。
 - 新功能若要跨模块，先确认依赖方向，越界逻辑放 `opsdeck-web` 或调整模块划分前先与用户确认。
 - 接口规则：`/api/{模块}/{动作}`，路径不含 `{id}`，参数走 query 或 body；读用 `GET`，写一律 `POST`；返回统一 `Result`/`PageResult`，业务错误走 `BizException`。
