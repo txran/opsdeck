@@ -66,6 +66,12 @@ const routes = [
         meta: { title: '部门与环境', perm: 'menu:system:dept' }
       },
       {
+        path: 'system/jobs',
+        name: 'system-job',
+        component: () => import('../views/system/JobView.vue'),
+        meta: { title: '定时任务', perm: 'menu:system:job' }
+      },
+      {
         path: 'system/audit',
         name: 'system-audit',
         component: () => import('../views/system/AuditView.vue'),

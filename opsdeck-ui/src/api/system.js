@@ -140,3 +140,20 @@ export function auditPage(params) {
 export function auditDetail(id) {
   return request.get('/system/audit/detail', { params: { id } })
 }
+
+// ---- 定时任务 ----
+export function jobList() {
+  return request.get('/system/job/list')
+}
+
+export function setJobEnabled(data) {
+  return request.post('/system/job/setEnabled', data)
+}
+
+export function updateJobSchedule(data) {
+  return request.post('/system/job/updateSchedule', data)
+}
+
+export function previewJobSchedule(data) {
+  return request.post('/system/job/preview', data)
+}

@@ -91,6 +91,19 @@ export const AUDIT_RESULT = {
   false: { label: '失败', tag: 'danger' }
 }
 
+
+export const JOB_GROUP = {
+  SERVER: { label: '服务器', tag: 'primary' },
+  METRIC: { label: '指标', tag: 'success' },
+  INSTANCE: { label: '实例', tag: 'warning' },
+  AUDIT: { label: '台账', tag: 'info' }
+}
+
+export const SCHEDULE_TYPE = {
+  INTERVAL: { label: '固定间隔', tag: 'info' },
+  CRON: { label: 'Cron', tag: 'primary' }
+}
+
 /** 取某个状态映射；未知值原样展示 */
 export function entry(map, key) {
   return map[key] || { label: key ?? '-', tag: 'info' }

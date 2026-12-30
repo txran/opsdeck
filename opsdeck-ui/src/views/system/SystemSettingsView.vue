@@ -1,5 +1,5 @@
 <template>
-  <PageContainer description="采集开关、间隔与保留天数改完即时生效，不需要重启平台">
+  <PageContainer description="指标保留天数改完即时生效，不需要重启平台">
     <template #extra>
       <el-button @click="restoreDefaults">恢复默认</el-button>
       <el-button type="primary" :loading="saving" @click="save">保存</el-button>
@@ -52,26 +52,18 @@ const values = reactive({})
 const numbers = reactive({})
 
 const DEFAULTS = {
-  'metric.collect.enabled': 'true',
-  'metric.collect.interval.sec': '60',
   'metric.raw.retain.days': '7',
-  'metric.agg.retain.days': '90',
-  'server.probe.interval.sec': '30'
+  'metric.agg.retain.days': '90'
 }
 
 const LABELS = {
-  'metric.collect.enabled': '指标采集开关',
-  'metric.collect.interval.sec': '指标采集间隔（秒）',
   'metric.raw.retain.days': '原始指标保留天数',
-  'metric.agg.retain.days': '聚合指标保留天数',
-  'server.probe.interval.sec': '服务器探活间隔（秒）'
+  'metric.agg.retain.days': '聚合指标保留天数'
 }
 
 const RANGES = {
-  'metric.collect.interval.sec': { min: 10, max: 3600, text: '允许 10~3600 秒' },
   'metric.raw.retain.days': { min: 1, max: 90, text: '允许 1~90 天' },
-  'metric.agg.retain.days': { min: 7, max: 3650, text: '允许 7~3650 天' },
-  'server.probe.interval.sec': { min: 10, max: 600, text: '允许 10~600 秒' }
+  'metric.agg.retain.days': { min: 7, max: 3650, text: '允许 7~3650 天' }
 }
 
 function labelOf(key) {

@@ -52,7 +52,7 @@
       </template>
     </el-table>
 
-    <div v-if="total > 0" class="qt-pagination">
+    <div v-if="paginated && total > 0" class="qt-pagination">
       <el-pagination
         :current-page="pageNum"
         :page-size="pageSize"
@@ -79,7 +79,8 @@ const props = defineProps({
   selectable: { type: Boolean, default: false },
   pageSizes: { type: Array, default: () => [10, 20, 50, 100] },
   defaultPageSize: { type: Number, default: 20 },
-  embedded: { type: Boolean, default: false }
+  embedded: { type: Boolean, default: false },
+  paginated: { type: Boolean, default: true }
 })
 
 const emit = defineEmits(['selection-change'])
