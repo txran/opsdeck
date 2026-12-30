@@ -87,7 +87,7 @@ public class SystemController {
         return Result.ok(vo);
     }
 
-    /** 系统设置读取：采集开关、间隔、保留天数、探活间隔（ADR-016） */
+    /** 系统设置读取：指标保留天数（ADR-016） */
     @GetMapping("/config")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public Result<List<SysConfigVO>> config() {

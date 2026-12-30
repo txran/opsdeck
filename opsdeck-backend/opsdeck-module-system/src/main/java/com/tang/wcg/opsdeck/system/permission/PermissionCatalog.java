@@ -63,6 +63,7 @@ public final class PermissionCatalog {
             def("menu:system:role", "角色管理", PermissionType.MENU, "menu:system", "/system/roles", "system/RoleView", "UserFilled", 3),
             def("menu:system:permission", "权限管理", PermissionType.MENU, "menu:system", "/system/permissions", "system/PermissionView", "Lock", 4),
             def("menu:system:dept", "部门与环境", PermissionType.MENU, "menu:system", "/system/departments", "system/DepartmentView", "OfficeBuilding", 5),
+            def("menu:system:job", "定时任务", PermissionType.MENU, "menu:system", "/system/jobs", "system/JobView", "Timer", 6),
             def("menu:system:audit", "操作台账", PermissionType.MENU, "menu:system", "/system/audit", "system/AuditView", "Document", 7),
             def("system:audit:query", "查询操作台账", PermissionType.BUTTON, "menu:system:audit", null, null, null, 1)
     );
