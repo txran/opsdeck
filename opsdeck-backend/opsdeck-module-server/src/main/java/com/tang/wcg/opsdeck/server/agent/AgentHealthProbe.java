@@ -2,7 +2,6 @@ package com.tang.wcg.opsdeck.server.agent;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tang.wcg.opsdeck.common.concurrent.RoundGate;
-import com.tang.wcg.opsdeck.common.concurrent.ScheduledTaskLock;
 import com.tang.wcg.opsdeck.common.config.ExecutorConfig;
 import com.tang.wcg.opsdeck.server.channel.HostMeta;
 import com.tang.wcg.opsdeck.server.channel.RemoteChannel;
@@ -12,25 +11,18 @@ import com.tang.wcg.opsdeck.server.manage.AccessType;
 import com.tang.wcg.opsdeck.server.manage.OnlineStatus;
 import com.tang.wcg.opsdeck.server.manage.Server;
 import com.tang.wcg.opsdeck.server.manage.ServerMapper;
-import com.tang.wcg.opsdeck.system.config.SysConfigKeys;
-import com.tang.wcg.opsdeck.system.config.SysConfigService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 服务器探活（技术设计 7.2、7.7）。SSH 与 Agent 共用一套判定：
- * 平台主动探测，连续 3 次失败按「曾在线 → LOST，从未在线 → OFFLINE」处理。
- * <p>
- * 探测间隔来自 opsdeck_sys_config（server.probe.interval.sec）；这里用固定 10 秒 tick，
- * 累计到配置间隔才跑一轮，避免把配置表变成热表。
+ * 服务器探活执行体（技术设计 7.2、7.7）。调度与间隔配置由 opsdeck-module-job 负责。
+ * SSH 与 Agent 共用一套判定：平台主动探测，连续 3 次失败按「曾在线 → LOST，从未在线 → OFFLINE」处理。
  */
 @Slf4j
 @Component
@@ -38,47 +30,30 @@ public class AgentHealthProbe {
 
     /** 连续失败达到该次数判定失联/离线 */
     private static final int FAIL_THRESHOLD = 3;
-    private static final long TICK_MS = 10_000;
 
     private final ServerMapper serverMapper;
     private final RemoteChannelFactory channelFactory;
     private final AgentHttpClient agentHttpClient;
-    private final SysConfigService sysConfigService;
     private final ThreadPoolTaskExecutor executor;
-    private final ScheduledTaskLock taskLock;
 
     private final RoundGate gate = new RoundGate();
-    private volatile long lastRunAt;
 
     public AgentHealthProbe(ServerMapper serverMapper,
                             RemoteChannelFactory channelFactory,
                             AgentHttpClient agentHttpClient,
-                            SysConfigService sysConfigService,
-                            @Qualifier(ExecutorConfig.REMOTE_JOB_EXECUTOR) ThreadPoolTaskExecutor executor,
-                            ScheduledTaskLock taskLock) {
+                            @Qualifier(ExecutorConfig.REMOTE_JOB_EXECUTOR) ThreadPoolTaskExecutor executor) {
         this.serverMapper = serverMapper;
         this.channelFactory = channelFactory;
         this.agentHttpClient = agentHttpClient;
-        this.sysConfigService = sysConfigService;
         this.executor = executor;
-        this.taskLock = taskLock;
     }
 
-    @Scheduled(initialDelay = 30_000, fixedDelay = TICK_MS)
-    public void tick() {
-        int interval = Math.max(10, sysConfigService.getInt(SysConfigKeys.SERVER_PROBE_INTERVAL_SEC));
-        long now = System.currentTimeMillis();
-        if (now - lastRunAt < interval * 1000L) {
-            return;
-        }
-        if (!taskLock.tryAcquire("server-probe", Duration.ofSeconds(interval))) {
-            return;
-        }
+    public void runRound() {
         List<Server> servers = serverMapper.selectList(Wrappers.<Server>lambdaQuery());
         if (!gate.tryStart(servers.size())) {
+            log.debug("上一轮探活尚未结束，跳过本轮");
             return;
         }
-        lastRunAt = now;
         for (Server server : servers) {
             try {
                 executor.execute(() -> {

@@ -3,7 +3,6 @@ package com.tang.wcg.opsdeck.common.config;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 /**
@@ -11,7 +10,6 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
  * Spring 会包装成 TaskRejectedException，再由全局异常处理器转成「系统繁忙，请稍后重试」。
  */
 @Configuration
-@EnableScheduling
 @EnableConfigurationProperties(OpsdeckProperties.class)
 public class ExecutorConfig {
 

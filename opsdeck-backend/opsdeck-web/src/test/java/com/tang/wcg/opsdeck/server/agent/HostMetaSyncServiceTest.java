@@ -3,7 +3,6 @@ package com.tang.wcg.opsdeck.server.agent;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.tang.wcg.opsdeck.common.concurrent.ScheduledTaskLock;
 import com.tang.wcg.opsdeck.server.channel.ExecResult;
 import com.tang.wcg.opsdeck.server.channel.RemoteChannel;
 import com.tang.wcg.opsdeck.server.channel.RemoteChannelFactory;
@@ -22,7 +21,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class HostMetaSyncSchedulerTest {
+class HostMetaSyncServiceTest {
 
     @BeforeAll
     static void initTableInfo() {
@@ -37,11 +36,11 @@ class HostMetaSyncSchedulerTest {
         RemoteChannel channel = mock(RemoteChannel.class);
         when(factory.open(any(Server.class))).thenReturn(channel);
         when(channel.execute(any())).thenReturn(new ExecResult(0, "x86_64|AlmaLinux 9.9|8\n", "", false));
-        HostMetaSyncScheduler scheduler = new HostMetaSyncScheduler(mapper, factory,
-                mock(ScheduledTaskLock.class), mock(ThreadPoolTaskExecutor.class));
+        HostMetaSyncService service = new HostMetaSyncService(mapper, factory,
+                mock(ThreadPoolTaskExecutor.class));
         Server server = server("aarch64", "old-os", 2);
 
-        scheduler.syncOne(server);
+        service.syncOne(server);
 
         verify(mapper).update(isNull(), any(Wrapper.class));
     }
@@ -53,11 +52,11 @@ class HostMetaSyncSchedulerTest {
         RemoteChannel channel = mock(RemoteChannel.class);
         when(factory.open(any(Server.class))).thenReturn(channel);
         when(channel.execute(any())).thenReturn(new ExecResult(0, "x86_64|AlmaLinux 9.9|8\n", "", false));
-        HostMetaSyncScheduler scheduler = new HostMetaSyncScheduler(mapper, factory,
-                mock(ScheduledTaskLock.class), mock(ThreadPoolTaskExecutor.class));
+        HostMetaSyncService service = new HostMetaSyncService(mapper, factory,
+                mock(ThreadPoolTaskExecutor.class));
         Server server = server("x86_64", "AlmaLinux 9.9", 8);
 
-        scheduler.syncOne(server);
+        service.syncOne(server);
 
         verify(mapper, never()).update(any(), any(Wrapper.class));
     }

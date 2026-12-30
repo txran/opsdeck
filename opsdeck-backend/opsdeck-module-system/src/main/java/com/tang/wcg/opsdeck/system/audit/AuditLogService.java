@@ -3,7 +3,6 @@ package com.tang.wcg.opsdeck.system.audit;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.tang.wcg.opsdeck.common.concurrent.ScheduledTaskLock;
 import com.tang.wcg.opsdeck.system.scope.DataScope;
 import com.tang.wcg.opsdeck.system.scope.DataScopeService;
 import jakarta.annotation.PostConstruct;
@@ -11,11 +10,9 @@ import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -24,6 +21,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * 操作台账：业务线程只入队，单线程消费者落库；队列满时丢弃并打 error，不影响业务。
+ * 过期清理的执行调度由 opsdeck-module-job 负责。
  */
 @Slf4j
 @Service
@@ -34,7 +32,6 @@ public class AuditLogService {
     private static final int CLEAN_BATCH = 10_000;
 
     private final AuditLogMapper auditLogMapper;
-    private final ScheduledTaskLock scheduledTaskLock;
     private final DataScopeService dataScopeService;
 
     private final BlockingQueue<AuditLog> queue = new ArrayBlockingQueue<>(QUEUE_CAPACITY);
@@ -89,12 +86,8 @@ public class AuditLogService {
         return auditLogMapper.selectById(id);
     }
 
-    /** 每天 02:30 清理过期台账；多实例用 Redis 锁保证只跑一轮 */
-    @Scheduled(cron = "0 30 2 * * ?")
-    public void cleanup() {
-        if (!scheduledTaskLock.tryAcquire("audit-cleanup", Duration.ofMinutes(30))) {
-            return;
-        }
+    /** 清理过期台账；执行调度与多实例互斥由 opsdeck-module-job 负责 */
+    public void cleanupExpired() {
         LocalDateTime cutoff = LocalDateTime.now().minusDays(retainDays);
         long total = 0;
         while (true) {

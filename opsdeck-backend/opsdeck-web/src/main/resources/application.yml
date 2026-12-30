@@ -43,11 +43,6 @@ spring:
         pool:
           max-active: 16
           max-idle: 8
-  task:
-    scheduling:
-      # 探活/采集 tick 与小时聚合、指标清理分开跑，重任务不阻塞 10 秒一次的 tick
-      pool:
-        size: 3
   servlet:
     multipart:
       # 单个 jar 上限 500MB（技术设计 7.9）
@@ -97,7 +92,7 @@ opsdeck:
     confirm-max-wait-sec: 60
     stop-grace-sec: 30
   metric:
-    # 采集开关、间隔与保留天数已迁到 opsdeck_sys_config（ADR-016），这里只保留展示阈值
+    # 采集开关与间隔已迁到 opsdeck_job（ADR-019），保留天数在 opsdeck_sys_config（ADR-016）
     warn-percent: 85
   agent:
     # 注册码有效期；其余为平台调 Agent 的超时

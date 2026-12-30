@@ -46,7 +46,7 @@ public class SysConfigService {
                 .toList();
         if (!missing.isEmpty()) {
             throw new IllegalStateException("系统配置缺少必需项：" + missing
-                    + "，请执行 upgrade/20261204-04-sys-config.sql");
+                    + "，请执行数据库初始化/升级脚本");
         }
         cache = Map.copyOf(next);
         log.info("系统配置已加载 {} 项", next.size());
@@ -69,19 +69,6 @@ public class SysConfigService {
             log.error("配置项 {} 的值不是整数（{}），暂按默认值 {} 运行", key, raw, fallback);
             return fallback;
         }
-    }
-
-    public boolean getBool(String key) {
-        String raw = get(key);
-        if ("true".equalsIgnoreCase(raw.trim())) {
-            return true;
-        }
-        if ("false".equalsIgnoreCase(raw.trim())) {
-            return false;
-        }
-        boolean fallback = SysConfigKeys.defaultBool();
-        log.error("配置项 {} 的值不是布尔值（{}），暂按默认值 {} 运行", key, raw, fallback);
-        return fallback;
     }
 
     public List<SysConfigVO> list() {

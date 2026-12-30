@@ -1,7 +1,6 @@
 package com.tang.wcg.opsdeck.server.agent;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.tang.wcg.opsdeck.common.concurrent.ScheduledTaskLock;
 import com.tang.wcg.opsdeck.common.config.ExecutorConfig;
 import com.tang.wcg.opsdeck.server.channel.HostMeta;
 import com.tang.wcg.opsdeck.server.channel.RemoteChannel;
@@ -12,43 +11,33 @@ import com.tang.wcg.opsdeck.server.manage.Server;
 import com.tang.wcg.opsdeck.server.manage.ServerMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Component;
 
-import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 
 /**
- * SSH 服务器主机信息每日同步：操作系统、CPU 架构与核数基本不变，每天刷新一次快照；
- * Agent 服务器信息由注册时上报，不在此同步范围内。
+ * SSH 服务器主机信息同步：操作系统、CPU 架构与核数基本不变，每天刷新一次快照；
+ * Agent 服务器信息由注册时上报，不在此同步范围内。调度由 opsdeck-module-job 负责。
  */
 @Slf4j
 @Component
-public class HostMetaSyncScheduler {
+public class HostMetaSyncService {
 
     private final ServerMapper serverMapper;
     private final RemoteChannelFactory channelFactory;
-    private final ScheduledTaskLock taskLock;
     private final ThreadPoolTaskExecutor executor;
 
-    public HostMetaSyncScheduler(ServerMapper serverMapper,
-                                 RemoteChannelFactory channelFactory,
-                                 ScheduledTaskLock taskLock,
-                                 @Qualifier(ExecutorConfig.REMOTE_JOB_EXECUTOR) ThreadPoolTaskExecutor executor) {
+    public HostMetaSyncService(ServerMapper serverMapper,
+                               RemoteChannelFactory channelFactory,
+                               @Qualifier(ExecutorConfig.REMOTE_JOB_EXECUTOR) ThreadPoolTaskExecutor executor) {
         this.serverMapper = serverMapper;
         this.channelFactory = channelFactory;
-        this.taskLock = taskLock;
         this.executor = executor;
     }
 
-    /** 每天 03:15 同步一次；多实例用 Redis 锁保证只跑一轮 */
-    @Scheduled(cron = "0 15 3 * * ?")
-    public void syncDaily() {
-        if (!taskLock.tryAcquire("host-meta-sync", Duration.ofMinutes(30))) {
-            return;
-        }
+    public void runRound() {
         List<Server> servers = serverMapper.selectList(Wrappers.<Server>lambdaQuery()
                 .in(Server::getAccessType, AccessType.SSH_PASSWORD, AccessType.SSH_KEY));
         for (Server server : servers) {
